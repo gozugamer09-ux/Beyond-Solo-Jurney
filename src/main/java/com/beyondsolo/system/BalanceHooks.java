@@ -57,14 +57,15 @@ public final class BalanceHooks {
 
         if (victim instanceof ServerPlayer p && SystemAPI.isAwakened(p) && sizedForVanilla(source)) {
             double scale = Balance.legacyScale(SystemAPI.get(p));
-            if (scale > 1.0001) event.setAmount((float) (event.getAmount() * scale));
+            // never past the largest float: /kill's blow is already that, and an infinite one turns health into NaN
+            if (scale > 1.0001) event.setAmount((float) Math.min(Float.MAX_VALUE, event.getAmount() * scale));
         }
 
         if (source.getDirectEntity() instanceof AbstractArrow arrow && source.getEntity() instanceof ServerPlayer shooter
                 && SystemAPI.isAwakened(shooter)) {
             boolean skill = arrow.getTags().contains(com.beyondsolo.skill.SkillActions.RAIN_TAG);
             double m = skill ? Balance.power(shooter) : Balance.rangedPower(SystemAPI.get(shooter));
-            if (m > 1.0001) event.setAmount((float) (event.getAmount() * m));
+            if (m > 1.0001) event.setAmount((float) Math.min(Float.MAX_VALUE, event.getAmount() * m));
         }
 
         float scale = Balance.armorScale(victim);

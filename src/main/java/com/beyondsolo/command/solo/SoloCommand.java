@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * /solo skill|quest|shadow ...                                   what they know and do  (SoloSkills)
  * /solo spawn|gate|dungeon|trial|tower ...                        the world             (SoloWorld)
  * /solo village ...                                              the mark on the way to the first village (SoloVillage)
+ * /solo grave ...                                                a fallen hunter's grave, brought back for gold (SoloGrave)
  * /solo give ...                                                 items                  (SoloGive)
  * /solo guild|raid ...                                           guilds and raids       (SoloGuilds)
  * /solo monarch ...                                              monarchs               (SoloMonarch)
@@ -52,6 +53,7 @@ public final class SoloCommand {
         SoloSkills.register(root);
         SoloWorld.register(root);
         SoloVillage.register(root);
+        SoloGrave.register(root);
         SoloGive.register(root);
         SoloGuilds.register(root);
         SoloMonarch.register(root);

@@ -283,6 +283,12 @@ and the great threats' sizing below, measured on a bench of hunters of every cla
   - *Death refused*: Last Stand and the Avatar of Dawn turn aside the first killing blow of a cast (one health left,
     at the death itself, so no guard math can undo it), then are spent; Undying / Eternal Grace give Resistance II
     for 3 s, not IV.
+  - *A number stays a number*: a blow grown past the largest float (a /kill scaled up for a hunter's bigger health)
+    would be infinite, and the damage pipeline takes infinity from infinity: NaN health and absorption, for good (the
+    body shows no health and can't die). `BalanceHooks` grows blows only up to `Float.MAX_VALUE`, `Safeguards` keeps
+    every blow finite after every other hook (`LivingIncomingDamageEvent` and `LivingDamageEvent.Pre`, lowest
+    priority; a NaN blow lands as nothing and is logged), and mends a hunter already caught (`Safeguards.mend`, at
+    login and once a second).
   - *A domain or a sanctum* shelters, mends and empowers only its owner, their party and their shadows; a hunter who
     walks into someone else's is held by it, never helped.
   - *Fire*: our bosses (gate bosses, the Arbiter, the Citadel's lord, the great threats, heralds) keep vanilla's fire
@@ -509,7 +515,7 @@ quests live in their own attachment (`QuestData`, `ModAttachments.QUESTS`, kept 
 
 | Piece | Does |
 | --- | --- |
-| `QuestEngine` | The lifecycle: `offer` (pop-up, accept key J or the QUESTS tab, expires), `start` (forced), `accept`, `decline`, `abandon`, `complete` (rewards through `SystemAPI`), `fail` (penalty), `progress`, `tick` (once a second per player) |
+| `QuestEngine` | The lifecycle: `offer` (pop-up, accept key J or the QUESTS tab, expires; at most `MAX_OFFERS` open, the oldest goes first and a System service last), `start` (forced), `accept`, `decline`, `abandon`, `complete` (rewards through `SystemAPI`), `fail` (penalty), `progress`, `tick` (once a second per player). `answerOffers(template, answer)`: accepting an offer of that template calls the answer instead of starting a quest (a System service, see below) |
 | `QuestBuilder` | Builds a quest for a player. Kill/break/gather counts and XP/stat points given as E-rank base values and scaled by `RankScaling` |
 | `QuestTemplates` | Templates by id. Built in: the System line (`SET_LINE`: Proof of Strength, Provisions, Growth, Trial of the Depths), the daily, and the surprise quests |
 | `QuestHooks` | Kills, block breaks, walking, death, login sync |
@@ -522,7 +528,10 @@ and `CUSTOM` for other modules (`QuestEngine.progress(player, "mymod:key", 1)`).
 
 Categories: `SET` (can't be abandoned; the next one starts 5 s after the last), `DAILY` (the daily training; fails at
 the next in-game day and a new one starts; failing it means the Penalty Zone), `SURPRISE` (offered), `EMERGENCY` (forced, one at a time; dying or fleeing fails it),
-and `NPC` / `GATE` reserved. Failing costs exhaustion plus weakness and slowness (half when abandoned), harsher with rank.
+and `NPC` / `GATE` reserved; `SERVICE` is not a quest to do but something the System offers to do for a price (only
+ever offered, answered on the spot through `answerOffers`, never started: the grave brought back for gold, see "Gold,
+storage, shop and license"); the tracker's offer pill reads SYSTEM OFFER for it. Failing costs exhaustion plus
+weakness and slowness (half when abandoned), harsher with rank.
 
 The first System quest and the daily are handed out once the player is evaluated and the reveal is over.
 
@@ -1138,6 +1147,19 @@ The license sprites and model come from `tools/gen_economy_assets.py`.
   their inventory; other people's cards are never rewritten. Right click shows `LicenseScreen` (flip in, photo
   scan, rank stamp with shockwave, holographic sheen that follows the mouse). The sprite follows the rank through
   the item property `beyondsolo:rank`. A rank change sends a "license renewed" pop-up.
+- **Gear brought back for gold** (`GearRecovery`, `GraveRecovery`, `Graves`): falling in a gate's cave or a red gate,
+  the System carries the drops out (they would be wiped) and hands them back on getting up for `GearRecovery.FEE`
+  (100) gold, or all the hunter has. Falling out in the world leaves a grave of the pack's grave mod; on getting up the
+  System offers to bring it back for the same 100 gold: a `QuestCategory.SERVICE` offer
+  (`beyondsolo:service/grave`, open 3 minutes, its grave marked like a waypoint while it is open, `Run.WAYPOINT_OFFERED`
+  and waypoint kind `grave`). Accepting is answered on the spot (`QuestEngine.answerOffers`): short of the full fee
+  the offer stays; otherwise the grave empties into the hunter's hands, every item into the slot it was in (anything
+  picked up since moves over), the rest as gate gear comes back (`GearRecovery.giveBack`), and the grave is gone. A
+  grave emptied another way (walked back to) takes its offer away within a second; a newer death's grave replaces it.
+  Graves are read through `Graves.Source`: GraveStone's (`GraveStoneGraves`, compiled against only, loaded only with
+  that mod: the mod is all rights reserved, so only its public methods are called) and, in game tests, the tests' own
+  (`GraveRecoveryGameTests.TestGraves`). GraveStone keeps no experience (it drops where the hunter fell), and its
+  obituary is taken back only if its `remove_obituary` setting says so. `/solo grave info|offer|recover [player]`.
 - **Gold on the HUD** (`GoldHud`): only shows when gold changes, on the right edge a third of the way down (under the effect icons, `EffectsHud.bottom()`):
   the balance rolls, coins spark, and "+18 Monster" style lines float under it (same-kind gains close together add up).
 - **Commands** (`/system gold|storage|shop|license ...`, level 2): gold info|add|set, storage open|expand [n]|fill|clear,
@@ -2443,7 +2465,7 @@ has added to `/system` by then).
 
 | Group | Commands | Class |
 |---|---|---|
-| player | `info`, `awaken [rank] [class]`, `evaluate [rank] [class]`, `bind`, `set level/rank/class/subclass/stat/points/gold/exhaustion`, `add xp/levels/points/gold/stat`, `heal`, `reset <part>`, `wipe system/all` | `SoloProgress`, `SoloWipe` |
+| player | `info`, `awaken [rank] [class]`, `evaluate [rank] [class]`, `bind`, `set level/rank/class/subclass/stat/points/gold/exhaustion`, `add xp/levels/points/gold/stat`, `heal`, `grave info/offer/recover`, `reset <part>`, `wipe system/all` | `SoloProgress`, `SoloGrave`, `SoloWipe` |
 | skills | `skill learn/forget <skill>/all [level]`, `skill max`, `quest list/start/complete/fail`, `shadow give <creature> [rank]` | `SoloSkills` |
 | world | `spawn creature/boss/gate/cache/crystal`, `gate list/close [all]/break`, `village find/clear/info` | `SoloWorld`, `SoloVillage` |
 | dungeons | `dungeon enter/boss/clear/leave/info`, `trial awakening/job/throne/penalty`, `tower climb [floor]/rush <tier>/endless` | `SoloWorld` |
@@ -2560,6 +2582,10 @@ was pushed), buildup on players, weapon hits, resistances, armor set bonuses, st
 exhaustion resistance, and that every weapon has a Better Combat file. `test/ArsenalGameTests` covers: a grade and a moveset on every weapon, weapon grades by gate rank and the top grades kept scarce wherever they drop, frostbite and its shatter, Knightsbane through armour, divines answering only to their class, every legendary, mythic and divine weapon carrying an art of its own grade, every right-click art going on cooldown at once and landing nothing before its strike frame (one generated test each, in a batch of its own), the Colossus bulwark counting the blows its shield kept off and throwing them back, a bow art gathering only on a full draw with a cooldown apart from the bow's (and a cooldown reset readying every art), and art blows landing with the skills' feel (divine heaviest, a flurry's repeats light, finishers in full). `test/QuestGameTests` covers: quests after the
 evaluation, kill progress and rewards, the quest line moving on, rank scaling, the spawner trigger, area objectives,
 timeouts and penalties, fleeing, offers, inventory and level objectives, the daily at dawn, death, saving, custom objectives.
+`test/GraveRecoveryGameTests` covers (with graves of its own, the grave mod not being in the test run): the offer on
+getting up and its waypoint, short of gold the offer staying, the grave coming back slot by slot for 100 gold, no
+offer without a grave (or for an empty one or someone else's), a grave emptied on foot ending the offer, the newest
+grave being the one offered, and a /kill staying a finite blow for a hunter with scaled-up health (NaN mended).
 `test/DungeonGameTests` covers: every realm in every shape planning a whole dungeon over many seeds (same seed same
 plan, one entrance, one boss room and the biggest, nothing overlapping, everything reachable through passages or open
 spaces, inside the rock and its slot), the original caves coming out exactly as before realms (fingerprints of the

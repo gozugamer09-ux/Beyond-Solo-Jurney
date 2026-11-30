@@ -27,7 +27,13 @@ public enum QuestCategory {
     /** A contract, permit, rank exam or broker's lead from the Hunter Association ({@code association} module). */
     ASSOCIATION(0xFF8FB4FF),
     /** The hunter's own story ({@code story} module): it can't be given up, and it waits as long as it takes. */
-    STORY(0xFFFFB38A);
+    STORY(0xFFFFB38A),
+    /**
+     * Not a quest to do but something the System offers to do for the hunter, for a price (bringing a grave's gear
+     * back: {@code economy.GraveRecovery}). Only ever offered: accepting it is answered on the spot through
+     * {@link QuestEngine#answerOffers}, never started.
+     */
+    SERVICE(0xFFCFD8E6);
 
     private final int color;
 

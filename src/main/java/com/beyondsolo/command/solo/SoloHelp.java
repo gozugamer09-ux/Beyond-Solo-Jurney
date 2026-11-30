@@ -33,6 +33,9 @@ final class SoloHelp {
                 new Line("set level|rank|class|subclass|stat|points|gold|exhaustion <value> [players]", "set"),
                 new Line("add xp|levels|points|gold|stat <amount> [players]", "add"),
                 new Line("heal [players]", "heal"),
+                new Line("grave info [player]", "grave.info"),
+                new Line("grave offer [player]", "grave.offer"),
+                new Line("grave recover [player]", "grave.recover"),
                 new Line("reset <part> [players]", "reset"),
                 new Line("wipe system|all [players]", "wipe")));
         TOPICS.put("skills", List.of(

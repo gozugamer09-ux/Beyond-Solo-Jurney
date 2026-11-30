@@ -54,6 +54,7 @@ public final class EconomyModule {
         MENUS.register(modBus);
         modBus.addListener(EconomyModule::payloads);
         modBus.addListener(EconomyModule::creativeTab);
+        GraveRecovery.init();
     }
 
     private static void payloads(RegisterPayloadHandlersEvent event) {

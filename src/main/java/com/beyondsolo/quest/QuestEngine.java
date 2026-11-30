@@ -28,7 +28,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 /**
@@ -61,20 +63,48 @@ public final class QuestEngine {
 
     /** Offers a quest: a pop-up asks the player to accept it. It disappears after {@code expireTicks}. */
     public static void offer(ServerPlayer player, Quest quest, int expireTicks) {
+        offer(player, quest, expireTicks, new SystemNotification(SystemNotification.Kind.QUEST,
+                Component.translatable("quest.beyondsolo.offer.title", quest.title()),
+                Component.translatable("quest.beyondsolo.offer.body", quest.description(), Component.keybind("key.beyondsolo.accept_quest")),
+                Math.min(expireTicks, 20 * 12)));
+    }
+
+    /**
+     * Offers a quest with a pop-up of the caller's own (a System service words its offer its own way). When the
+     * player already has {@link #MAX_OFFERS} open, the oldest one goes, a System service last.
+     */
+    public static void offer(ServerPlayer player, Quest quest, int expireTicks, SystemNotification announcement) {
         if (quest.isForced()) {
             start(player, quest);
             return;
         }
         QuestData data = data(player);
         List<Quest> offers = data.offers();
-        if (offers.size() >= MAX_OFFERS) data.remove(offers.get(0));
+        if (offers.size() >= MAX_OFFERS) {
+            Quest oldest = offers.stream().filter(o -> o.category() != QuestCategory.SERVICE).findFirst().orElse(offers.get(0));
+            data.remove(oldest);
+        }
         quest.offer(gameTime(player) + expireTicks);
         data.add(quest);
-        Notifications.send(player, new SystemNotification(SystemNotification.Kind.QUEST,
-                Component.translatable("quest.beyondsolo.offer.title", quest.title()),
-                Component.translatable("quest.beyondsolo.offer.body", quest.description(), Component.keybind("key.beyondsolo.accept_quest")),
-                Math.min(expireTicks, 20 * 12)));
+        Notifications.send(player, announcement);
         sync(player);
+    }
+
+    /**
+     * Something that answers an accepted offer itself instead of starting it as a quest: a System service that does
+     * its work on the spot (see {@link QuestCategory#SERVICE}). Returns true if the offer is used up (it is taken
+     * away), false to leave it open (it told the player why, e.g. not enough gold).
+     */
+    @FunctionalInterface
+    public interface OfferAnswer {
+        boolean accept(ServerPlayer player, Quest offer);
+    }
+
+    private static final Map<String, OfferAnswer> ANSWERS = new ConcurrentHashMap<>();
+
+    /** Accepting an offer made from {@code template} calls {@code answer} instead of starting the quest. */
+    public static void answerOffers(String template, OfferAnswer answer) {
+        ANSWERS.put(template, answer);
     }
 
     /** Gives the player a quest right away, with the "quest accepted" moment. */
@@ -104,6 +134,14 @@ public final class QuestEngine {
     public static boolean accept(ServerPlayer player, UUID id) {
         Quest q = data(player).find(id);
         if (q == null || q.status() != Quest.Status.OFFERED) return false;
+        OfferAnswer answer = ANSWERS.get(q.template());
+        if (answer != null) {
+            if (answer.accept(player, q)) {
+                data(player).remove(q);
+                sync(player);
+            }
+            return true;
+        }
         start(player, q);
         return true;
     }

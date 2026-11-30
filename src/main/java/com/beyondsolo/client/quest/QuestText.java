@@ -33,6 +33,7 @@ public final class QuestText {
             case SECRET -> Icons.KEY;
             case ASSOCIATION -> Icons.ID_CARD;
             case STORY -> Icons.HEART;
+            case SERVICE -> Icons.COIN;
         };
     }
 
