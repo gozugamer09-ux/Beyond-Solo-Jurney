@@ -376,6 +376,10 @@ public final class ArsenalGameTests {
         z.getAttribute(Attributes.MAX_HEALTH).setBaseValue(2000);
         z.setHealth(2000);
         BalanceLab.steady(z);
+        // a full run is shorter than the test world's first day and the arena is open to the sky: bare-headed, the zombie
+        // can catch fire in the sun and that burn lands before the art does (the full-run-only "lands nothing before its
+        // strike frame": "last hit: onFire, burning")
+        z.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
         int effects = z.getActiveEffects().size();
         ArsenalAbilities.unleash(p, stack, w);
         helper.assertTrue(p.getCooldowns().isOnCooldown(stack.getItem()), sig + " goes on cooldown at once");

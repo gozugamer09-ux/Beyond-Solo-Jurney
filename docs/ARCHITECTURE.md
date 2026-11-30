@@ -1369,9 +1369,11 @@ Gates no longer hold the same creatures and the same boss every time.
   carry affixes (`Affix`: swift, armoured, vampiric, frenzied, volatile, splitting, warded, thorned). A pack's first
   creature is its leader. Traits live in the entity's persistent data (`EnemyTraits`) and reach the client by
   `EnemyTraitsPayload` for name plates and auras.
-- **Bosses** (`gate/BossKind`): brute, broodmother, alpha, knight, magus and wyrm, each with a rank range, its own
-  model, hitbox, affinity, intro, death and scripted moves with ground telegraphs (`BossMoves`, `EnemyFx`). A gate
-  picks one from its seed; about one gate in twelve holds an **ascended** boss (tougher, bigger, gold title, more loot).
+- **Bosses** (`gate/BossKind`): brute, broodmother, alpha, knight, magus, wyrm, serpent (E to B) and warchief
+  (`chieftain`, E to C), each with a rank range, its own model, hitbox, affinity, intro, death and scripted moves with
+  ground telegraphs (`BossMoves`, `EnemyFx`). A gate picks one from its seed (realms favour theirs, `GateRealm.bosses`);
+  about one gate in twelve holds an **ascended** boss (tougher, bigger, gold title, more loot). New kinds go at the end
+  of `BossKind`: a boss's kind is saved by its place there.
 - **Loot hook**: each boss kind rolls `data/beyondsolo/loot_table/gate_boss/<kind>.json` into the reward cache
   (`GateLoot.signature`), then posts `GateLoot.BossLootEvent` with a mutable loot list for other modules.
 
@@ -1382,8 +1384,9 @@ Reuse for dungeon breaks and events: `EnemyRoster.random(rank, r)`, `Enemies.rol
 Test commands: `/system enemy spawn <kind> [rank] [variant] [affinity]`, `/system enemy boss <kind> [rank] [ascended]`,
 `/system enemy mix [rank]`, `/system gate spawnboss <rank> <boss> [ascended]`. Creature assets come from
 `tools/gen_creatures.py` (model, animations, and the seven skins painted on the model by `tools/creature_skins.py`;
-`python3 tools/gen_creatures.py <name>` redoes one), bosses and the gloomfang from `tools/gen_enemy_assets.py`, texts
-from `tools/enemy_lang.py`.
+`python3 tools/gen_creatures.py <name>` redoes one), the first bosses and the gloomfang from `tools/gen_enemy_assets.py`,
+the serpent and the warchief from `tools/gen_gate_bosses.py` (the creature kit, a skin per gate rank; new bosses go
+there), texts from `tools/enemy_lang.py`.
 
 ### Hidden levels and the colour of names
 
@@ -1518,8 +1521,8 @@ the two poses and all the text come from `tools/gen_rune_assets.py` (`--preview 
   boss, plus two *deep* runes no creature carries. Never unlocked by level and no tome rolls them (`Skill.rune()`); a class change keeps them. Gloomfang:
   Hunter's Howl. Broodling: Skittering Brood. Shardback: Crystal Carapace (passive). Hollow Acolyte: Hollow Lance.
   Ashen Sentinel: Ashen Bulwark. Emberwisp: Cinder Wisp. Bosses: Titan's Fall (Brute), Widow's Snare (Broodmother),
-  Dread Presence (Alpha), Phantom Flurry (Knight), Sigil Cascade (Magus, the only one with a cast circle), Wyrmfire
-  Roar (Wyrm). Deep: Quickened Pulse, Iron Resolve (passives). Their effects are `RuneFxPayload` kinds drawn by
+  Dread Presence (Alpha, and the Warchief's war cry), Phantom Flurry (Knight), Sigil Cascade (Magus, the only one with a
+  cast circle), Wyrmfire Roar (Wyrm); the Serpent carries Widow's Snare too. Deep: Quickened Pulse, Iron Resolve (passives). Their effects are `RuneFxPayload` kinds drawn by
   `RuneWorldFx` (no circles or auras, light shapes instead: the web, the tower-shield ward, sigils, the lance).
 - **Engraving runes** (`Engraving`: Haste cooldown x0.8, Thrift mana x0.7, Might hits x1.2): using one opens
   `RuneEngraveScreen` (known actives, numbers before and after, CARVE). One engraving per skill, a new one replaces

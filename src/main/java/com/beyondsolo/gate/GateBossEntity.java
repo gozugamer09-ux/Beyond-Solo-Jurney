@@ -162,7 +162,12 @@ public class GateBossEntity extends Monster implements GeoEntity, DungeonBoss {
         getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(theme.bossDamage() * kind.damageScale * (ascended ? 1.15f : 1f));
         getAttribute(Attributes.ARMOR).setBaseValue(4 + 2 * rank.tier());
         getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(1 + rank.tier());
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(kind == BossKind.ALPHA ? 0.3 : kind == BossKind.MAGUS ? 0.26 : 0.24);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(switch (kind) {
+            case ALPHA -> 0.3;
+            case MAGUS, SERPENT -> 0.26;
+            case CHIEFTAIN -> 0.25;
+            default -> 0.24;
+        });
         var scale = getAttribute(Attributes.SCALE);
         if (scale != null) {
             scale.removeModifier(com.beyondsolo.BeyondSolo.id("ascended"));
@@ -208,11 +213,15 @@ public class GateBossEntity extends Monster implements GeoEntity, DungeonBoss {
         return GateTheme.of(rank());
     }
 
-    /** The element its hits carry: its own for the broodmother (poison) and wyrm (fire), else its gate's realm's. */
+    /**
+     * The element its hits carry: its own for the broodmother and the serpent (poison), the wyrm (fire) and the
+     * warchief (blood), else its gate's realm's.
+     */
     public DamageElement element() {
         return switch (kind()) {
-            case BROODMOTHER -> DamageElement.POISON;
+            case BROODMOTHER, SERPENT -> DamageElement.POISON;
             case WYRM -> DamageElement.FIRE;
+            case CHIEFTAIN -> DamageElement.BLOOD;
             default -> getPersistentData().contains(GateService.ELEMENT_TAG) ? GateService.elementOf(this) : theme().element;
         };
     }
@@ -262,6 +271,8 @@ public class GateBossEntity extends Monster implements GeoEntity, DungeonBoss {
             case KNIGHT -> SoundEvents.WITHER_SKELETON_AMBIENT;
             case MAGUS -> SoundEvents.EVOKER_PREPARE_SUMMON;
             case WYRM -> SoundEvents.ENDER_DRAGON_GROWL;
+            case SERPENT -> SoundEvents.CAT_HISS;
+            case CHIEFTAIN -> SoundEvents.PIGLIN_BRUTE_ANGRY;
         };
     }
 
@@ -272,6 +283,8 @@ public class GateBossEntity extends Monster implements GeoEntity, DungeonBoss {
             case KNIGHT -> 0.5f;
             case MAGUS -> 0.7f;
             case WYRM -> 0.9f;
+            case SERPENT -> 0.4f;
+            case CHIEFTAIN -> 0.55f;
             default -> 0.6f;
         };
     }
@@ -488,7 +501,9 @@ public class GateBossEntity extends Monster implements GeoEntity, DungeonBoss {
             }
             if (target == null) return;
             getLookControl().setLookAt(target, 30, 30);
-            double dist = distanceTo(target) - getBbWidth() / 2;
+            // from its edge; a target inside its hitbox (landed on by a leap, too heavy to push out) is touching it, not
+            // out of reach of every move
+            double dist = Math.max(0, distanceTo(target) - getBbWidth() / 2);
             BossMoves.approach(GateBossEntity.this, target, dist);
             if (cooldown > 0) {
                 cooldown--;
@@ -549,6 +564,8 @@ public class GateBossEntity extends Monster implements GeoEntity, DungeonBoss {
             case KNIGHT -> SoundEvents.IRON_GOLEM_HURT;
             case MAGUS -> SoundEvents.EVOKER_HURT;
             case WYRM -> SoundEvents.ENDER_DRAGON_HURT;
+            case SERPENT -> SoundEvents.SNIFFER_HURT;
+            case CHIEFTAIN -> SoundEvents.PIGLIN_BRUTE_HURT;
         };
     }
 
@@ -561,6 +578,8 @@ public class GateBossEntity extends Monster implements GeoEntity, DungeonBoss {
             case KNIGHT -> SoundEvents.WITHER_SKELETON_DEATH;
             case MAGUS -> SoundEvents.EVOKER_DEATH;
             case WYRM -> SoundEvents.BLAZE_DEATH;
+            case SERPENT -> SoundEvents.SNIFFER_DEATH;
+            case CHIEFTAIN -> SoundEvents.PIGLIN_BRUTE_DEATH;
         };
     }
 
@@ -574,6 +593,8 @@ public class GateBossEntity extends Monster implements GeoEntity, DungeonBoss {
             case KNIGHT -> SoundEvents.WITHER_SKELETON_AMBIENT;
             case MAGUS -> SoundEvents.EVOKER_AMBIENT;
             case WYRM -> SoundEvents.BLAZE_AMBIENT;
+            case SERPENT -> SoundEvents.CAT_HISS;
+            case CHIEFTAIN -> SoundEvents.PIGLIN_BRUTE_AMBIENT;
         };
     }
 
@@ -651,6 +672,12 @@ public class GateBossEntity extends Monster implements GeoEntity, DungeonBoss {
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return cache;
+    }
+
+    @Override
+    public AABB getBoundingBoxForCulling() {
+        // the models reach well past the hitbox (a serpent's head, a cleaver, a banner): keep them drawn at the screen's edge
+        return getBoundingBox().inflate(2.0, 1.5, 2.0);
     }
 
     /** Used by the boss bar on the client to find the boss. */

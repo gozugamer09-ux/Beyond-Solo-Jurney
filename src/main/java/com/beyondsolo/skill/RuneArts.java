@@ -132,6 +132,9 @@ public final class RuneArts {
         BY_BOSS.put(BossKind.KNIGHT, PHANTOM_FLURRY);
         BY_BOSS.put(BossKind.MAGUS, SIGIL_CASCADE);
         BY_BOSS.put(BossKind.WYRM, WYRMFIRE_ROAR);
+        // the serpent binds you in venom like the broodmother; the warchief's war cry is the alpha's terror
+        BY_BOSS.put(BossKind.SERPENT, WIDOWS_SNARE);
+        BY_BOSS.put(BossKind.CHIEFTAIN, DREAD_PRESENCE);
         DEEP.add(QUICKENED_PULSE);
         DEEP.add(IRON_RESOLVE);
 

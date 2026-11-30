@@ -182,7 +182,7 @@ public final class EnemyGameTests {
         ServerLevel level = helper.getLevel();
         List<GateBossEntity> bosses = new ArrayList<>();
         int i = 0;
-        int[][] spots = {{2, 2}, {4, 2}, {2, 4}, {4, 4}, {3, 3}, {3, 1}};
+        int[][] spots = {{2, 2}, {4, 2}, {2, 4}, {4, 4}, {3, 3}, {3, 1}, {1, 3}, {5, 3}};
         for (BossKind kind : BossKind.values()) {
             GateBossEntity boss = ModEntities.GATE_BOSS.get().create(level);
             BlockPos at = helper.absolutePos(new BlockPos(spots[i][0], 2, spots[i][1]));

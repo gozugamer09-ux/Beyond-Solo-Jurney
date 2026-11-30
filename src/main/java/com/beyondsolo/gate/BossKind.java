@@ -11,7 +11,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The bosses a gate can hold. A gate picks one from its seed among those that live at its rank, so the same rank
  * does not always end with the same fight. Each has its own model and animations (intro, death and its attacks,
- * see {@code BossMoves}), its own hitbox, an affinity (its elemental strength and weakness) and a name per rank.
+ * see {@code BossMoves}), its own hitbox, an affinity (its elemental strength and weakness) and a name per rank. New
+ * kinds go at the end: a boss's kind is saved by its place in this list.
  *
  * <p>Loot hook: each kind names a loot table, {@code beyondsolo:gate_boss/<id>}, rolled into the reward cache on top
  * of the rank's loot ({@link GateLoot#signature}). Signature drops go there.
@@ -28,7 +29,17 @@ public enum BossKind {
     /** A floating masked caster. Bolts, sigils under your feet, blinks away, raises acolytes. */
     MAGUS("magus", "boss_magus", PlayerRank.C, PlayerRank.S, 3, 1.4f, 3.7f, 0.8f, 1f, Affinity.STORM, "intro"),
     /** A drake of ash and embers. Fire breath, a tail sweep, a wing buffet that throws you back. */
-    WYRM("wyrm", "boss_wyrm", PlayerRank.B, PlayerRank.S, 3, 4.2f, 3.8f, 1.25f, 1.05f, Affinity.FLAME, "intro");
+    WYRM("wyrm", "boss_wyrm", PlayerRank.B, PlayerRank.S, 3, 4.2f, 3.8f, 1.25f, 1.05f, Affinity.FLAME, "intro"),
+    /**
+     * A great horned serpent rearing out of its coils under a spread hood. A lunge across the room, three globs of
+     * venom, a lash of its tail all round, a dive under the floor that bursts up beneath you, its brood.
+     */
+    SERPENT("serpent", "boss_serpent", PlayerRank.E, PlayerRank.B, 3, 2.6f, 3.0f, 0.95f, 0.95f, Affinity.VENOM, "intro"),
+    /**
+     * A tusked warchief under a banner of skulls, a cleaver as long as a man. A chop that splits the floor, a whirl,
+     * a leap onto you, a war cry that slows you and brings its raiders running.
+     */
+    CHIEFTAIN("chieftain", "boss_chieftain", PlayerRank.E, PlayerRank.C, 3, 1.6f, 3.3f, 1.05f, 1f, Affinity.BLOOD, "intro");
 
     public final String id;
     /** The model, animation and texture name (textures/entity/&lt;model&gt;_&lt;rank&gt;.png). */
@@ -93,7 +104,7 @@ public enum BossKind {
 
     /**
      * The boss of a gate of a realm: those the realm favours are four times as likely (seven times for one it names
-     * twice), so about half of all hives end with their broodmother, but any boss of the rank can still wait there.
+     * twice), so nearly half of all hives end with their broodmother, but any boss of the rank can still wait there.
      */
     public static BossKind forSeed(PlayerRank rank, long seed, GateRealm realm) {
         RandomSource r = RandomSource.create(seed * 31 + 0xB055L);

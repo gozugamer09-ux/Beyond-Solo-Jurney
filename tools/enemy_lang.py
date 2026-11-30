@@ -54,6 +54,8 @@ BOSSES = {
     "knight": ["-", "Hollow Squire", "Gravewarden Knight", "Duskblade Champion", "Oathless Paladin", "The Last Knight of Ash"],
     "magus": ["-", "-", "Veiled Stormcaller", "Masked Tempest", "Thunder Hierophant", "The Faceless Sky-King"],
     "wyrm": ["-", "-", "-", "Cinder Drake", "Ashwing Wyrm", "Emberheart Calamity"],
+    "serpent": ["Mudscale Serpent", "Hooded Bogcoil", "Venomcrown Serpent", "Thousand-Scale Devourer", "-", "-"],
+    "chieftain": ["Mudtusk Warchief", "Bonecleaver Warlord", "Bloodbanner Chieftain", "-", "-", "-"],
 }
 RANKS = ["e", "d", "c", "b", "a", "s"]
 

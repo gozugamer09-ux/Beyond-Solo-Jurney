@@ -40,14 +40,14 @@ public enum GateRealm {
             .accents(Blocks.MOSSY_COBBLESTONE, Blocks.TUFF).light(Blocks.OCHRE_FROGLIGHT).scatter(Blocks.GLOW_LICHEN).spike(Blocks.STONE)
             .trimmings(Blocks.COBBLESTONE_STAIRS, Blocks.COBBLESTONE_SLAB, Blocks.COBBLESTONE_WALL, Blocks.COBBLESTONE)
             .shapes(DungeonShape.CAVERNS, 4, DungeonShape.LABYRINTH, 2, DungeonShape.HOLLOW, 1, DungeonShape.HIVE, 1)
-            .life(null, DamageElement.BLOOD, Habitat.BEAST, Habitat.INSECT, Habitat.UNDEAD).bosses(BossKind.BRUTE, BossKind.ALPHA, BossKind.BROODMOTHER)
+            .life(null, DamageElement.BLOOD, Habitat.BEAST, Habitat.INSECT, Habitat.UNDEAD).bosses(BossKind.BRUTE, BossKind.ALPHA, BossKind.BROODMOTHER, BossKind.CHIEFTAIN)
             .decor(Decor.STALAGMITES, Decor.BONES).fog(0x2A2620, 44).ambience(ParticleTypes.WHITE_ASH)),
     MIREWOOD(spec(PlayerRank.E, PlayerRank.C, 4).cave()
             .walls(Blocks.MOSSY_COBBLESTONE, Blocks.STONE, Blocks.MOSS_BLOCK).floors(Blocks.MOSS_BLOCK, Blocks.ROOTED_DIRT, Blocks.MUD)
             .accents(Blocks.MOSS_BLOCK, Blocks.MOSSY_STONE_BRICKS).light(Blocks.VERDANT_FROGLIGHT).scatter(Blocks.MOSS_CARPET).spike(Blocks.MOSSY_COBBLESTONE)
             .trimmings(Blocks.MOSSY_COBBLESTONE_STAIRS, Blocks.MOSSY_COBBLESTONE_SLAB, Blocks.MOSSY_COBBLESTONE_WALL, Blocks.MOSSY_COBBLESTONE)
             .shapes(DungeonShape.CAVERNS, 3, DungeonShape.HOLLOW, 2, DungeonShape.LABYRINTH, 1)
-            .life(Affinity.VENOM, DamageElement.POISON, Habitat.PLANT, Habitat.INSECT, Habitat.BEAST).bosses(BossKind.BROODMOTHER, BossKind.ALPHA)
+            .life(Affinity.VENOM, DamageElement.POISON, Habitat.PLANT, Habitat.INSECT, Habitat.BEAST).bosses(BossKind.BROODMOTHER, BossKind.ALPHA, BossKind.SERPENT)
             .decor(Decor.STALAGMITES, Decor.ROOTS, Decor.AZALEA, Decor.POOLS, Decor.GLOW_BERRIES).fog(0x1C2A18, 40).ambience(ParticleTypes.SPORE_BLOSSOM_AIR)),
     AZURE_GROTTO(spec(PlayerRank.C, PlayerRank.B, 4).cave()
             .walls(Blocks.DEEPSLATE, Blocks.COBBLED_DEEPSLATE, Blocks.TUFF).floors(Blocks.SMOOTH_BASALT, Blocks.DEEPSLATE, Blocks.PACKED_ICE)
@@ -85,7 +85,7 @@ public enum GateRealm {
             .accents(Blocks.BONE_BLOCK, Blocks.MUDDY_MANGROVE_ROOTS).light(Blocks.OCHRE_FROGLIGHT).scatter(Blocks.DEAD_BUSH).spike(Blocks.PACKED_MUD)
             .trimmings(Blocks.MUD_BRICK_STAIRS, Blocks.MUD_BRICK_SLAB, Blocks.MUD_BRICK_WALL, Blocks.MUD_BRICKS)
             .shapes(DungeonShape.CAVERNS, 3, DungeonShape.HIVE, 2, DungeonShape.LABYRINTH, 1)
-            .life(Affinity.BLOOD, DamageElement.BLOOD, Habitat.BEAST, Habitat.PLANT).bosses(BossKind.ALPHA, BossKind.BRUTE)
+            .life(Affinity.BLOOD, DamageElement.BLOOD, Habitat.BEAST, Habitat.PLANT).bosses(BossKind.ALPHA, BossKind.BRUTE, BossKind.CHIEFTAIN)
             .decor(Decor.ROOTS, Decor.GLOW_BERRIES, Decor.BONES).fog(0x2A1E14, 40)),
     /** An old temple the moss took back: cracked stone halls, green light, azaleas through the floor. */
     MOSSWEPT_RUINS(spec(PlayerRank.E, PlayerRank.C, 3).built()
@@ -95,7 +95,7 @@ public enum GateRealm {
             .light(Blocks.VERDANT_FROGLIGHT).scatter(Blocks.MOSS_CARPET).spike(Blocks.MOSSY_COBBLESTONE)
             .trimmings(Blocks.MOSSY_STONE_BRICK_STAIRS, Blocks.MOSSY_STONE_BRICK_SLAB, Blocks.MOSSY_STONE_BRICK_WALL, Blocks.MOSSY_STONE_BRICKS)
             .shapes(DungeonShape.GAUNTLET, 3, DungeonShape.LABYRINTH, 2, DungeonShape.CAVERNS, 2)
-            .life(null, null, Habitat.PLANT, Habitat.UNDEAD, Habitat.BEAST).bosses(BossKind.BRUTE, BossKind.KNIGHT, BossKind.ALPHA)
+            .life(null, null, Habitat.PLANT, Habitat.UNDEAD, Habitat.BEAST).bosses(BossKind.BRUTE, BossKind.KNIGHT, BossKind.ALPHA, BossKind.CHIEFTAIN)
             .decor(Decor.PILLARS, Decor.MOSS, Decor.AZALEA, Decor.ROOTS, Decor.CHAINS).fog(0x1C2618, 40).glow(0xC8F0B4).ambience(ParticleTypes.SPORE_BLOSSOM_AIR)),
     /** A buried tomb of sandstone: pillared halls, sarcophagi, urns, dust in the air. */
     SUNSCORCHED_TOMB(spec(PlayerRank.D, PlayerRank.B, 3).built()
@@ -104,7 +104,7 @@ public enum GateRealm {
             .pillar(Blocks.CUT_SANDSTONE, Blocks.CHISELED_SANDSTONE).light(Blocks.OCHRE_FROGLIGHT).scatter(Blocks.DEAD_BUSH).spike(Blocks.SANDSTONE)
             .trimmings(Blocks.SMOOTH_SANDSTONE_STAIRS, Blocks.SMOOTH_SANDSTONE_SLAB, Blocks.SANDSTONE_WALL, Blocks.SMOOTH_SANDSTONE).carpet(Blocks.ORANGE_CARPET)
             .shapes(DungeonShape.LABYRINTH, 4, DungeonShape.GAUNTLET, 2, DungeonShape.CAVERNS, 1, DungeonShape.DESCENT, 1)
-            .life(Affinity.SHADE, DamageElement.CRIMSON, Habitat.UNDEAD, Habitat.INSECT, Habitat.CULT).bosses(BossKind.KNIGHT, BossKind.MAGUS, BossKind.BROODMOTHER)
+            .life(Affinity.SHADE, DamageElement.CRIMSON, Habitat.UNDEAD, Habitat.INSECT, Habitat.CULT).bosses(BossKind.KNIGHT, BossKind.MAGUS, BossKind.BROODMOTHER, BossKind.SERPENT)
             .decor(Decor.PILLARS, Decor.COFFINS, Decor.URNS, Decor.COBWEBS, Decor.BRAZIERS, Decor.THRONE)
             .fog(0x3A2C16, 40).ambience(new BlockParticleOption(ParticleTypes.FALLING_DUST, Blocks.SAND.defaultBlockState()))),
     /** Catacombs of dark brick: bones in the walls, candles on the floor, chains and cold soul light. */
@@ -133,7 +133,7 @@ public enum GateRealm {
             .pillar(Blocks.PRISMARINE_BRICKS, Blocks.SEA_LANTERN).light(Blocks.SEA_LANTERN).scatter(Blocks.DEAD_BRAIN_CORAL).spike(Blocks.PRISMARINE)
             .trimmings(Blocks.DARK_PRISMARINE_STAIRS, Blocks.DARK_PRISMARINE_SLAB, Blocks.PRISMARINE_WALL, Blocks.DARK_PRISMARINE).carpet(Blocks.CYAN_CARPET)
             .shapes(DungeonShape.GAUNTLET, 3, DungeonShape.CAVERNS, 2, DungeonShape.LABYRINTH, 1, DungeonShape.CHASM, 1)
-            .life(Affinity.FROST, null, Habitat.AQUATIC, Habitat.CULT, Habitat.KNIGHT).bosses(BossKind.MAGUS, BossKind.KNIGHT)
+            .life(Affinity.FROST, null, Habitat.AQUATIC, Habitat.CULT, Habitat.KNIGHT).bosses(BossKind.MAGUS, BossKind.KNIGHT, BossKind.SERPENT)
             .decor(Decor.PILLARS, Decor.CHANNELS, Decor.CORAL, Decor.CHAINS).fog(0x0C2A32, 40).glow(0xA0F0E4).ambience(ParticleTypes.UNDERWATER)),
     /** Caverns of blue ice and snow, spires of packed ice, cold light, snow drifting down. */
     RIMEFROST(spec(PlayerRank.C, PlayerRank.A, 3).cave()

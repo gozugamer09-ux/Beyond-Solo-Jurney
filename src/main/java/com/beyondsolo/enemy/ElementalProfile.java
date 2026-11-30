@@ -200,6 +200,10 @@ public final class ElementalProfile {
         BOSSES.put(BossKind.KNIGHT, row("lightning+1 shadow-1"));
         BOSSES.put(BossKind.MAGUS, row("earth+1 arcane-1"));
         BOSSES.put(BossKind.WYRM, row("air+1 earth-1"));
+        // swims through the floor as if it were water, and its wet scales carry a spark
+        BOSSES.put(BossKind.SERPENT, row("lightning+1 earth-1"));
+        // thick hide and bone plate, and no learning to ward off a spell
+        BOSSES.put(BossKind.CHIEFTAIN, row("arcane+1 earth-1"));
     }
 
     private static synchronized void fill() {

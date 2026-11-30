@@ -105,5 +105,17 @@
   "gate.beyondsolo.boss.wyrm.b": "Draco de Brasas",
   "gate.beyondsolo.boss.wyrm.a": "Sierpe Ala de Ceniza",
   "gate.beyondsolo.boss.wyrm.s": "Calamidad Corazón de Ascuas",
+  "gate.beyondsolo.boss.serpent.e": "Serpiente Escamabarro",
+  "gate.beyondsolo.boss.serpent.d": "Serpiente Encapuchada del Fango",
+  "gate.beyondsolo.boss.serpent.c": "Serpiente Coronaveneno",
+  "gate.beyondsolo.boss.serpent.b": "Devoradora de las Mil Escamas",
+  "gate.beyondsolo.boss.serpent.a": "Devoradora de las Mil Escamas",
+  "gate.beyondsolo.boss.serpent.s": "Devoradora de las Mil Escamas",
+  "gate.beyondsolo.boss.chieftain.e": "Caudillo Colmillobarro",
+  "gate.beyondsolo.boss.chieftain.d": "Señor de la Guerra Partehuesos",
+  "gate.beyondsolo.boss.chieftain.c": "Cacique del Estandarte de Sangre",
+  "gate.beyondsolo.boss.chieftain.b": "Cacique del Estandarte de Sangre",
+  "gate.beyondsolo.boss.chieftain.a": "Cacique del Estandarte de Sangre",
+  "gate.beyondsolo.boss.chieftain.s": "Cacique del Estandarte de Sangre",
   "gate.beyondsolo.boss_ascended": "%s Ascendente"
 }
