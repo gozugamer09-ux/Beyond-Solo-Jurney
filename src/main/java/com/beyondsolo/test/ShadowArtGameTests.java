@@ -285,14 +285,21 @@ public final class ShadowArtGameTests {
         Zombie z = foe(helper, new BlockPos(5, 2, 4));
         helper.assertTrue(ShadowService.summon(p, chief.id()) && ShadowService.summon(p, soldier.id()), "both answer");
         helper.runAfterDelay(ShadowEntity.RISE_TICKS + 4, () -> {
-            ShadowEntity c = standOut(helper, p, chief, new BlockPos(5, 2, 1));
+            // not under one of the arena's hanging lanterns: the warchief's eyes come up level with them, and from inside
+            // one it can't see the zombie (the move never starts)
+            ShadowEntity c = standOut(helper, p, chief, new BlockPos(3, 2, 1));
             ShadowEntity s = standOut(helper, p, soldier, new BlockPos(1, 2, 2));
             float before = ShadowService.auraBonus(s);
             helper.assertFalse(s.rallied(), "nothing drives it on yet");
             c.setTarget(z);
             helper.assertTrue(c.readyArt(), "the war cry is ready");
             helper.runAfterDelay(ShadowArt.WAR_CRY.length + 4, () -> {
-                helper.assertTrue(z.getTarget() == c, "the zombie turns on the warchief's shadow");
+                LivingEntity after = z.getTarget();
+                helper.assertTrue(after == c, "the zombie turns on the warchief's shadow (it is after "
+                        + (after == null ? "nothing" : after == s ? "the soldier" : after == p ? "the hunter" : after.getType().toShortString())
+                        + "; slowed " + z.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) + ", held " + com.beyondsolo.combat.Taunts.held(z, c)
+                        + ", art blows " + c.artBlows() + ", art cooldown " + c.artCooldown() + ", the warchief sees it "
+                        + c.hasLineOfSight(z) + ")");
                 helper.assertTrue(z.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "and is slowed");
                 helper.assertTrue(s.rallied() && ShadowService.auraBonus(s) >= 1.25f && ShadowService.auraBonus(s) > before,
                         "the soldier hits harder: " + before + " -> " + ShadowService.auraBonus(s));

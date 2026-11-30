@@ -173,8 +173,16 @@ public final class NotificationManager {
                 || com.beyondsolo.client.monarch.MonarchHud.bannerUp() || com.beyondsolo.client.isle.IsleClient.bannerPending()
                 || com.beyondsolo.client.tower.TowerClient.holdsScreen() || com.beyondsolo.client.raid.RaidClient.holdsScreen()
                 || com.beyondsolo.client.duel.DuelHud.holdsScreen()) return;
-        // With "stay open" on, a full stack makes room by retiring its oldest pop-up.
-        if (keep && !WAITING.isEmpty() && shown >= MAX_VISIBLE) {
+        // The column ends above the bottom of the screen (the skill bar, the hotbar): a pop-up that would run past it
+        // waits until the ones showing leave, unless it would be the only one.
+        float bottom = NotificationRenderer.nextTop();
+        float end = NotificationRenderer.columnEnd();
+        boolean leaving = false;
+        for (Popup p : ACTIVE) leaving |= p.hiding();
+        // With "stay open" on, a full stack makes room by retiring its oldest pop-up (one at a time: the room comes
+        // back as it slides away).
+        if (keep && !WAITING.isEmpty() && (shown >= MAX_VISIBLE
+                || (shown > 0 && !leaving && bottom + NotificationRenderer.room(WAITING.peekFirst()) > end))) {
             for (Popup p : ACTIVE) {
                 if (!p.hiding()) {
                     p.hide();
@@ -184,10 +192,13 @@ public final class NotificationManager {
             }
         }
         while (shown < MAX_VISIBLE && !WAITING.isEmpty()) {
+            float room = NotificationRenderer.room(WAITING.peekFirst());
+            if (shown > 0 && bottom + room > end) break;
             SystemNotification next = WAITING.pollFirst();
             ACTIVE.add(new Popup(next, false));
             playSound(next, 1f);
             shown++;
+            bottom += room;
         }
     }
 
@@ -217,10 +228,16 @@ public final class NotificationManager {
             return false;
         }
         if (HISTORY.isEmpty() || suppressed) return false;
+        // the latest few, as many as fit above the bottom of the screen (at least one)
         List<SystemNotification> latest = new ArrayList<>();
+        float bottom = NotificationRenderer.nextTop();
+        float end = NotificationRenderer.columnEnd();
         for (Entry e : HISTORY) {
             if (latest.size() >= RECALL_COUNT) break;
+            float room = NotificationRenderer.room(e.notification());
+            if (!latest.isEmpty() && bottom + room > end) break;
             latest.add(0, e.notification());
+            bottom += room;
         }
         for (SystemNotification n : latest) ACTIVE.add(new Popup(n, true));
         unread = 0;

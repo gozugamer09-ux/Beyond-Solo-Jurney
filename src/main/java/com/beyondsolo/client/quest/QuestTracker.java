@@ -124,7 +124,7 @@ public final class QuestTracker {
         // the newest offer: accept key and a ring that runs down
         List<Quest> offers = ClientQuests.offers();
         offerShown = Anim.approach(offerShown, offers.isEmpty() ? 0 : 1, 9f);
-        if (offerShown > 0.02f && !offers.isEmpty()) drawOffer(g, offers.get(offers.size() - 1), X, y);
+        if (offerShown > 0.02f && !offers.isEmpty()) drawOffer(g, offers.get(offers.size() - 1), offers.size(), X, y);
     }
 
     private static float drawCard(GuiGraphics g, Quest q, float x, float y, float appear) {
@@ -230,7 +230,8 @@ public final class QuestTracker {
         return h * k + (1 - k) * 0;
     }
 
-    private static void drawOffer(GuiGraphics g, Quest q, float x, float y) {
+    /** The newest offer; {@code count} is how many are open (the accept key takes the newest, then the next shows). */
+    private static void drawOffer(GuiGraphics g, Quest q, int count, float x, float y) {
         float k = Anim.outCubic(offerShown);
         float old = Gfx.fade(k);
         x -= (1 - k) * 20;
@@ -247,6 +248,13 @@ public final class QuestTracker {
         Shapes.ring(cx, cy, 7.5f, 1.2f).fill(0x30FFFFFF).draw(g);
         Shapes.ring(cx, cy, 7.5f, 1.2f).fill(gold).progress(frac).glow(2, Gfx.alpha(gold, 0.5f)).draw(g);
         Shapes.icon(QuestText.icon(q.category()), cx, cy, 8).fill(0xFFFFF0C8).draw(g);
+        // more offers wait behind this one (a grave and a score to settle, after a death): how many in all
+        if (count > 1) {
+            String n = count > 9 ? "9+" : String.valueOf(count);
+            float bw = Math.max(7, SysFont.width(n, 5.5f, true) + 3.5f);
+            Shapes.pill(cx + 4.5f - bw / 2f, cy - 9.5f, bw, 7).fill(gold).border(0.6f, 0xFF2A1E08).draw(g);
+            SysFont.draw(g, n, cx + 4.5f, SysFont.centerY(cy - 9.5f, 7, 5.5f), 5.5f, 0xFF2A1E08, true, 0.5f);
+        }
         String key = ClientEvents.ACCEPT_QUEST.getTranslatedKeyMessage().getString();
         String accept = Component.translatable("quest.beyondsolo.tracker.accept").getString();
         float kw = key.length() <= 6 ? Ui.keycapWidth(10, key) : 0;

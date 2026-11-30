@@ -1272,7 +1272,8 @@ public final class ShadowService {
 
     /**
      * Gives the shadow of a gate boss of {@code kind} (staging, {@code /solo shadow boss}): a boss of that kind at the
-     * rank given (C without one), its look and its signature move, as if it had been raised.
+     * rank given (C without one) and at its usual size (no size roll, so the same each time), its look and its signature
+     * move, as if it had been raised.
      */
     public static ShadowRecord giveGateBoss(ServerPlayer p, com.beyondsolo.gate.BossKind kind, @Nullable PlayerRank rank, @Nullable ShadowRank shadowRank) {
         PlayerRank at = rank != null ? rank : PlayerRank.C;
@@ -1281,6 +1282,7 @@ public final class ShadowService {
         if (boss != null) {
             try {
                 boss.configure(at, kind, false);
+                com.beyondsolo.enemy.Enemies.applySize(boss, 1f);
                 r.setForm(ShadowForm.of(boss));
             } finally {
                 boss.discard();

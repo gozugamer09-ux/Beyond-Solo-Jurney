@@ -153,6 +153,8 @@ public final class RivalGameTests {
         CompoundTag hud = shown(p, party);
         helper.assertTrue(hud != null && hud.getInt("state") == RivalParty.State.EN_ROUTE.ordinal() && hud.getLong("left") > 0,
                 "the hunter's HUD counts down to their arrival");
+        helper.assertTrue(hud.getString("dim").equals(g.gateDimension().location().toString()),
+                "the HUD knows the gate's world: it tells of the party there, not in a trial's hall or another gate's cave");
         helper.assertFalse(RivalParties.eligible(server, g), "a gate a party is after isn't another party's to go for");
         helper.assertTrue(RivalParties.dispatch(server, g, null, null, helper.getLevel().random) == null, "no second party is sent for it");
 

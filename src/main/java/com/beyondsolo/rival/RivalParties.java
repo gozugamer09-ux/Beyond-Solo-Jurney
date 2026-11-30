@@ -1113,6 +1113,7 @@ public final class RivalParties {
             if (g != null) {
                 c.putLong("gate", g.gatePos().asLong());
                 c.putBoolean("overworld", g.gateDimension().equals(Level.OVERWORLD));
+                c.putString("dim", g.gateDimension().location().toString());
             }
             list.add(c);
         }

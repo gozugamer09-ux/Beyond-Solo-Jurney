@@ -214,8 +214,9 @@ final class ShadowArts {
                     s.artFx(Kind.ROAR, s.position(), 8f, 0);
                     for (LivingEntity e : around(s, s.position(), 8f)) {
                         e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
-                        // the monsters near turn on it; a boss pays it no heed
-                        if (e instanceof Mob m && !Foes.isBoss(e)) m.setTarget(s);
+                        // the monsters near turn on it and stay on it while they are slowed, though the army it
+                        // drives on strikes them; a boss pays it no heed
+                        if (e instanceof Mob m && !Foes.isBoss(e)) com.beyondsolo.combat.Taunts.hold(m, s, 60);
                         if (e.distanceTo(s) <= 4 + s.getBbWidth() / 2) s.artStrike(e, 0.5f, art.element, away(s, e, 0.6), 0.2);
                     }
                     rally(s);
