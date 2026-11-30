@@ -224,7 +224,9 @@ public final class ArmorCatalog {
 
     /** The sets a boss can leave in its cache (the brute: its six, one per rank). */
     public static List<ArmorSets.Set> forBoss(BossKind kind) {
-        if (kind == BossKind.BRUTE) return BossSets.ALL;
+        // the warchief leaves the gate bosses' own sets like the brute; the serpent the broodmother's venom sets
+        if (kind == BossKind.BRUTE || kind == BossKind.CHIEFTAIN) return BossSets.ALL;
+        if (kind == BossKind.SERPENT) return from("boss:broodmother");
         return from("boss:" + kind.id);
     }
 

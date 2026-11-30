@@ -12,6 +12,7 @@ import com.beyondsolo.enemy.GateMonsterEntity;
 import com.beyondsolo.enemy.MonsterKind;
 import com.beyondsolo.enemy.Variant;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -23,6 +24,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -48,6 +50,10 @@ import java.util.Set;
  *   <tr><td>Knight</td><td>three-strike cleave, charge (a line), rising blades (lines out of the floor)</td></tr>
  *   <tr><td>Magus</td><td>bolt volley, sigils (circles under every player), blink, summon acolytes</td></tr>
  *   <tr><td>Wyrm</td><td>fire breath (cone, held), tail sweep (all round), wing buffet (throws you back)</td></tr>
+ *   <tr><td>Serpent</td><td>lunge (a line across the room), venom spit (three globs, poison), tail lash (all round), burrow
+ *       (bursts up under you), brood (coilfangs join)</td></tr>
+ *   <tr><td>Warchief</td><td>chop (front, splits the floor), whirl (spins after you), leap (lands where you stood), war cry
+ *       (slows everyone near, raiders join)</td></tr>
  * </table>
  */
 public final class BossMoves {
@@ -328,6 +334,162 @@ public final class BossMoves {
                 })));
     }
 
+    static {
+        MOVES.put(BossKind.SERPENT, List.of(
+                // drawn back with its jaws wide, then the whole length of it thrown along a line
+                new Move("lunge", 26, 0, 9, 6, false, true, (b, t, i, s) -> {
+                    if (i == 0) {
+                        s.dir = face(b, t);
+                        line(b, b.position(), s.dir, 9.5f, 2.6f, 10);
+                        sound(b, SoundEvents.CAT_HISS, 1.6f, 0.45f);
+                    }
+                    if (i >= 10 && i <= 15) {
+                        b.setDeltaMovement(s.dir.x * 1.05, b.getDeltaMovement().y, s.dir.z * 1.05);
+                        faceDir(b, s.dir);
+                        // its head is out in front of its coils
+                        AABB jaws = b.getBoundingBox().move(s.dir.scale(b.getBbWidth() * 0.6)).inflate(0.8, 0, 0.8);
+                        for (LivingEntity e : b.level().getEntitiesOfClass(LivingEntity.class, jaws, b::canHit)) {
+                            if (s.hit.add(e.getId())) b.strike(e, 1.25f, s.dir.scale(0.9), 0.3);
+                        }
+                        if (i == 11) sound(b, SoundEvents.PLAYER_ATTACK_STRONG, 1.4f, 0.6f);
+                    }
+                    if (i == 16) b.setDeltaMovement(Vec3.ZERO);
+                }),
+                // three globs of venom, one where its prey stands and two where it may step, each landing in a splash
+                new Move("spit", 40, 3, 16, 4, false, false, (b, t, i, s) -> {
+                    if (i == 0) {
+                        s.dir = face(b, t);
+                        Vec3 at = t != null ? t.position() : s.spot;
+                        for (int k = 0; k < 3; k++) {
+                            Vec3 off = k == 0 ? Vec3.ZERO : new Vec3(b.getRandom().nextGaussian() * 2.4, 0, b.getRandom().nextGaussian() * 2.4);
+                            Vec3 p = ground(b, at.add(off));
+                            s.spots.add(p);
+                            circle(b, p, 2.2f, 14 + 6 * k);
+                        }
+                        sound(b, SoundEvents.CAT_HISS, 1.6f, 0.5f);
+                    }
+                    for (int k = 0; k < s.spots.size(); k++) {
+                        int thrown = 8 + 6 * k, lands = thrown + 6;
+                        Vec3 p = s.spots.get(k);
+                        if (i == thrown) sound(b, SoundEvents.LLAMA_SPIT, 2f, 0.5f);
+                        if (i >= thrown && i < lands) venomArc(b, p, (i - thrown + 1) / 6f);
+                        if (i == lands) {
+                            venomSplash(b, p, 2.2f);
+                            for (LivingEntity e : b.level().getEntitiesOfClass(LivingEntity.class, new AABB(p, p).inflate(2.2, 2, 2.2), b::canHit)) {
+                                if (e.position().subtract(p).horizontalDistance() <= 2.2 + e.getBbWidth() / 2) b.strike(e, 0.7f, Vec3.ZERO, 0.2);
+                            }
+                            b.level().playSound(null, BlockPos.containing(p), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.6f, 0.5f);
+                        }
+                    }
+                }),
+                // the coils drawn round to one side, then the tail whips all the way round
+                new Move("lash", 30, 0, 5, 4, false, false, (b, t, i, s) -> {
+                    if (i == 0) {
+                        circle(b, b.position(), 5.4f, 14);
+                        sound(b, SoundEvents.CAT_HISS, 1.4f, 0.6f);
+                    }
+                    if (i == 14) {
+                        for (LivingEntity e : b.around(5.4f, -2)) {
+                            Vec3 push = e.position().subtract(b.position()).multiply(1, 0, 1).normalize().scale(1.1);
+                            b.strike(e, 1f, push, 0.45);
+                        }
+                        sound(b, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 2f, 0.5f);
+                        b.shockwave(5.4f, 0f, false);
+                    }
+                }),
+                // it dives under the floor and comes up where its prey stood when it went under
+                new Move("burrow", 52, 5, 22, 3, false, false, (b, t, i, s) -> {
+                    if (i == 0) sound(b, SoundEvents.ROOTED_DIRT_BREAK, 2f, 0.5f);
+                    if (i >= 3 && i <= 14 && i % 2 == 1) dig(b, b.position(), b.getBbWidth() * 0.7f);
+                    if (i == 14) {
+                        if (t != null) s.spot = t.position();
+                        burrowTo(b, s.spot);
+                        circle(b, b.position(), 3.4f, 16);
+                    }
+                    if (i > 14 && i < 30 && i % 3 == 0) {
+                        dig(b, b.position(), 1.6f);
+                        sound(b, SoundEvents.GRAVEL_BREAK, 1.4f, 0.5f);
+                    }
+                    if (i == 30) {
+                        b.shockwaveAt(b.position(), 3.4f, 1.3f, true);
+                        dig(b, b.position(), 3.4f);
+                        sound(b, SoundEvents.CAT_HISS, 2f, 0.4f);
+                    }
+                }),
+                // it rears and rattles its tail: its brood comes
+                new Move("call", 40, 0, 30, 2, true, false, (b, t, i, s) -> {
+                    if (i == 0) sound(b, SoundEvents.CAT_HISS, 2f, 0.35f);
+                    if (i >= 6 && i <= 28 && i % 4 == 2) sound(b, SoundEvents.SILVERFISH_AMBIENT, 1.6f, 0.6f);
+                    if (i == 16) {
+                        int n = 1 + (b.isEnraged() ? 1 : 0) + (b.rank().tier() >= 2 ? 1 : 0);
+                        summon(b, MonsterKind.COILFANG, Affinity.VENOM, n, 3);
+                        if (b.level() instanceof ServerLevel sl) EnemyFx.burst(sl, b.position().add(0, 2, 0), Affinity.VENOM.color, 3.5f);
+                    }
+                })));
+
+        MOVES.put(BossKind.CHIEFTAIN, List.of(
+                // the cleaver up behind its head and down into the floor in front of it
+                new Move("chop", 24, 0, 4.6f, 6, false, false, (b, t, i, s) -> {
+                    if (i == 0) {
+                        s.dir = face(b, t);
+                        cone(b, s.dir, 5f, 40, 11);
+                        sound(b, SoundEvents.PIGLIN_BRUTE_ANGRY, 1.5f, 0.55f);
+                    }
+                    if (i == 11) {
+                        for (LivingEntity e : inCone(b, b.position(), s.dir, 5f + b.getBbWidth() / 2, 40)) b.strike(e, 1.35f, s.dir.scale(0.6), 0.3);
+                        b.shockwaveAt(b.position().add(s.dir.scale(b.getBbWidth() / 2 + 2.6)), 1.6f, 0f, false);
+                        sound(b, SoundEvents.PLAYER_ATTACK_STRONG, 1.4f, 0.5f);
+                    }
+                }),
+                // it spins three times with the cleaver held out, after its prey but slower than a hunter runs
+                new Move("whirl", 44, 0, 7, 4, false, true, (b, t, i, s) -> {
+                    float r = 3.4f + b.getBbWidth() / 2;
+                    if (i == 0) {
+                        circle(b, b.position(), r, 10);
+                        sound(b, SoundEvents.PIGLIN_BRUTE_ANGRY, 1.5f, 0.6f);
+                    }
+                    if (i >= 10 && i <= 38) {
+                        if (t != null) {
+                            Vec3 to = t.position().subtract(b.position()).multiply(1, 0, 1);
+                            if (to.lengthSqr() > 1) {
+                                Vec3 d = to.normalize().scale(0.16);
+                                b.setDeltaMovement(d.x, b.getDeltaMovement().y, d.z);
+                            }
+                        }
+                        if (i % 2 == 0) whirlParticles(b, r);
+                        if (i % 4 == 2) {
+                            for (LivingEntity e : b.around(r, -2)) {
+                                e.invulnerableTime = 0;
+                                // eight cuts at most, a little less than the wyrm's breath all told: it follows you
+                                b.strike(e, 0.2f, e.position().subtract(b.position()).multiply(1, 0, 1).normalize().scale(0.5), 0.15);
+                            }
+                            sound(b, SoundEvents.PLAYER_ATTACK_SWEEP, 1.3f, 0.6f);
+                        }
+                    }
+                    if (i == 39) b.setDeltaMovement(Vec3.ZERO);
+                }),
+                new Move("leap", 32, 5, 16, 3, false, true, (b, t, i, s) -> {
+                    if (i == 0) {
+                        circle(b, s.spot, 3.8f, 21);
+                        sound(b, SoundEvents.PIGLIN_BRUTE_ANGRY, 1.5f, 0.5f);
+                    }
+                    if (i == 8) launch(b, s.spot, 13);
+                    if (i == 21) b.shockwaveAt(b.position(), 3.8f, 1.35f, true);
+                }),
+                // two blows of its fist on its chest, then a roar that slows everyone near and brings its raiders
+                new Move("warcry", 40, 0, 30, 2, true, false, (b, t, i, s) -> {
+                    if (i == 3 || i == 7) sound(b, SoundEvents.WARDEN_HEARTBEAT, 2f, 0.6f);
+                    if (i == 12) {
+                        sound(b, SoundEvents.RAVAGER_ROAR, 3f, 0.7f);
+                        b.shockwave(3f, 0f, false);
+                        for (LivingEntity e : b.around(9f, -2)) e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+                        summon(b, MonsterKind.GUTTERKIN, Affinity.BLOOD, 2 + (b.isEnraged() ? 1 : 0), 4);
+                        b.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200, 0));
+                        if (b.level() instanceof ServerLevel sl) EnemyFx.burst(sl, b.position().add(0, 2, 0), Affinity.BLOOD.color, 4f);
+                    }
+                })));
+    }
+
     public static List<Move> movesFor(BossKind kind) {
         return MOVES.getOrDefault(kind, List.of());
     }
@@ -375,8 +537,14 @@ public final class BossMoves {
             } else b.getNavigation().stop();
             return;
         }
-        // the wyrm's neck reaches well past its hitbox, so it stops further off and its snout stays out of the target's face
-        double reach = b.kind() == BossKind.WYRM ? 3.8 : b.kind() == BossKind.BROODMOTHER ? 3.0 : 3.2;
+        // the wyrm's neck and the serpent's reach well past their hitboxes, so they stop further off and their snouts stay
+        // out of the target's face
+        double reach = switch (b.kind()) {
+            case WYRM -> 3.8;
+            case SERPENT -> 3.6;
+            case BROODMOTHER, CHIEFTAIN -> 3.0;
+            default -> 3.2;
+        };
         if (dist > reach) b.getNavigation().moveTo(target, speed);
         else b.getNavigation().stop();
     }
@@ -482,6 +650,93 @@ public final class BossMoves {
             Vec3 p = b.position().add(dir.yRot((float) ang).scale(d)).add(0, 0.6 + b.getRandom().nextDouble() * 1.2, 0);
             sl.sendParticles(dust, p.x, p.y, p.z, 1, 0.1, 0.1, 0.1, 0);
             if (k % 3 == 0) sl.sendParticles(ParticleTypes.ITEM_SLIME, p.x, p.y, p.z, 1, 0.1, 0.1, 0.1, 0.05);
+        }
+    }
+
+    private static DustParticleOptions dust(int color, float size) {
+        return new DustParticleOptions(new Vector3f(((color >> 16) & 255) / 255f, ((color >> 8) & 255) / 255f, (color & 255) / 255f), size);
+    }
+
+    /** The top of the floor under {@code p} (looking up to 6 blocks down), or {@code p} itself over a drop. */
+    private static Vec3 ground(GateBossEntity b, Vec3 p) {
+        BlockPos at = BlockPos.containing(p).above();
+        for (int dy = 0; dy < 7; dy++, at = at.below()) {
+            if (!b.level().getBlockState(at.below()).getCollisionShape(b.level(), at.below()).isEmpty() && b.level().getBlockState(at).isAir()) {
+                return new Vec3(p.x, at.getY(), p.z);
+            }
+        }
+        return p;
+    }
+
+    /** A glob of venom in flight from the serpent's jaws to {@code spot}, {@code u} of the way there (0 to 1). */
+    private static void venomArc(GateBossEntity b, Vec3 spot, float u) {
+        if (!(b.level() instanceof ServerLevel sl)) return;
+        Vec3 dir = spot.subtract(b.position()).multiply(1, 0, 1);
+        dir = dir.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, b.getYRot()) : dir.normalize();
+        // its jaws, high over the front of its coils
+        Vec3 mouth = b.position().add(dir.scale(b.getBbWidth() * 0.75)).add(0, b.getBbHeight() * 1.05, 0);
+        DustParticleOptions dust = dust(b.kind().affinity.color, 1.8f);
+        for (int k = 0; k < 4; k++) {
+            float w = Math.max(0f, u - k * 0.05f);
+            Vec3 p = mouth.lerp(spot, w).add(0, 10 * w * (1 - w), 0);
+            sl.sendParticles(dust, p.x, p.y, p.z, 2, 0.08, 0.08, 0.08, 0);
+            if (k == 0) sl.sendParticles(ParticleTypes.ITEM_SLIME, p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0);
+        }
+    }
+
+    /** A glob of venom bursting on the floor: a ring and a spray of it. */
+    private static void venomSplash(GateBossEntity b, Vec3 at, float r) {
+        if (!(b.level() instanceof ServerLevel sl)) return;
+        DustParticleOptions dust = dust(b.kind().affinity.color, 2f);
+        for (int k = 0; k < 24; k++) {
+            double a = k * Math.PI * 2 / 24;
+            sl.sendParticles(dust, at.x + Math.cos(a) * r * 0.8, at.y + 0.15, at.z + Math.sin(a) * r * 0.8, 1, 0.1, 0.05, 0.1, 0);
+        }
+        sl.sendParticles(dust, at.x, at.y + 0.4, at.z, 16, r * 0.35, 0.3, r * 0.35, 0);
+        sl.sendParticles(ParticleTypes.ITEM_SLIME, at.x, at.y + 0.3, at.z, 14, r * 0.4, 0.2, r * 0.4, 0.1);
+    }
+
+    /** Earth thrown up round a spot (a serpent going under, or coming up). */
+    private static void dig(GateBossEntity b, Vec3 at, float r) {
+        if (!(b.level() instanceof ServerLevel sl)) return;
+        BlockState floor = sl.getBlockState(BlockPos.containing(at).below());
+        if (floor.isAir()) return;
+        BlockParticleOption bits = new BlockParticleOption(ParticleTypes.BLOCK, floor);
+        for (int k = 0; k < 10; k++) {
+            double a = b.getRandom().nextDouble() * Math.PI * 2, d = b.getRandom().nextDouble() * r;
+            sl.sendParticles(bits, at.x + Math.cos(a) * d, at.y + 0.2, at.z + Math.sin(a) * d, 2, 0.1, 0.3, 0.1, 0.15);
+        }
+    }
+
+    /**
+     * Moves the serpent, under the floor, to {@code spot} or the nearest free ground round it (its whole hitbox must
+     * fit there); it stays where it went under if there is none.
+     */
+    private static void burrowTo(GateBossEntity b, Vec3 spot) {
+        for (int k = 0; k < 9; k++) {
+            Vec3 p = k == 0 ? spot : spot.add(Math.cos(k * Math.PI / 4) * 2.2, 0, Math.sin(k * Math.PI / 4) * 2.2);
+            BlockPos at = BlockPos.containing(p).above(2);
+            for (int dy = 0; dy < 6; dy++, at = at.below()) {
+                BlockPos floor = at.below();
+                if (b.level().getBlockState(floor).getCollisionShape(b.level(), floor).isEmpty()) continue;
+                Vec3 to = new Vec3(p.x, at.getY(), p.z);
+                if (b.level().noCollision(b, b.getBoundingBox().move(to.subtract(b.position())))) {
+                    b.teleportTo(to.x, to.y, to.z);
+                    return;
+                }
+                break;
+            }
+        }
+    }
+
+    /** The cleaver's sweep round the warchief as it spins. */
+    private static void whirlParticles(GateBossEntity b, float r) {
+        if (!(b.level() instanceof ServerLevel sl)) return;
+        double spin = b.tickCount * 0.9;
+        for (int k = 0; k < 3; k++) {
+            double a = spin + k * Math.PI * 2 / 3;
+            Vec3 p = b.position().add(Math.cos(a) * r * 0.75, 1.0, Math.sin(a) * r * 0.75);
+            sl.sendParticles(ParticleTypes.SWEEP_ATTACK, p.x, p.y, p.z, 1, 0, 0, 0, 0);
         }
     }
 

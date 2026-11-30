@@ -105,5 +105,17 @@
   "gate.beyondsolo.boss.wyrm.b": "Cinder Drake",
   "gate.beyondsolo.boss.wyrm.a": "Ashwing Wyrm",
   "gate.beyondsolo.boss.wyrm.s": "Emberheart Calamity",
+  "gate.beyondsolo.boss.serpent.e": "Mudscale Serpent",
+  "gate.beyondsolo.boss.serpent.d": "Hooded Bogcoil",
+  "gate.beyondsolo.boss.serpent.c": "Venomcrown Serpent",
+  "gate.beyondsolo.boss.serpent.b": "Thousand-Scale Devourer",
+  "gate.beyondsolo.boss.serpent.a": "Thousand-Scale Devourer",
+  "gate.beyondsolo.boss.serpent.s": "Thousand-Scale Devourer",
+  "gate.beyondsolo.boss.chieftain.e": "Mudtusk Warchief",
+  "gate.beyondsolo.boss.chieftain.d": "Bonecleaver Warlord",
+  "gate.beyondsolo.boss.chieftain.c": "Bloodbanner Chieftain",
+  "gate.beyondsolo.boss.chieftain.b": "Bloodbanner Chieftain",
+  "gate.beyondsolo.boss.chieftain.a": "Bloodbanner Chieftain",
+  "gate.beyondsolo.boss.chieftain.s": "Bloodbanner Chieftain",
   "gate.beyondsolo.boss_ascended": "Ascended %s"
 }

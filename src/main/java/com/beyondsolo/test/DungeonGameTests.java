@@ -186,8 +186,8 @@ public final class DungeonGameTests {
             if (k == BossKind.BROODMOTHER) hive++;
             if (BossKind.forSeed(PlayerRank.C, seed) == BossKind.BROODMOTHER) plain++;
         }
-        // at rank C a hive's broodmother is 21 of 42 weights (brute, knight and magus 3 each, the alpha 12)
-        helper.assertTrue(hive > plain * 2 && hive > 1300, "about half of all hives end with their broodmother: " + hive + " to " + plain);
+        // at rank C a hive's broodmother is 21 of 48 weights (brute, knight, magus, serpent and warchief 3 each, the alpha 12)
+        helper.assertTrue(hive > plain * 2 && hive > 1150, "nearly half of all hives end with their broodmother: " + hive + " to " + plain);
         for (BossKind k : BossKind.values()) {
             if (k.livesAt(PlayerRank.C)) helper.assertTrue(kinds.contains(k), "any boss of the rank can still wait there: " + k);
         }

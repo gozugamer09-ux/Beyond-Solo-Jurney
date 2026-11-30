@@ -61,9 +61,9 @@ public final class TowerFloors {
         }
     }
 
-    /** The castle's gatekeepers, floors 10 to 90: which boss, ascended or not. */
-    private static final BossKind[] KEEPERS = {BossKind.ALPHA, BossKind.BRUTE, BossKind.BROODMOTHER, BossKind.KNIGHT, BossKind.MAGUS,
-            BossKind.ALPHA, BossKind.BROODMOTHER, BossKind.KNIGHT, BossKind.WYRM};
+    /** The castle's gatekeepers, floors 10 to 90 (every boss keeps one; the low ranks' own bosses the low floors). */
+    private static final BossKind[] KEEPERS = {BossKind.ALPHA, BossKind.CHIEFTAIN, BossKind.SERPENT, BossKind.KNIGHT, BossKind.MAGUS,
+            BossKind.BRUTE, BossKind.BROODMOTHER, BossKind.KNIGHT, BossKind.WYRM};
 
     public static boolean endless(int floor) {
         return floor > TOP;
