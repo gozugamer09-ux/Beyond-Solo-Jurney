@@ -34,6 +34,16 @@ public final class NotificationRenderer {
     private static float badge;
     /** The column of pop-ups floating at the side this frame: its left edge, top and bottom (bottom 0 while none float there). */
     private static float sideLeft, sideTop, sideBottom;
+    /**
+     * Where the next pop-up would go and how far down the column may reach, as of the last frame drawn
+     * ({@link NotificationManager#frame} brings a pop-up in only once it fits).
+     */
+    private static float nextTop, columnEnd = Float.MAX_VALUE;
+    /**
+     * Room kept free at the bottom of the screen: at the side, the skill bar and Combat Roll's dodge icon (right of
+     * the hotbar on a narrow screen); at the top centre, the hotbar and the health and food bars.
+     */
+    private static final float SIDE_CLEAR = 32, CENTRE_CLEAR = 64;
 
     public static void renderHud(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
@@ -50,12 +60,19 @@ public final class NotificationRenderer {
         badge = Anim.approach(badge, showBadge ? 1 : 0, 12f);
         if (badge > 0.02f) drawBadge(g, guiW);
 
+        boolean floating = mode == ClientConfig.NotificationMode.FLOATING;
+        float baseX = floating ? guiW - PopupPanel.WIDTH - 16 : (guiW - PopupPanel.WIDTH) / 2f;
+        float y = floating ? Math.max(26, guiH * 0.17f) : 12;
+        // under the status effect icons when they would meet (always at the side, on narrow screens at the top)
+        if (floating || baseX + PopupPanel.WIDTH > EffectsHud.left() - 4) y = Math.max(y, EffectsHud.bottom() + 6);
+        nextTop = y;
+        columnEnd = guiH - (floating ? SIDE_CLEAR : CENTRE_CLEAR);
+
         if (active.isEmpty()) {
             lagYaw = Float.NaN;
             return;
         }
 
-        boolean floating = mode == ClientConfig.NotificationMode.FLOATING;
         float pt = delta.getGameTimeDeltaPartialTick(false);
         float driftX = 0;
         float driftY = 0;
@@ -73,10 +90,6 @@ public final class NotificationRenderer {
             driftY = Mth.clamp((lagPitch - pitch) * DRIFT, -45f, 45f);
         }
 
-        float baseX = floating ? guiW - PopupPanel.WIDTH - 16 : (guiW - PopupPanel.WIDTH) / 2f;
-        float y = floating ? Math.max(26, guiH * 0.17f) : 12;
-        // under the status effect icons when they would meet (always at the side, on narrow screens at the top)
-        if (floating || baseX + PopupPanel.WIDTH > EffectsHud.left() - 4) y = Math.max(y, EffectsHud.bottom() + 6);
         float top = y;
         String key = ClientEvents.DISMISS.getTranslatedKeyMessage().getString();
         if (key.length() > 6) key = null;
@@ -107,11 +120,27 @@ public final class NotificationRenderer {
             y += (panel.height() + GAP) * (1 - Anim.inOutCubic(p.exit()));
             index++;
         }
+        nextTop = y;
         if (floating) {
             sideLeft = baseX;
             sideTop = top;
             sideBottom = y;
         }
+    }
+
+    /** Where the next pop-up would go, in GUI pixels from the top (as of the last frame drawn). */
+    static float nextTop() {
+        return nextTop;
+    }
+
+    /** How far down the pop-up column may reach (as of the last frame drawn). */
+    static float columnEnd() {
+        return columnEnd;
+    }
+
+    /** The room a pop-up takes in the column, the gap under it included. */
+    static float room(com.beyondsolo.notify.SystemNotification notification) {
+        return new PopupPanel(notification).height() + GAP;
     }
 
     /** The left edge of the pop-ups floating at the side (see {@link #sideBottom()}). */

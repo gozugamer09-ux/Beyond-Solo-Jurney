@@ -85,11 +85,11 @@ public final class StatusHud {
 
         if (d.isAwakened() && VitalsHud.active()) {
             // level, mana and fatigue are on the System HUD at the bottom: only rank and class up here
-            String className = d.playerClass().displayName().getString();
+            String className = classLabel(d).getString();
             float tw = SysFont.width(className, 8f, true);
             float h = 22;
             float w = 27 + tw + 10;
-            int classColor = SystemTheme.playerClass(d.playerClass());
+            int classColor = classColor(d);
             Shapes.box(x + 1, y + 2, w - 2, h - 2).radius(h / 2f).fill(0x00000000).glow(7, 0x50000000).draw(g);
             Shapes.pill(x, y, w, h).fillV(Gfx.fade(SystemTheme.GLASS_TOP, 0.88f), Gfx.fade(SystemTheme.GLASS_BOTTOM, 0.88f))
                     .border(0.75f, Gfx.alpha(SystemTheme.ACCENT, 0.75f), Gfx.alpha(SystemTheme.ACCENT, 0.22f))
@@ -118,8 +118,8 @@ public final class StatusHud {
             float barW = w - 31 - 12;
             String level = Component.translatable("hud.beyondsolo.level", d.level()).getString();
             SysFont.title(g, level, tx, y + 5.5f, 9.5f, SystemTheme.TEXT);
-            String className = SysFont.fit(d.playerClass().displayName().getString(), 7f, true, barW - SysFont.width(level, 9.5f, true) - 6);
-            SysFont.draw(g, className, tx + barW, y + 7f, 7f, Gfx.mix(SystemTheme.playerClass(d.playerClass()), 0xFFFFFFFF, 0.25f), true, 1f);
+            String className = SysFont.fit(classLabel(d).getString(), 7f, true, barW - SysFont.width(level, 9.5f, true) - 6);
+            SysFont.draw(g, className, tx + barW, y + 7f, 7f, Gfx.mix(classColor(d), 0xFFFFFFFF, 0.25f), true, 1f);
 
             // mana, and fatigue once you have some
             float manaY = y + 17.5f - 2.2f * fatigueVisible + 1.2f;
@@ -217,6 +217,17 @@ public final class StatusHud {
         hidden = false;
         visible = 1;
         top = 8;
+    }
+
+    /** The class shown: after the job change the subclass takes the class's place (as on the STATUS page). */
+    private static Component classLabel(SystemData d) {
+        com.beyondsolo.job.Subclass sub = com.beyondsolo.client.job.JobClient.subclass();
+        return sub != null ? sub.displayName() : d.playerClass().displayName();
+    }
+
+    private static int classColor(SystemData d) {
+        com.beyondsolo.job.Subclass sub = com.beyondsolo.client.job.JobClient.subclass();
+        return sub != null ? Gfx.opaque(sub.color()) : SystemTheme.playerClass(d.playerClass());
     }
 
     private StatusHud() {}

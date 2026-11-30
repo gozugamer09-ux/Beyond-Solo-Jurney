@@ -65,7 +65,11 @@ public final class RivalHud {
         int w = g.guiWidth();
         float partial = delta.getGameTimeDeltaPartialTick(false);
         if (ClientConfig.SHOW_HUD.get()) marks(g, mc, parties, partial);
-        CompoundTag p = parties.isEmpty() ? null : parties.get(0);
+        // the chip tells of the parties around the hunter: in their own gate, or at a gate in the world they stand in
+        // (not from a trial's hall, the Citadel or another gate's cave, where it would sit on that place's own banner)
+        List<CompoundTag> near = new java.util.ArrayList<>();
+        for (CompoundTag t : parties) if (near(mc, t)) near.add(t);
+        CompoundTag p = near.isEmpty() ? null : near.get(0);
         if (p != null) {
             UUID id = p.getUUID("id");
             int key = p.getInt("state") * 8 + p.getInt("outcome") + (p.getBoolean("racing") ? 64 : 0) + (p.getBoolean("trespasser") ? 128 : 0);
@@ -78,7 +82,15 @@ public final class RivalHud {
         if (chipIn < 0.01f || shownTag == null) return;
         float y = 6 + 34 * Anim.outCubic(GateOverlay.bossBarIn()) + 26 * RunHud.clockShown() + BreakHud.shownHeight()
                 + IsleHud.shownHeight() + DepthsHud.shownHeight();
-        chip(g, mc, w, y, shownTag, parties.size() - 1);
+        chip(g, mc, w, y, shownTag, near.size() - 1);
+    }
+
+    /** Whether a party is one the hunter is near: in their gate, or with its gate in the world they stand in. */
+    static boolean near(Minecraft mc, CompoundTag party) {
+        if (party.getBoolean("here")) return true;
+        String world = mc.level.dimension().location().toString();
+        // a party whose gate is gone (it ended a moment ago) is told of in the overworld, where gates stand
+        return party.contains("dim") ? world.equals(party.getString("dim")) : mc.level.dimension().equals(Level.OVERWORLD);
     }
 
     static void reset() {
