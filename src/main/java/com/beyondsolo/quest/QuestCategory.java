@@ -29,6 +29,11 @@ public enum QuestCategory {
     /** The hunter's own story ({@code story} module): it can't be given up, and it waits as long as it takes. */
     STORY(0xFFFFB38A),
     /**
+     * A mission the hunter took from the System's board ({@code quest.mission.Missions}): one per system, by rank. It
+     * waits as long as it takes and can be given up for nothing (and taken again).
+     */
+    MISSION(0xFF5CE6C8),
+    /**
      * Not a quest to do but something the System offers to do for the hunter, for a price (bringing a grave's gear
      * back: {@code economy.GraveRecovery}). Only ever offered: accepting it is answered on the spot through
      * {@link QuestEngine#answerOffers}, never started.

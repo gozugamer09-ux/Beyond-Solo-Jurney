@@ -57,6 +57,7 @@ public final class ShopService {
         if (e.dailyLimit() > 0) d.addBought(id, day, lots);
         player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 0.6f, 1.6f);
         Economy.sync(player);
+        com.beyondsolo.quest.mission.Missions.did(player, com.beyondsolo.quest.mission.Missions.Deed.SHOP);
         return Result.OK;
     }
 

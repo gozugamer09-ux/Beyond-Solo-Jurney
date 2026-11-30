@@ -1284,6 +1284,7 @@ public final class Raids {
         // the boss is the clear: lieutenants felled while a raider was elsewhere (or never counted) no longer stand in the
         // way of their quest, as a gate's leftover creatures don't
         for (ServerPlayer p : raiders) QuestEngine.progress(p, LIEUTENANT_KEY, Short.MAX_VALUE);
+        for (ServerPlayer p : raiders) com.beyondsolo.quest.mission.Missions.did(p, com.beyondsolo.quest.mission.Missions.Deed.RAID);
 
         // a cache for each raider (the boss's own is the first), around where it fell
         BlockPos center = boss.blockPosition();

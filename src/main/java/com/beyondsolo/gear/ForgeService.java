@@ -116,6 +116,7 @@ public final class ForgeService {
 
         switch (out) {
             case SUCCESS -> {
+                com.beyondsolo.quest.mission.Missions.did(p, com.beyondsolo.quest.mission.Missions.Deed.REFINE);
                 p.level().playSound(null, p.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.7f, 1.3f);
                 p.level().playSound(null, p.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.6f + after * 0.04f);
                 if (after >= 7) {
@@ -162,6 +163,7 @@ public final class ForgeService {
             Economy.spend(p, infusionGold(grade == null ? ItemGrade.COMMON : grade), Economy.Reason.FORGE);
         }
         Infusions.set(stack, element);
+        com.beyondsolo.quest.mission.Missions.did(p, com.beyondsolo.quest.mission.Missions.Deed.INFUSE);
         p.getInventory().setChanged();
         p.containerMenu.broadcastChanges();
         p.level().playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 1.2f);

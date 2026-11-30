@@ -222,6 +222,12 @@ final class SoloHelp {
                 new Line("duel win|lose|draw|call [players]", "duel.end"),
                 new Line("duel info [player]", "duel.info"),
                 new Line("duel reset [players]", "duel.reset")));
+        TOPICS.put("missions", List.of(
+                new Line("mission list [player]", "mission.list"),
+                new Line("mission take <mission> [players]", "mission.take"),
+                new Line("mission done <mission>|all [players]", "mission.done"),
+                new Line("mission tell [players]", "mission.tell"),
+                new Line("mission reset [players]", "mission.reset")));
         TOPICS.put("dev", List.of(
                 new Line("dev ...", "dev")));
     }

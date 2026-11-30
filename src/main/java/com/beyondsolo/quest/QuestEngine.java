@@ -160,10 +160,18 @@ public final class QuestEngine {
         sync(player);
     }
 
-    /** Gives up an active quest. Story quests can't be abandoned; the rest fail with half their penalty. */
+    /**
+     * Gives up an active quest. Story quests can't be abandoned; a mission goes back on the board for nothing (it is not
+     * a failure: it can be taken again); the rest fail with half their penalty.
+     */
     public static boolean abandon(ServerPlayer player, UUID id) {
         Quest q = data(player).find(id);
         if (q == null || !q.isTaken() || q.category() == QuestCategory.SET || q.category() == QuestCategory.STORY) return false;
+        if (q.category() == QuestCategory.MISSION) {
+            drop(player, q);
+            com.beyondsolo.quest.mission.Missions.givenUp(player, q);
+            return true;
+        }
         fail(player, q, QuestEvent.FailReason.ABANDONED);
         return true;
     }

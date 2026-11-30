@@ -143,6 +143,23 @@ public class SystemScreen extends Screen {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    /**
+     * Turns the open System window to another of its pages, as if its name were clicked (a page's own links: the
+     * missions board's SHOW ME). False if the window isn't open or doesn't show that page.
+     */
+    public static boolean go(ResourceLocation tab) {
+        if (!(Minecraft.getInstance().screen instanceof SystemScreen s) || s.header == null || s.closing()) return false;
+        int index = s.header.indexOf(tab);
+        if (index < 0) return false;
+        if (index != s.header.selected()) s.select(index);
+        return true;
+    }
+
+    /** True if the open System window shows the page (so a link to it can be offered). */
+    public static boolean shows(ResourceLocation tab) {
+        return Minecraft.getInstance().screen instanceof SystemScreen s && s.header != null && s.header.indexOf(tab) >= 0;
+    }
+
     private void select(int index) {
         int was = header.selected();
         if (!header.select(index)) return;

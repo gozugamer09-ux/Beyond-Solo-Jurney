@@ -45,6 +45,9 @@ public final class ClientEvents {
     public static final KeyMapping ACCEPT_QUEST = new KeyMapping("key.beyondsolo.accept_quest",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, KEY_CATEGORY);
 
+    /** The System's missions board, in the QUESTS section between Quests and Log. */
+    public static final net.minecraft.resources.ResourceLocation MISSIONS_TAB = BeyondSolo.id("missions");
+
     @EventBusSubscriber(modid = BeyondSolo.MOD_ID, value = Dist.CLIENT)
     public static final class ModBus {
         @SubscribeEvent
@@ -52,6 +55,7 @@ public final class ClientEvents {
             event.enqueueWork(() -> {
                 DefaultTabs.register();
                 SystemTabs.register(SystemTabs.QUESTS, SystemTabs.Section.QUESTS, 100, QuestLogTab::new);
+                SystemTabs.register(MISSIONS_TAB, SystemTabs.Section.QUESTS, 200, com.beyondsolo.client.quest.MissionsTab::new);
             });
         }
 

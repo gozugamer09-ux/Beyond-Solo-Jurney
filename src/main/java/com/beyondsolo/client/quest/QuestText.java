@@ -34,6 +34,7 @@ public final class QuestText {
             case ASSOCIATION -> Icons.ID_CARD;
             case STORY -> Icons.HEART;
             case SERVICE -> Icons.COIN;
+            case MISSION -> Icons.PATH;
         };
     }
 

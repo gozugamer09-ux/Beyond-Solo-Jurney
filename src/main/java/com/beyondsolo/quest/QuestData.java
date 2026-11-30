@@ -26,6 +26,11 @@ public final class QuestData implements INBTSerializable<CompoundTag> {
     private final List<Quest> quests = new ArrayList<>();
     private final Set<String> finished = new LinkedHashSet<>();
     private final Map<String, Long> cooldowns = new HashMap<>();
+    /**
+     * Small numbers other features keep with the quest log, so that they are wiped and sent to the client with it (the
+     * mission board's ranks seen and told: {@code quest.mission.Missions}).
+     */
+    private final Map<String, Integer> marks = new HashMap<>();
     /** True once the first System quests were handed out after the evaluation. */
     private boolean started;
     /** The in-game day the current daily quest belongs to, or -1. */
@@ -73,16 +78,28 @@ public final class QuestData implements INBTSerializable<CompoundTag> {
     void add(Quest quest) { quests.add(quest); }
     void remove(Quest quest) { quests.remove(quest); }
     void markFinished(String template) { finished.add(template); }
+    void forget(String template) { finished.remove(template); }
     void setStarted(boolean value) { started = value; }
     void setDailyDay(long day) { dailyDay = day; }
     void countCompleted() { completed++; }
     void countFailed() { failed++; }
     public void setCooldown(String key, long until) { cooldowns.put(key, until); }
 
+    /** A number a feature keeps with the quest log, 0 if it never set one. */
+    public int mark(String key) {
+        return marks.getOrDefault(key, 0);
+    }
+
+    public void setMark(String key, int value) {
+        if (value == 0) marks.remove(key);
+        else marks.put(key, value);
+    }
+
     void reset() {
         quests.clear();
         finished.clear();
         cooldowns.clear();
+        marks.clear();
         started = false;
         dailyDay = -1;
         completed = 0;
@@ -101,6 +118,9 @@ public final class QuestData implements INBTSerializable<CompoundTag> {
         CompoundTag cd = new CompoundTag();
         cooldowns.forEach(cd::putLong);
         tag.put("cooldowns", cd);
+        CompoundTag mk = new CompoundTag();
+        marks.forEach(mk::putInt);
+        tag.put("marks", mk);
         tag.putBoolean("started", started);
         tag.putLong("dailyDay", dailyDay);
         tag.putInt("completed", completed);
@@ -115,6 +135,8 @@ public final class QuestData implements INBTSerializable<CompoundTag> {
         for (Tag t : tag.getList("finished", Tag.TAG_STRING)) finished.add(t.getAsString());
         CompoundTag cd = tag.getCompound("cooldowns");
         for (String key : cd.getAllKeys()) cooldowns.put(key, cd.getLong(key));
+        CompoundTag mk = tag.getCompound("marks");
+        for (String key : mk.getAllKeys()) marks.put(key, mk.getInt(key));
         started = tag.getBoolean("started");
         dailyDay = tag.contains("dailyDay") ? tag.getLong("dailyDay") : -1;
         completed = tag.getInt("completed");

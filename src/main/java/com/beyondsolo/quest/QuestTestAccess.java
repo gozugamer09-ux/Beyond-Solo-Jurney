@@ -36,5 +36,15 @@ public final class QuestTestAccess {
         data.setDailyDay(QuestEngine.day(player));
     }
 
+    /** Marks a one-time quest as done without playing it (commands that set a hunter up: {@code /solo mission done all}). */
+    public static void markFinished(ServerPlayer player, String template) {
+        QuestEngine.data(player).markFinished(template);
+    }
+
+    /** Forgets that a one-time quest was done, so it can be done again ({@code /solo mission reset}). */
+    public static void forget(ServerPlayer player, String template) {
+        QuestEngine.data(player).forget(template);
+    }
+
     private QuestTestAccess() {}
 }

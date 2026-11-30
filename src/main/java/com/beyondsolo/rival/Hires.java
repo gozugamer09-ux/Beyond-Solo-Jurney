@@ -183,6 +183,7 @@ public final class Hires {
         if (!Economy.spend(p, fee, Economy.Reason.HIRE)) return no("gold", fee);
         rec.take(QuestEngine.day(p), o.id());
         Hire h = take(p, o);
+        com.beyondsolo.quest.mission.Missions.did(p, com.beyondsolo.quest.mission.Missions.Deed.HIRE);
         return yes(h.porter() ? "porter" : "hunter", h.name, RivalConfig.hireTicks() / 1200);
     }
 

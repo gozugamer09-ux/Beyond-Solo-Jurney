@@ -89,6 +89,12 @@ public final class SystemHeader {
         return entries.get(index).id();
     }
 
+    /** The shown page's index, or -1 if it isn't shown (not registered, or hidden for now). */
+    public int indexOf(ResourceLocation id) {
+        for (int i = 0; i < entries.size(); i++) if (entries.get(i).id().equals(id)) return i;
+        return -1;
+    }
+
     /** Opens page {@code index}; false if it already is open or there is no such page. */
     public boolean select(int index) {
         if (index == selected || index < 0 || index >= entries.size()) return false;
