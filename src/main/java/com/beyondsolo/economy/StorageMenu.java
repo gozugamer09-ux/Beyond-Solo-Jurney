@@ -31,11 +31,14 @@ public class StorageMenu extends AbstractContainerMenu {
     public static final int DEPOSIT = 2;
     public static final int SORT = 3;
 
-    /** Where the slots sit inside the window (it is the size of the System window, 380 x 222). */
+    /**
+     * Where the slots sit inside the window (it is the size of the System window, 380 x 236, whose content starts 52
+     * below its top, under the sections and the pages: client.screen.SystemHeader.CONTENT_TOP).
+     */
     public static final int STORAGE_X = 20;
-    public static final int STORAGE_Y = 56;
+    public static final int STORAGE_Y = 70;
     public static final int INV_X = 198;
-    public static final int INV_Y = 56;
+    public static final int INV_Y = 70;
     public static final int HOTBAR_Y = INV_Y + 3 * 18 + 4;
 
     private final Container view;

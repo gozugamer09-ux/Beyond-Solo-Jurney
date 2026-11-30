@@ -39,7 +39,7 @@ public final class CraftClientEvents {
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> SystemTabs.register(CRAFT_TAB, 127, CraftTab::new));
+        event.enqueueWork(() -> SystemTabs.register(CRAFT_TAB, SystemTabs.Section.ITEMS, 127, CraftTab::new));
         NeoForge.EVENT_BUS.addListener(CraftClientEvents::renderLevel);
         NeoForge.EVENT_BUS.addListener(CraftClientEvents::tick);
     }

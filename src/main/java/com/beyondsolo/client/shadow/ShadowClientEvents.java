@@ -37,7 +37,7 @@ public final class ShadowClientEvents {
     public static final class ModBus {
         @SubscribeEvent
         static void setup(FMLClientSetupEvent event) {
-            event.enqueueWork(() -> SystemTabs.register(SHADOWS_TAB, 60, ShadowsTab::new));
+            event.enqueueWork(() -> SystemTabs.register(SHADOWS_TAB, SystemTabs.Section.HUNTER, 60, ShadowsTab::new));
         }
 
         @SubscribeEvent

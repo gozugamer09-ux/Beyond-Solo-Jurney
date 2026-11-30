@@ -48,8 +48,13 @@ public class QuestLogTab implements SystemTab {
 
     @Override
     public Component title() {
-        int offers = ClientQuests.offers().size();
-        return offers > 0 ? Component.translatable("tab.beyondsolo.quests.new", offers) : Component.translatable("tab.beyondsolo.quests");
+        return Component.translatable("tab.beyondsolo.quests");
+    }
+
+    /** Offers waiting for an answer. */
+    @Override
+    public int badge() {
+        return ClientQuests.offers().size();
     }
 
     @Override

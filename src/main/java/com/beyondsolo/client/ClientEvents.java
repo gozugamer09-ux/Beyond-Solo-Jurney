@@ -51,7 +51,7 @@ public final class ClientEvents {
         static void setup(FMLClientSetupEvent event) {
             event.enqueueWork(() -> {
                 DefaultTabs.register();
-                SystemTabs.register(SystemTabs.QUESTS, 100, QuestLogTab::new);
+                SystemTabs.register(SystemTabs.QUESTS, SystemTabs.Section.QUESTS, 100, QuestLogTab::new);
             });
         }
 

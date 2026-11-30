@@ -9,9 +9,8 @@ import com.beyondsolo.client.gfx.Icons;
 import com.beyondsolo.client.gfx.Shapes;
 import com.beyondsolo.client.gfx.SysFont;
 import com.beyondsolo.client.gfx.Ui;
+import com.beyondsolo.client.screen.SystemHeader;
 import com.beyondsolo.client.screen.SystemScreen;
-import com.beyondsolo.client.screen.SystemTab;
-import com.beyondsolo.client.screen.SystemTabs;
 import com.beyondsolo.economy.StorageMenu;
 import com.beyondsolo.economy.SystemStorage;
 import com.beyondsolo.system.PlayerRank;
@@ -29,8 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The System storage, drawn as the STORAGE page of the System window (same glass, header and tabs; picking another
- * tab goes back to the System window). Left: a page of 54 storage slots, locked ones past the hunter's capacity
+ * The System storage, drawn as the STORAGE page of the System window (same glass and header; picking another
+ * section or page goes back to the System window). Left: a page of 54 storage slots, locked ones past the hunter's capacity
  * shown with a lock, the page switch and the capacity bar. Right: the inventory, the wallet and two buttons:
  * stack matching items into storage, and sort.
  */
@@ -38,10 +37,7 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     private static final int W = SystemScreen.WIDTH;
     private static final int H = SystemScreen.HEIGHT;
 
-    private final List<ResourceLocation> tabIds = new ArrayList<>();
-    private final List<String> tabTitles = new ArrayList<>();
-    private List<float[]> tabRects = List.of();
-    private int selected;
+    private SystemHeader header;
     private double openedAt = -1;
     private double closingAt = -1;
     private double pageAt = -10;
@@ -60,15 +56,7 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     @Override
     protected void init() {
         super.init();
-        tabIds.clear();
-        tabTitles.clear();
-        for (SystemTabs.Entry e : SystemTabs.entries()) {
-            SystemTab tab = e.factory().get();
-            if (!tab.isVisible()) continue;
-            if (e.id().equals(EconomyClientEvents.STORAGE_TAB)) selected = tabIds.size();
-            tabIds.add(e.id());
-            tabTitles.add(tab.title().getString());
-        }
+        header = new SystemHeader(EconomyClientEvents.STORAGE_TAB);
         SystemScreen.openOn(EconomyClientEvents.STORAGE_TAB);
         // coming from the System window it is already open; from the key it opens like the window does
         if (openedAt < 0) openedAt = Anim.since(EconomyClient.storageRequestedAt()) < 3 ? Anim.now() - 1 : Anim.now();
@@ -124,20 +112,7 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
         Ui.panel(g, x, y, W, H, 11, SystemTheme.ACCENT, 1f);
 
         // header, as in the System window
-        float headerMid = y + SystemScreen.headerHeight() / 2f + 1;
-        float pulse = Anim.pulse(2.6f);
-        Shapes.icon(Icons.DIAMOND, x + 17, headerMid, 9).fill(SystemTheme.ACCENT_BRIGHT).glow(3 + pulse * 1.5f, Gfx.alpha(SystemTheme.ACCENT, 0.5f + 0.3f * pulse)).draw(g);
-        tabRects = SystemScreen.layoutTabs(tabTitles, x, y);
-        float tabsLeft = tabRects.isEmpty() ? x + W : tabRects.get(0)[0];
-        String title = Component.translatable("screen.beyondsolo.system.header").getString();
-        if (x + 27 + SysFont.spacedWidth(title, 10.5f, true, 2.6f) < tabsLeft - 10) {
-            SysFont.spaced(g, title, x + 27, SysFont.centerY(headerMid - 6, 12, 10.5f), 10.5f, SystemTheme.TEXT, true, 2.6f, 0f);
-        }
-        if (!tabRects.isEmpty()) {
-            float[] r = tabRects.get(selected);
-            SystemScreen.drawTabs(g, tabTitles, tabRects, selected, r[0], r[2], mouseX, mouseY);
-        }
-        Ui.divider(g, x + 12, y + SystemScreen.headerHeight(), W - 24, Gfx.alpha(SystemTheme.ACCENT, 0.55f));
+        header.draw(g, x, y, mouseX, mouseY);
 
         storageSide(g, x, y, mouseX, mouseY);
         inventorySide(g, x, y, mouseX, mouseY);
@@ -151,8 +126,9 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
         float gx = x + StorageMenu.STORAGE_X;
         float gw = StorageMenu.COLS * 18;
 
-        Shapes.icon(Icons.VAULT, gx + 4, y + 45, 9).fill(SystemTheme.ACCENT_BRIGHT).glow(2, Gfx.alpha(SystemTheme.ACCENT, 0.5f)).draw(g);
-        SysFont.spaced(g, Component.translatable("storage.beyondsolo.title").getString(), gx + 12, y + 42, 6.5f, SystemTheme.ACCENT_BRIGHT, true, 1.4f, 0f);
+        float top = y + SystemHeader.CONTENT_TOP;
+        Shapes.icon(Icons.VAULT, gx + 4, top + 7, 9).fill(SystemTheme.ACCENT_BRIGHT).glow(2, Gfx.alpha(SystemTheme.ACCENT, 0.5f)).draw(g);
+        SysFont.spaced(g, Component.translatable("storage.beyondsolo.title").getString(), gx + 12, top + 4, 6.5f, SystemTheme.ACCENT_BRIGHT, true, 1.4f, 0f);
 
         buttons.clear();
         // page switch
@@ -161,12 +137,12 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
             String label = (menu.page() + 1) + " / " + pages;
             float lw = SysFont.width(label, 6.5f, true);
             float bx = px - 9;
-            pageButton(g, bx, y + 40, false, menu.page() < pages - 1, mouseX, mouseY, StorageMenu.NEXT);
-            SysFont.draw(g, label, bx - 4 - lw / 2f, y + 42, 6.5f, SystemTheme.TEXT, true, 0.5f);
-            pageButton(g, bx - 8 - lw - 9, y + 40, true, menu.page() > 0, mouseX, mouseY, StorageMenu.PREV);
+            pageButton(g, bx, top + 2, false, menu.page() < pages - 1, mouseX, mouseY, StorageMenu.NEXT);
+            SysFont.draw(g, label, bx - 4 - lw / 2f, top + 4, 6.5f, SystemTheme.TEXT, true, 0.5f);
+            pageButton(g, bx - 8 - lw - 9, top + 2, true, menu.page() > 0, mouseX, mouseY, StorageMenu.PREV);
         } else {
             String counts = used() + " / " + cap;
-            SysFont.draw(g, counts, gx + gw, y + 42, 6.5f, SystemTheme.TEXT_SOFT, true, 1f);
+            SysFont.draw(g, counts, gx + gw, top + 4, 6.5f, SystemTheme.TEXT_SOFT, true, 1f);
         }
 
         // the grid well
@@ -231,8 +207,9 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     private void inventorySide(GuiGraphics g, float x, float y, int mouseX, int mouseY) {
         float ix = x + StorageMenu.INV_X;
         float iw = 9 * 18;
-        Shapes.icon(Icons.PACKAGE, ix + 4, y + 45, 9).fill(SystemTheme.TEXT_SOFT).draw(g);
-        SysFont.spaced(g, Component.translatable("storage.beyondsolo.inventory").getString(), ix + 12, y + 42, 6.5f, SystemTheme.TEXT_SOFT, true, 1.4f, 0f);
+        float top = y + SystemHeader.CONTENT_TOP;
+        Shapes.icon(Icons.PACKAGE, ix + 4, top + 7, 9).fill(SystemTheme.TEXT_SOFT).draw(g);
+        SysFont.spaced(g, Component.translatable("storage.beyondsolo.inventory").getString(), ix + 12, top + 4, 6.5f, SystemTheme.TEXT_SOFT, true, 1.4f, 0f);
         Shapes.box(ix - 4, y + StorageMenu.INV_Y - 4, iw + 8, StorageMenu.HOTBAR_Y - StorageMenu.INV_Y + 18 + 8).radius(7)
                 .fillV(0x50050B18, 0x80050B18).border(0.75f, 0x30A8DCFF, 0x10A8DCFF).draw(g);
         for (int i = StorageMenu.PAGE; i < menu.slots.size(); i++) {
@@ -338,12 +315,10 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (closing()) return true;
-        for (int i = 0; i < tabRects.size(); i++) {
-            float[] r = tabRects.get(i);
-            if (Ui.inside(mouseX, mouseY, r[0], r[1], r[2], SystemScreen.tabHeight())) {
-                if (i != selected) goToTab(tabIds.get(i));
-                return true;
-            }
+        int page = header.clicked(mouseX, mouseY);
+        if (page >= 0) {
+            if (page != header.selected()) goToTab(header.id(page));
+            return true;
         }
         for (float[] b : buttons) {
             if (!Ui.inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) continue;
@@ -399,9 +374,8 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
             onClose();
             return true;
         }
-        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB && !tabIds.isEmpty()) {
-            int step = hasShiftDown() ? -1 : 1;
-            goToTab(tabIds.get(Math.floorMod(selected + step, tabIds.size())));
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB && !header.isEmpty()) {
+            goToTab(header.id(header.step(hasShiftDown() ? -1 : 1)));
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);

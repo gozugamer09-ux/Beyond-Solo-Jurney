@@ -105,7 +105,7 @@ public final class KeyClientEvents {
     static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             KeyClient.setup();
-            SystemTabs.register(GATES_TAB, 105, GatesTab::new);
+            SystemTabs.register(GATES_TAB, SystemTabs.Section.WORLD, 105, GatesTab::new);
             for (DeferredHolder<Item, ?> key : KeyModule.KEYS) {
                 ItemProperties.register(key.get(), SEAL, (stack, level, entity, seed) -> DungeonKeys.style(stack));
             }

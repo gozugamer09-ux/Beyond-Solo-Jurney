@@ -18,7 +18,7 @@ public final class PartyClientEvents {
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> SystemTabs.register(PARTY_TAB, 103, PartyTab::new));
+        event.enqueueWork(() -> SystemTabs.register(PARTY_TAB, SystemTabs.Section.ALLIES, 103, PartyTab::new));
     }
 
     @SubscribeEvent

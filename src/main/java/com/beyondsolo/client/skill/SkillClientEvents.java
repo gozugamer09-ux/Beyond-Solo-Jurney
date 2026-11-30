@@ -40,7 +40,7 @@ public final class SkillClientEvents {
     public static final class ModBus {
         @SubscribeEvent
         static void setup(FMLClientSetupEvent event) {
-            event.enqueueWork(() -> SystemTabs.register(SKILLS_TAB, 50, SkillsTab::new));
+            event.enqueueWork(() -> SystemTabs.register(SKILLS_TAB, SystemTabs.Section.HUNTER, 50, SkillsTab::new));
         }
 
         @SubscribeEvent

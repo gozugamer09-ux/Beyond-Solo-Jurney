@@ -34,8 +34,13 @@ public class LogTab implements SystemTab {
 
     @Override
     public Component title() {
-        int unread = NotificationManager.unread();
-        return unread > 0 ? Component.translatable("tab.beyondsolo.log.unread", unread) : Component.translatable("tab.beyondsolo.log");
+        return Component.translatable("tab.beyondsolo.log");
+    }
+
+    /** Messages not read yet. */
+    @Override
+    public int badge() {
+        return NotificationManager.unread();
     }
 
     @Override
