@@ -251,7 +251,8 @@ public final class QuestTracker {
         String accept = Component.translatable("quest.beyondsolo.tracker.accept").getString();
         float kw = key.length() <= 6 ? Ui.keycapWidth(10, key) : 0;
         float aw = SysFont.width(accept, 6.5f, true);
-        SysFont.spaced(g, Component.translatable("quest.beyondsolo.tracker.offer").getString(), x + 22, y + 3.5f, 5.8f, gold, true, 1.2f, 0f);
+        String label = q.category() == com.beyondsolo.quest.QuestCategory.SERVICE ? "quest.beyondsolo.tracker.service" : "quest.beyondsolo.tracker.offer";
+        SysFont.spaced(g, Component.translatable(label).getString(), x + 22, y + 3.5f, 5.8f, gold, true, 1.2f, 0f);
         SysFont.title(g, SysFont.fit(q.title().getString(), 7.5f, true, WIDTH - 34 - kw - aw), x + 22, y + 11, 7.5f, SystemTheme.TEXT);
         if (kw > 0) {
             float kx = x + WIDTH - 8 - aw - 3 - kw;

@@ -18,9 +18,11 @@ import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,7 +31,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * Two guards against dying for no fair reason (playtest 0.1.6).
+ * Guards against dying for no fair reason (playtest 0.1.6), and against not being able to die at all.
  *
  * <ul>
  *   <li><b>One death per death.</b> When hits nest inside hits (a proc inside a blow), every one of them that finds
@@ -40,6 +42,11 @@ import java.util.WeakHashMap;
  *   still burns or poisons them, and can't be hurt for {@link #BOSS_SHIELD_TICKS}: nothing the fight left behind (a
  *   last swing, a burn, a lingering add) can kill them while the cache comes down. The Crimson Citadel has its own
  *   rules (a fall there is never a death) and is left alone.</li>
+ *   <li><b>A number stays a number.</b> A blow grown past the largest number a float holds (a /kill scaled up for a
+ *   hunter's bigger health) is infinite, and the damage pipeline takes infinity from infinity: NaN. Health and
+ *   absorption that are NaN never come back (every later hit leaves NaN again), so the body shows no health and can't
+ *   be hurt or die. Every blow is kept finite once every other hook has had its say, and a hunter already caught that
+ *   way is mended.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = BeyondSolo.MOD_ID)
@@ -131,6 +138,57 @@ public final class Safeguards {
         if (!(event.getEntity() instanceof ServerPlayer p) || p.level().isClientSide) return;
         if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         if (shielded(p)) event.setCanceled(true);
+    }
+
+    // ------------------------------------------------------------------ a number stays a number
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void finiteIncoming(LivingIncomingDamageEvent event) {
+        float amount = event.getAmount();
+        if (!Float.isFinite(amount)) event.setAmount(finite(amount, 0, event.getEntity(), event.getSource()));
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void finiteDamage(LivingDamageEvent.Pre event) {
+        float damage = event.getNewDamage();
+        if (Float.isFinite(damage)) return;
+        float original = event.getOriginalDamage();
+        event.setNewDamage(finite(damage, Float.isFinite(original) ? original : 0, event.getEntity(), event.getSource()));
+    }
+
+    /** What a blow that is not a finite number becomes: the largest float for infinity, {@code fallback} for NaN. */
+    private static float finite(float amount, float fallback, LivingEntity victim, net.minecraft.world.damagesource.DamageSource source) {
+        if (Float.isNaN(amount)) {
+            BeyondSolo.LOGGER.warn("A blow of {} on {} came out as NaN; it lands as {}", source.getMsgId(), victim.getName().getString(), fallback);
+            return fallback;
+        }
+        return amount > 0 ? Float.MAX_VALUE : 0;
+    }
+
+    /** Once a second, and on joining: a hunter whose health or absorption is NaN (an older save) is mended. */
+    @SubscribeEvent
+    static void mendTick(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer p && p.tickCount % 20 == 3) mend(p);
+    }
+
+    @SubscribeEvent
+    static void mendOnLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) mend(p);
+    }
+
+    /** Puts NaN health back to full and NaN absorption back to none. Returns true if anything was wrong. */
+    public static boolean mend(LivingEntity e) {
+        boolean wrong = false;
+        if (Float.isNaN(e.getAbsorptionAmount())) {
+            e.setAbsorptionAmount(0);
+            wrong = true;
+        }
+        if (Float.isNaN(e.getHealth())) {
+            e.setHealth(e.getMaxHealth());
+            wrong = true;
+        }
+        if (wrong) BeyondSolo.LOGGER.warn("{}'s health or absorption was NaN; mended", e.getName().getString());
+        return wrong;
     }
 
     private Safeguards() {}

@@ -22,14 +22,16 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Falling inside a gate doesn't cost a hunter their gear (playtest 0.1.6). A gate's cave is closed and wiped once it
  * is cleared and empty, and a red gate ends, so whatever a hunter dropped there (or a gravestone holding it) would be
  * gone for good. Instead the System carries what they were holding out of the gate, and hands it back when they get
- * up again, for {@link #FEE} gold (or all they have, if less). Deaths out in the world are left to the world (and to a
- * gravestone mod, if the pack has one).
+ * up again, for {@link #FEE} gold (or all they have, if less). Deaths out in the world are left to the world and to
+ * the pack's grave mod; the System offers to bring a grave's gear back for the same fee ({@link GraveRecovery}).
  */
 @EventBusSubscriber(modid = BeyondSolo.MOD_ID)
 public final class GearRecovery {
@@ -81,8 +83,8 @@ public final class GearRecovery {
     }
 
     /**
-     * Gives back whatever the System carried out: armour onto empty armour slots, the rest into the inventory, then
-     * System storage, then at their feet. Charges the fee. Returns how many items came back.
+     * Gives back whatever the System carried out (see {@link #giveBack}). Charges the fee. Returns how many items came
+     * back.
      */
     public static int handBack(ServerPlayer p) {
         CompoundTag kept = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
@@ -90,10 +92,26 @@ public final class GearRecovery {
         ListTag list = kept.getList(KEY, Tag.TAG_COMPOUND);
         kept.remove(KEY);
         p.getPersistentData().put(Player.PERSISTED_NBT_TAG, kept);
+        List<ItemStack> items = new ArrayList<>();
+        for (Tag t : list) items.add(ItemStack.parseOptional(p.registryAccess(), (CompoundTag) t));
+        int count = giveBack(p, items);
+        if (count == 0) return 0;
+        long fee = Math.min(FEE, Economy.gold(p));
+        if (fee > 0) Economy.spend(p, fee, Economy.Reason.RECOVERY);
+        Notifications.send(p, SystemNotification.of(SystemNotification.Kind.INFO,
+                Component.translatable("notify.beyondsolo.gear_recovered.title"),
+                Component.translatable("notify.beyondsolo.gear_recovered.body", fee)));
+        return count;
+    }
+
+    /**
+     * Puts items back on a hunter: armour onto empty armour slots, the rest into the inventory, then System storage,
+     * then at their feet. Returns how many items that was.
+     */
+    public static int giveBack(ServerPlayer p, List<ItemStack> items) {
         int count = 0;
         boolean stored = false;
-        for (Tag t : list) {
-            ItemStack s = ItemStack.parseOptional(p.registryAccess(), (CompoundTag) t);
+        for (ItemStack s : items) {
             if (s.isEmpty()) continue;
             count += s.getCount();
             EquipmentSlot slot = p.getEquipmentSlotForItem(s);
@@ -109,14 +127,9 @@ public final class GearRecovery {
             if (!s.isEmpty()) p.drop(s, false);
         }
         if (count == 0) return 0;
-        long fee = Math.min(FEE, Economy.gold(p));
-        if (fee > 0) Economy.spend(p, fee, Economy.Reason.RECOVERY);
         p.getInventory().setChanged();
         p.containerMenu.broadcastChanges();
         if (stored) Economy.sync(p);
-        Notifications.send(p, SystemNotification.of(SystemNotification.Kind.INFO,
-                Component.translatable("notify.beyondsolo.gear_recovered.title"),
-                Component.translatable("notify.beyondsolo.gear_recovered.body", fee)));
         return count;
     }
 

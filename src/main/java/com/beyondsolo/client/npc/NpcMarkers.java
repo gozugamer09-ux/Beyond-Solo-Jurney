@@ -35,6 +35,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -123,7 +124,7 @@ public final class NpcMarkers {
         }
 
         // waypoint labels
-        for (Quest q : ClientQuests.active()) {
+        for (Quest q : marked()) {
             Vec3 at = waypoint(q);
             if (at == null) continue;
             Vec3 label = at.add(0, 3.2, 0);
@@ -213,7 +214,8 @@ public final class NpcMarkers {
      */
     public static Vec3 waypoint(Quest q) {
         Minecraft mc = Minecraft.getInstance();
-        if (q.status() != Quest.Status.ACTIVE || mc.level == null) return null;
+        if (mc.level == null) return null;
+        if (q.status() != Quest.Status.ACTIVE && !(q.status() == Quest.Status.OFFERED && q.extra().getBoolean(Run.WAYPOINT_OFFERED))) return null;
         if (q.extra().contains(Run.WAYPOINT)) {
             if (!mc.level.dimension().location().toString().equals(q.extra().getString(Run.WAYPOINT_DIM))) return null;
             Vec3 at = Vec3.atBottomCenterOf(BlockPos.of(q.extra().getLong(Run.WAYPOINT)));
@@ -229,6 +231,16 @@ public final class NpcMarkers {
         NpcQuestKind kind = NpcQuestKind.byTemplate(q.template());
         if (kind == NpcQuestKind.CLEAR && q.isComplete()) return null;
         return Vec3.atBottomCenterOf(area.center());
+    }
+
+    /** The quests that may point somewhere: the active ones, and offers that already show their place. */
+    private static List<Quest> marked() {
+        List<Quest> active = ClientQuests.active();
+        List<Quest> offers = ClientQuests.offers();
+        if (offers.isEmpty()) return active;
+        List<Quest> list = new ArrayList<>(active);
+        for (Quest q : offers) if (q.extra().getBoolean(Run.WAYPOINT_OFFERED)) list.add(q);
+        return list;
     }
 
     private static String kindKey(Quest q) {
@@ -264,6 +276,7 @@ public final class NpcMarkers {
                 case "tip" -> Icons.COMPASS;
                 case "permit" -> Icons.FLAG;
                 case "home" -> Icons.HEART;
+                case "grave" -> Icons.PACKAGE;
                 default -> Icons.SEAL;
             };
         }
@@ -280,7 +293,7 @@ public final class NpcMarkers {
     public static void renderWorld(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        List<Quest> active = ClientQuests.active();
+        List<Quest> active = marked();
         if (active.isEmpty()) return;
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         Vec3 cam = camera.getPosition();

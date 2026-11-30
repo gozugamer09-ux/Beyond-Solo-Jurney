@@ -36,6 +36,8 @@ public final class Run {
     /** A marked spot shown as a waypoint: dimension and position. */
     public static final String WAYPOINT_DIM = "wpDim";
     public static final String WAYPOINT = "wp";
+    /** Set on a quest whose waypoint already shows while it is only offered (a grave the System offers to empty). */
+    public static final String WAYPOINT_OFFERED = "wpOffered";
     /** The target's name as the player read it, kept for when the target itself is out of reach. */
     public static final String NAME = "name";
     /** Set when the target is someone to keep alive rather than something to bring down (the marker is drawn as a ward). */
