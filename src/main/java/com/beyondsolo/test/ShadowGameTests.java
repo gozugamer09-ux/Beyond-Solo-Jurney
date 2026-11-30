@@ -205,6 +205,26 @@ public final class ShadowGameTests {
         helper.succeed();
     }
 
+    /**
+     * For a failure: what became of each shadow (out with its body standing, out with no body found, back resting, or
+     * fallen and recovering), to tell a slot freed by a fall from one freed by a body taken out of the world.
+     */
+    private static String field(GameTestHelper helper, ServerPlayer p) {
+        ShadowData army = ShadowService.army(p);
+        long now = helper.getLevel().getGameTime();
+        StringBuilder b = new StringBuilder();
+        for (ShadowRecord s : army.shadows()) {
+            UUID eid = army.entityOf(s.id());
+            net.minecraft.world.entity.Entity e = eid == null ? null : helper.getLevel().getEntity(eid);
+            if (b.length() > 0) b.append(", ");
+            b.append(s.type().getPath()).append(' ');
+            if (eid == null) b.append(s.recovering(now) ? "fallen" : "resting");
+            else if (e == null) b.append("out, no body found");
+            else b.append(e.isAlive() ? "out" : "out, body " + e.getRemovalReason());
+        }
+        return b.toString();
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aShadowRisesEvenIntoAFullField(GameTestHelper helper) {
         ServerPlayer p = player(helper, Subclass.NECROMANCER);
@@ -217,7 +237,8 @@ public final class ShadowGameTests {
         helper.assertTrue(ShadowService.army(p).isActive(r.id()), "and rises where it fell all the same");
         helper.runAfterDelay(ShadowService.RISE_THEN_REST_TICKS + 4, () -> {
             ShadowData army = ShadowService.army(p);
-            helper.assertFalse(army.isActive(r.id()), "then sinks into its master's shadow to wait");
+            helper.assertFalse(army.isActive(r.id()), "then sinks into its master's shadow to wait (field " + army.used() + " of "
+                    + ShadowService.activeLimit(p) + ": " + field(helper, p) + ")");
             helper.assertTrue(army.get(r.id()) != null && army.used() <= limit, "kept in the army, the field back to its limit");
             ShadowService.reset(p);
             helper.succeed();
