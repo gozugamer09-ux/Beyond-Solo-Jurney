@@ -157,6 +157,28 @@ public final class ShadowLook {
         BeyondSolo.LOGGER.warn("Shadows of {} are drawn as a stand-in: its own drawing failed", EntityType.getKey(kind), why);
     }
 
+    /**
+     * Acts a boss shadow's signature move out ({@link ShadowArt#anim}): the boss's own animation of it, as the boss
+     * played it. Only a body of the boss whose move it is: a stand-in, or a boss the move was given to by hand, only
+     * swings.
+     */
+    public void act(ShadowArt art) {
+        if (standIn) return;
+        try {
+            ShadowArt own = body instanceof GateBossEntity boss ? ShadowArt.ofGateBoss(boss.kind())
+                    : ShadowArt.of(EntityType.getKey(body.getType()), null);
+            if (own != art) return;
+            if (art.anim != null && body instanceof software.bernie.geckolib.animatable.GeoEntity geo) {
+                geo.triggerAnim("attack", art.anim);
+            } else if (art == ShadowArt.SONIC_BOOM && body instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+                // the warden's own charge and blast
+                warden.handleEntityEvent((byte) 62);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            BeyondSolo.LOGGER.debug("A shadow of {} could not act out {}: {}", kind, art.id, e.toString());
+        }
+    }
+
     // ================================================================ each tick
 
     /** Takes its shadow's place and pose and runs its own tick (client side, each tick of its shadow). */

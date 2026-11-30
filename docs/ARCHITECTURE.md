@@ -1035,7 +1035,31 @@ own attachment (`shadow_army`, kept through death), entity type (`beyondsolo:sha
   extracted with. Weak
   creatures start as Husks, strong ones higher. Dungeon bosses (`DungeonBoss`), the world's great threats
   (`ColossalBoss`) and tags `shadow/bosses` and `c:bosses` (the dragon, the wither, other mods' bosses) become named
-  elites (`ShadowNames`) that start at Knight to Commander, use Dread Slam and give nearby shadows +15% damage.
+  elites (`ShadowNames`) that start at Knight to Commander, keep their boss's signature move (below) and give nearby
+  shadows +15% damage.
+- **Signature moves** (`ShadowArt`, played by `ShadowArts`; series: a raised boss fights as it did alive). Each boss
+  shadow keeps the move its boss was known for (`ShadowArt.of`, by its kind, and for a gate boss by the kind its look
+  kept): the brute's Quake Slam, the broodmother's Silk Snare, the alpha's Rime Pounce, the knight's Shade Charge, the
+  magus's Storm Sigil, the wyrm's Blackflame Breath, the serpent's Venom Lunge, the warchief's War Cry; the titan's
+  Molten Stomp, the behemoth's Gore Charge, the monarchs' Ice Spears, Blood Frenzy and Skyfall, the rulers' Falling
+  Pillars, Feather Storm and Unseen Grasp, the hive's Acid Spit and King's Rush, the citadel lord's Spear Lance, the
+  Arbiter's Sentence; the wither's Wither Volley, the warden's Sonic Boom, the elder guardian's Abyssal Gaze and the
+  dragon's Dragon's Breath. Another mod's boss brings its weight down round it (Dread Slam, what every boss shadow
+  used to share). The record saves the move by id (`art`), so a boss shadow keeps its move, and one raised before
+  moves were kept works it out once from its kind and look (a gate boss whose look is gone is drawn as the brute and
+  keeps the brute's). `SignatureGoal` starts it when its foe is within the move's `reach` (from its edge) and in
+  sight and the last one has cooled (`cooldown`, after its `length`); it does nothing else meanwhile. Each is worth
+  about what the Dread Slam was: one to two of its blows on its main foe every 8 to 12 s, spread over a ring, a cone,
+  a line or up to three foes, with the boss's element on every blow (`ShadowEntity.artStrike`: its damage with the
+  aura bonuses, `SkillCombat.strike`, weaknesses and reactions count), and only ever on its foes
+  (`ShadowEntity.isFoe`: monsters, what it fights, what goes for its master or the army; never a bystander). Bosses
+  are never thrown, pulled or turned. The War Cry slows, draws the monsters near onto the warchief's shadow and drives
+  its master's shadows within 12 blocks on (+25% for 6 s, `ShadowArts.RALLY`, the best bonus counts). What it shows
+  is ink with a bright edge in its rank's colour (`SkillFx.play` with the shadow element), never a circle of light
+  under it; the clients get an entity event as it starts (`ART_EVENT`) and the shadow's body acts it out with the
+  boss's own animation of it (`ShadowLook.act`: the GeckoLib "attack" controller, the warden's sonic boom), timed to
+  land as the living boss's did. A move given by hand to another boss's shadow plays without the body's animation.
+  The Shadows page and the extraction pop-up name the move.
   Health always follows the army's curve (`ShadowService.maxHealth` with `Balance.summonHealth`), whatever the
   creature was.
 - **Any creature's shape** (`ShadowForm`, kept in the record and saved). How it gets about (`Movement`): tags
@@ -1132,7 +1156,8 @@ own attachment (`shadow_army`, kept through death), entity type (`beyondsolo:sha
   ;, ' ...). Minecraft's own keys never move; the names moved are kept (`keysMoved` in the client config) so each moves
   only once, and a mod added later is sorted out the first game it is there. The player gets one chat line a key and a
   pop-up.
-- **Tests**: `ShadowGameTests`, and `ShadowFormGameTests`, which raises a shadow of every living kind in the game
+- **Tests**: `ShadowGameTests`, `ShadowArtGameTests` (every boss keeps a move of its own, each move lands on a foe and
+  never on a bystander, saved and worked out for an old record, the war cry's drive), and `ShadowFormGameTests`, which raises a shadow of every living kind in the game
   (whatever mods are loaded) and checks its soul, shape, health and flight, besides looks, roles, fliers, swimmers
   and sizes.
 - **Commands** (`/system shadow ...`, level 2): info, give &lt;entity&gt; [rank] [boss], soul &lt;entity&gt; [boss],
@@ -1140,7 +1165,9 @@ own attachment (`shadow_army`, kept through death), entity type (`beyondsolo:sha
   kill, reset. `/solo shadow post|unpost [players]` leaves every shadow out on guard or takes the guards off,
   `/solo shadow posts [player]` lists the posts. `/solo shadow list [player]` lists the army with numbers,
   `promote <number> [player]` promotes one for free, `name <number> <name> [player]` names one (`""` takes it back),
-  `essence set|add <amount> [players]`.
+  `essence set|add <amount> [players]`, `boss <kind> [rank] [players]` raises a gate boss of that kind (its look and
+  move, as if beaten at that rank, C without one), `art <number> [<move>|own] [player]` shows a boss shadow's move,
+  gives it another or gives it back its own, `ready [players]` readies the move of every boss shadow out.
 
 ## Gold, storage, shop and license
 
@@ -2492,7 +2519,7 @@ has added to `/system` by then).
 | Group | Commands | Class |
 |---|---|---|
 | player | `info`, `awaken [rank] [class]`, `evaluate [rank] [class]`, `bind`, `set level/rank/class/subclass/stat/points/gold/exhaustion`, `add xp/levels/points/gold/stat`, `heal`, `grave info/offer/recover`, `reset <part>`, `wipe system/all` | `SoloProgress`, `SoloGrave`, `SoloWipe` |
-| skills | `skill learn/forget <skill>/all [level]`, `skill max`, `quest list/start/complete/fail`, `shadow give <creature> [rank]` | `SoloSkills` |
+| skills | `skill learn/forget <skill>/all [level]`, `skill max`, `quest list/start/complete/fail`, `shadow give <creature> [rank]`, `shadow boss <kind> [rank]`, `shadow art <number> [<move>/own]` | `SoloSkills` |
 | world | `spawn creature/boss/gate/cache/crystal`, `gate list/close [all]/break`, `village find/clear/info` | `SoloWorld`, `SoloVillage` |
 | dungeons | `dungeon enter/boss/clear/leave/info`, `trial awakening/job/throne/penalty`, `tower climb [floor]/rush <tier>/endless` | `SoloWorld` |
 | items | `give item <item> [count] [grade]`, `give armor <set> [grade]`, `give key/rune/tome/license` | `SoloGive` |

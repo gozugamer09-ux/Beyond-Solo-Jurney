@@ -1,6 +1,7 @@
 package com.beyondsolo.shadow;
 
 import com.beyondsolo.network.SkillFxPayload;
+import com.beyondsolo.quest.situation.Foes;
 import com.beyondsolo.skill.SkillCombat;
 import com.beyondsolo.skill.SkillElement;
 import com.beyondsolo.skill.SkillFx;
@@ -60,8 +61,9 @@ import java.util.UUID;
  * near them. Never saved with the world: it lives only while its master is there.
  *
  * <p>It rises out of the ground when called ({@link #RISE_TICKS}) and sinks back into it when dismissed
- * ({@link #SINK_TICKS}). Mounts carry their master. Boss shadows hit the ground around them every few seconds and
- * make the shadows near them hit harder.</p>
+ * ({@link #SINK_TICKS}). Mounts carry their master. Boss shadows keep the move they were known for ({@link ShadowArt},
+ * played by {@link ShadowArts}: a serpent's shadow still lunges, a warchief's still roars) and make the shadows near
+ * them hit harder.</p>
  *
  * <p>It takes the shape of whatever creature it was, from any mod ({@link ShadowForm}, synced to the client whole):
  * that creature's size (a giant's shadow rises smaller, {@link ShadowForm#fit}), its look ({@link ShadowLook}), and how
@@ -84,6 +86,10 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
     private static final EntityDataAccessor<Integer> SINK = SynchedEntityData.defineId(ShadowEntity.class, EntityDataSerializers.INT);
     /** The shape of the creature it was ({@link ShadowForm#save}, look and all), or empty (the kind's own size). */
     private static final EntityDataAccessor<CompoundTag> FORM = SynchedEntityData.defineId(ShadowEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    /** A boss shadow's signature move ({@link ShadowArt} ordinal), or -1. */
+    private static final EntityDataAccessor<Integer> ART = SynchedEntityData.defineId(ShadowEntity.class, EntityDataSerializers.INT);
+    /** Sent to the clients as its signature move starts: its body acts it out ({@link ShadowLook#act}). */
+    private static final byte ART_EVENT = 101;
 
     private static final net.minecraft.core.particles.DustParticleOptions WISP =
             new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.32f, 0.2f, 0.55f), 0.9f);
@@ -93,6 +99,10 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
     private @Nullable Vec3 post;
     private int skillCooldown = 80;
     private int boltCooldown = 20;
+    /** Driven on by a war cry until this game time ({@link ShadowArts#RALLY}; server side). */
+    long rallyUntil;
+    /** Blows its signature moves have landed since it rose (server side). */
+    private int artBlows;
     private float jumpPending;
     /** Flying or swimming (server side): no gravity, flies to where it goes. */
     private boolean airborne;
@@ -140,6 +150,7 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
         b.define(BOSS_RANK, -1);
         b.define(SINK, 0);
         b.define(FORM, new CompoundTag());
+        b.define(ART, -1);
     }
 
     @Override
@@ -150,7 +161,7 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
                 return !airborne && super.canUse();
             }
         });
-        goalSelector.addGoal(1, new BossSkillGoal());
+        goalSelector.addGoal(1, new SignatureGoal());
         goalSelector.addGoal(2, new CasterGoal());
         goalSelector.addGoal(3, new MeleeGoal());
         goalSelector.addGoal(5, new FollowMasterGoal());
@@ -171,6 +182,7 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
         entityData.set(LEVEL, r.level());
         entityData.set(ROLE, r.role().ordinal());
         entityData.set(BOSS_RANK, r.boss() ? r.bossRank() : -1);
+        entityData.set(ART, r.boss() ? r.art().ordinal() : -1);
         ShadowForm f = r.form();
         entityData.set(FORM, f == null ? new CompoundTag() : f.save(true));
         applyMovement(r.isMount() ? ShadowForm.Movement.WALK : r.movement());
@@ -217,6 +229,7 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
         float share = getHealth() / Math.max(1, getMaxHealth());
         entityData.set(RANK, r.rank().ordinal());
         entityData.set(LEVEL, r.level());
+        entityData.set(ART, r.boss() ? r.art().ordinal() : -1);
         applyStats(r, com.beyondsolo.system.SystemAPI.get(owner));
         setHealth(Math.max(1, getMaxHealth() * share));
         nameFrom(r);
@@ -253,6 +266,13 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
     public boolean isMount() { return role() == ShadowRecord.Role.MOUNT; }
     public boolean isBoss() { return entityData.get(BOSS_RANK) >= 0; }
     public int bossRank() { return entityData.get(BOSS_RANK); }
+    /** A boss shadow's signature move, or null. */
+    public @Nullable ShadowArt art() {
+        int a = entityData.get(ART);
+        return a < 0 ? null : ShadowArt.byOrdinal(a);
+    }
+    /** Driven on by a war cry now ({@link ShadowArts#RALLY}). */
+    public boolean rallied() { return rallyUntil > level().getGameTime(); }
     public int sinkTicks() { return entityData.get(SINK); }
     public boolean isSinking() { return sinkTicks() > 0; }
 
@@ -457,8 +477,13 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
 
     /** A hit of shadow: leaves (or reacts with) the shadow element through the master's skills. */
     boolean strike(LivingEntity victim, float dmg, boolean knock) {
+        return strike(victim, dmg, knock, SkillElement.SHADOW);
+    }
+
+    /** A hit carrying {@code element} (a boss shadow's signature move keeps its boss's) through the master's skills. */
+    boolean strike(LivingEntity victim, float dmg, boolean knock, SkillElement element) {
         ServerPlayer owner = master();
-        if (owner != null) dmg = SkillCombat.strike(owner, victim, SkillElement.SHADOW, dmg);
+        if (owner != null) dmg = SkillCombat.strike(owner, victim, element, dmg);
         boolean hit = victim.hurt(damageSources().mobAttack(this), dmg);
         if (hit && knock) {
             double dx = victim.getX() - getX(), dz = victim.getZ() - getZ();
@@ -783,31 +808,39 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
         }
     }
 
-    /** A boss shadow's own skill: it brings its weight down on everything around it. */
-    private final class BossSkillGoal extends Goal {
-        private int windup;
+    /**
+     * A boss shadow's signature move ({@link ShadowArt}, played by {@link ShadowArts}): when its foe is in reach and in
+     * sight and the last one has cooled, it stops whatever else it does and plays the move out to its end.
+     */
+    private final class SignatureGoal extends Goal {
+        private final ShadowArts.State state = new ShadowArts.State();
+        private @Nullable ShadowArt running;
 
-        BossSkillGoal() {
+        SignatureGoal() {
             setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
         }
 
         @Override
         public boolean canUse() {
+            ShadowArt a = art();
             LivingEntity t = getTarget();
-            return isBoss() && !isBusy() && skillCooldown <= 0 && t != null && t.isAlive() && distanceToSqr(t) < 5 * 5;
+            if (a == null || isBusy() || skillCooldown > 0 || t == null || !t.isAlive() || !isFoe(t)) return false;
+            double edge = Math.max(0, distanceTo(t) - (getBbWidth() + t.getBbWidth()) / 2);
+            return edge <= a.reach && getSensing().hasLineOfSight(t);
         }
 
         @Override
         public boolean canContinueToUse() {
-            return windup > 0 && !isBusy();
+            return running != null && state.tick < running.length && !isBusy();
         }
 
         @Override
         public void start() {
-            windup = 14;
+            running = art();
+            if (running == null) return;
             getNavigation().stop();
-            SkillFx.play(ShadowEntity.this, SkillFxPayload.Kind.CAST, rank().color(), position(), 3.5f, 0);
-            level().playSound(null, getX(), getY(), getZ(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.NEUTRAL, 0.8f, 1.2f);
+            ShadowArts.start(ShadowEntity.this, running, getTarget(), state);
+            level().broadcastEntityEvent(ShadowEntity.this, ART_EVENT);
         }
 
         @Override
@@ -817,16 +850,117 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
 
         @Override
         public void tick() {
-            if (--windup > 0) return;
-            skillCooldown = 160;
-            swing(InteractionHand.MAIN_HAND);
-            float dmg = (float) getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.5f;
-            for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(4, 1.5, 4), ShadowEntity.this::canFight)) {
-                if (e instanceof Enemy || e == getTarget() || e.getLastHurtByMob() != null) strike(e, dmg, true);
-            }
-            SkillFx.play(ShadowEntity.this, SkillFxPayload.Kind.SLAM, rank().color(), position(), 4.5f, 0);
-            level().playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 0.7f, 0.6f);
+            if (running != null) ShadowArts.tick(ShadowEntity.this, running, getTarget(), state);
         }
+
+        @Override
+        public void stop() {
+            ShadowArts.end(ShadowEntity.this, state);
+            if (running != null) skillCooldown = running.cooldown;
+            running = null;
+        }
+    }
+
+    // ------------------------------------------------------------------ what the signature moves use
+
+    /**
+     * Its signature move now (commands and tests): it starts at the next tick if it has one, its foe is in reach and
+     * nothing else holds it. False for a shadow that has none.
+     */
+    public boolean readyArt() {
+        if (art() == null) return false;
+        skillCooldown = 0;
+        return true;
+    }
+
+    /** Ticks before its signature move can come again (0: ready). */
+    public int artCooldown() {
+        return skillCooldown;
+    }
+
+    /** Blows its signature moves have landed since it rose (tests, staging). */
+    public int artBlows() {
+        return artBlows;
+    }
+
+    /**
+     * What its signature moves strike: what it may fight ({@link #canFight}) that is a monster, what it fights, or what
+     * goes for its master or one of its master's shadows; never a bystander.
+     */
+    public boolean isFoe(@Nullable LivingEntity e) {
+        if (!canFight(e)) return false;
+        if (e instanceof Enemy || e == getTarget()) return true;
+        if (e instanceof Mob m && m.getTarget() != null) {
+            LivingEntity t = m.getTarget();
+            UUID owner = getOwnerUUID();
+            return owner != null && (owner.equals(t.getUUID()) || t instanceof ShadowEntity s && owner.equals(s.getOwnerUUID()));
+        }
+        return false;
+    }
+
+    /**
+     * One blow of its signature move: {@code factor} of its own blow (its war-cry, domain and sanctum bonuses on it),
+     * carrying {@code element}; then pushed by {@code push} across the ground and lifted (or pressed down) by
+     * {@code lift}, as far as it gives way. A boss is never thrown. Blows of a move come close together, so a moment's
+     * immunity from the last one doesn't swallow the next.
+     */
+    boolean artStrike(LivingEntity e, float factor, SkillElement element, Vec3 push, double lift) {
+        float dmg = (float) getAttributeValue(Attributes.ATTACK_DAMAGE) * ShadowService.auraBonus(this) * factor;
+        e.invulnerableTime = 0;
+        boolean hit = strike(e, dmg, false, element);
+        if (hit) artBlows++;
+        if (hit && !Foes.isBoss(e) && (push.lengthSqr() > 0 || lift != 0)) {
+            double give = 1 - Mth.clamp(e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE), 0, 1);
+            if (give > 0) {
+                Vec3 v = e.getDeltaMovement();
+                e.setDeltaMovement(v.x + push.x * give, lift != 0 ? lift * give : v.y, v.z + push.z * give);
+                e.hurtMarked = true;
+            }
+        }
+        return hit;
+    }
+
+    /** An effect of its signature move: ink with a bright edge in its rank's colour, seen by everyone near. */
+    void artFx(SkillFxPayload.Kind kind, Vec3 at, float size, int duration) {
+        SkillFx.play(this, kind, rank().color(), at, size, duration, SkillElement.SHADOW);
+    }
+
+    /** {@link #artFx} on another creature (a hand closed round a foe, a rallied shadow's pulse). */
+    void artFxOn(net.minecraft.world.entity.Entity on, SkillFxPayload.Kind kind, Vec3 at, float size, int duration) {
+        SkillFx.play(on, kind, rank().color(), at, size, duration, SkillElement.SHADOW);
+    }
+
+    /** Specks of its rank's colour, darkened (globs of acid, sparks off an edge). */
+    net.minecraft.core.particles.DustParticleOptions dust(float size) {
+        int c = rank().color();
+        return new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(((c >> 16) & 255) / 255f * 0.7f,
+                ((c >> 8) & 255) / 255f * 0.7f, (c & 255) / 255f * 0.7f), size);
+    }
+
+    /** Turns to its foe (straight ahead without one) and returns the way across the ground to it. */
+    Vec3 face(@Nullable LivingEntity t) {
+        Vec3 ahead = Vec3.directionFromRotation(0, getYRot());
+        Vec3 d = t != null ? ShadowArts.flat(t.position().subtract(position()), ahead) : ahead;
+        faceDir(d);
+        return d;
+    }
+
+    void faceDir(Vec3 d) {
+        float yaw = (float) (Mth.atan2(d.z, d.x) * Mth.RAD_TO_DEG) - 90f;
+        setYRot(yaw);
+        setYHeadRot(yaw);
+        yBodyRot = yaw;
+    }
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (id == ART_EVENT) {
+            // its body acts the move out, as the boss it was
+            ShadowArt a = art();
+            if (a != null && look() != null && look != null) look.act(a);
+            return;
+        }
+        super.handleEntityEvent(id);
     }
 
     /** Stays close to its master; slips through the dark to them when left too far behind. */

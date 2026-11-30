@@ -1,6 +1,7 @@
 package com.beyondsolo.command.solo;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.gate.BossKind;
 import com.beyondsolo.job.JobAPI;
 import com.beyondsolo.quest.Quest;
 import com.beyondsolo.quest.QuestData;
@@ -11,6 +12,7 @@ import com.beyondsolo.quest.QuestTemplate;
 import com.beyondsolo.quest.QuestTemplates;
 import com.beyondsolo.quest.QuestTestAccess;
 import com.beyondsolo.registry.ModEntities;
+import com.beyondsolo.shadow.ShadowArt;
 import com.beyondsolo.shadow.ShadowPromotions;
 import com.beyondsolo.shadow.ShadowRank;
 import com.beyondsolo.shadow.ShadowRecord;
@@ -21,6 +23,7 @@ import com.beyondsolo.skill.SkillElement;
 import com.beyondsolo.skill.SkillEvent;
 import com.beyondsolo.skill.SkillFeel;
 import com.beyondsolo.skill.Skills;
+import com.beyondsolo.system.PlayerRank;
 import com.beyondsolo.system.SystemAPI;
 import com.beyondsolo.system.SystemData;
 import com.beyondsolo.tower.TowerModule;
@@ -269,7 +272,10 @@ final class SoloSkills {
      * shadow out on guard where it stands, {@code unpost} takes every guard off its post, {@code posts} lists them.
      * {@code list} shows the army with each shadow's number, {@code promote <number>} promotes one at once (no essence,
      * no level needed, with its moment), {@code name <number> <name>} names one (quotes round a name with spaces; "" takes
-     * the name back), {@code essence set|add <amount>} sets the essence for promotions.
+     * the name back), {@code essence set|add <amount>} sets the essence for promotions. {@code boss <kind> [rank]} raises a
+     * gate boss of that kind (its look and its move, as if it had been beaten at that rank, C without one), {@code art
+     * <number> <move>|own} gives a boss shadow another boss's signature move (own: back to its boss's), {@code ready}
+     * readies the move of every boss shadow out (it goes off at the next foe in its reach).
      */
     private static LiteralArgumentBuilder<CommandSourceStack> shadow() {
         RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> creature = Commands.argument("creature", ResourceLocationArgument.id())
@@ -278,7 +284,24 @@ final class SoloSkills {
         for (ShadowRank rank : ShadowRank.values()) {
             creature.then(Solo.targets(Commands.literal(rank.key()), (ctx, p) -> giveShadow(ctx, p, rank)));
         }
+        LiteralArgumentBuilder<CommandSourceStack> boss = Commands.literal("boss");
+        for (BossKind kind : BossKind.values()) {
+            LiteralArgumentBuilder<CommandSourceStack> k = Solo.targets(Commands.literal(kind.id), (ctx, p) -> giveBoss(p, kind, null));
+            for (PlayerRank rank : PlayerRank.values()) {
+                k.then(Solo.targets(Commands.literal(Solo.lower(rank.name())), (ctx, p) -> giveBoss(p, kind, rank)));
+            }
+            boss.then(k);
+        }
+        RequiredArgumentBuilder<CommandSourceStack, Integer> artOf = Commands.argument("number", IntegerArgumentType.integer(0));
+        Solo.target(artOf, (ctx, p) -> art(p, IntegerArgumentType.getInteger(ctx, "number")));
+        artOf.then(Solo.target(Commands.literal("own"), (ctx, p) -> setArt(p, IntegerArgumentType.getInteger(ctx, "number"), null)));
+        for (ShadowArt a : ShadowArt.values()) {
+            artOf.then(Solo.target(Commands.literal(a.id), (ctx, p) -> setArt(p, IntegerArgumentType.getInteger(ctx, "number"), a)));
+        }
         return Commands.literal("shadow").then(Commands.literal("give").then(creature))
+                .then(boss)
+                .then(Commands.literal("art").then(artOf))
+                .then(Solo.targets(Commands.literal("ready"), (ctx, p) -> readyArts(p)))
                 .then(Solo.targets(Commands.literal("post"), (ctx, p) -> postAll(p)))
                 .then(Solo.targets(Commands.literal("unpost"), (ctx, p) -> unpostAll(p)))
                 .then(Solo.target(Commands.literal("posts"), (ctx, p) -> posts(p)))
@@ -313,8 +336,41 @@ final class SoloSkills {
                     r.kills()).withStyle(r.ready(top) ? ChatFormatting.GOLD : army.isActive(r.id()) ? ChatFormatting.GREEN : ChatFormatting.GRAY));
             if (r.ready(top)) out.append(" ").append(Solo.t("shadow.list.ready").withStyle(ChatFormatting.GOLD));
             if (r.bonded()) out.append(" ").append(Solo.t("shadow.list.named").withStyle(ChatFormatting.LIGHT_PURPLE));
+            if (r.boss()) out.append(" ").append(Solo.t("shadow.list.art", r.art().displayName()).withStyle(ChatFormatting.DARK_AQUA));
         }
         return out;
+    }
+
+    private static Component giveBoss(ServerPlayer p, BossKind kind, @Nullable PlayerRank rank) {
+        ShadowRecord r = ShadowService.giveGateBoss(p, kind, rank, null);
+        return Solo.t("shadow.given_boss", p.getDisplayName(), r.displayName(), r.rank().displayName(), r.art().displayName());
+    }
+
+    private static ShadowRecord bossNumbered(ServerPlayer p, int number) throws CommandSyntaxException {
+        ShadowRecord r = numbered(p, number);
+        if (!r.boss()) throw Solo.error("not_boss_shadow", r.displayName());
+        return r;
+    }
+
+    private static Component art(ServerPlayer p, int number) throws CommandSyntaxException {
+        ShadowRecord r = bossNumbered(p, number);
+        return Solo.t("shadow.art", r.displayName(), r.art().displayName(), r.art().description());
+    }
+
+    private static Component readyArts(ServerPlayer p) throws CommandSyntaxException {
+        int n = 0;
+        for (java.util.UUID rid : List.copyOf(ShadowService.army(p).active().keySet())) {
+            com.beyondsolo.shadow.ShadowEntity e = ShadowService.entity(p, rid);
+            if (e != null && e.isBoss() && e.readyArt()) n++;
+        }
+        if (n == 0) throw Solo.error("no_boss_shadows_out", p.getDisplayName());
+        return Solo.t("shadow.ready", p.getDisplayName(), n);
+    }
+
+    private static Component setArt(ServerPlayer p, int number, @Nullable ShadowArt art) throws CommandSyntaxException {
+        ShadowRecord r = bossNumbered(p, number);
+        ShadowService.setArt(p, r, art);
+        return Solo.t("shadow.art_set", p.getDisplayName(), r.displayName(), r.art().displayName());
     }
 
     private static Component promote(ServerPlayer p, int number) throws CommandSyntaxException {
@@ -383,7 +439,9 @@ final class SoloSkills {
         boolean boss = type == ModEntities.GATE_BOSS.get() || type == TowerModule.CITADEL_LORD.get()
                 || com.beyondsolo.shadow.ShadowForm.probeBossRank(p.serverLevel(), type) >= 0;
         ShadowRecord r = ShadowService.give(p, type, rank, boss);
-        return Solo.t("shadow.given", p.getDisplayName(), r.displayName(), r.rank().displayName());
+        return r.boss()
+                ? Solo.t("shadow.given_boss", p.getDisplayName(), r.displayName(), r.rank().displayName(), r.art().displayName())
+                : Solo.t("shadow.given", p.getDisplayName(), r.displayName(), r.rank().displayName());
     }
 
     private SoloSkills() {}
