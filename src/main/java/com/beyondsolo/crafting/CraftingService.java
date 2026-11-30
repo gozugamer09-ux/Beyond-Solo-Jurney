@@ -74,6 +74,7 @@ public final class CraftingService {
         player.level().playSound(null, player.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, 0.5f, 1.4f);
         reply(player, id, times, "");
         sendStock(player);
+        com.beyondsolo.quest.mission.Missions.did(player, com.beyondsolo.quest.mission.Missions.Deed.CRAFT, times);
         return times;
     }
 

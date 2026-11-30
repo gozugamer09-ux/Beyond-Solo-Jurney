@@ -189,8 +189,8 @@ public class QuestLogTab implements SystemTab {
         // title and description
         SysFont.title(g, SysFont.fit(q.title().getString(), 12f, true, pw), px, cy, 12f, SystemTheme.TEXT);
         cy += 15;
-        List<SysFont.Line> desc = SysFont.wrap(q.description(), 7.5f, false, pw);
-        int lines = Math.min(3, desc.size());
+        List<SysFont.Line> desc = SysFont.wrap(q.description(), 7.5f, false, pw, 3);
+        int lines = desc.size();
         for (int i = 0; i < lines; i++) {
             SysFont.draw(g, desc.get(i), px, cy, SystemTheme.TEXT_SOFT, 0f);
             cy += 7.5f * SysFont.LINE;
@@ -263,10 +263,13 @@ public class QuestLogTab implements SystemTab {
             button(g, declineBtn, dec, SystemTheme.TEXT_SOFT, false, mouseX, mouseY);
         } else if (ClientQuests.canAbandon(q)) {
             boolean confirm = Anim.now() < confirmUntil;
-            String ab = Component.translatable(confirm ? "quests.beyondsolo.abandon.confirm" : "quests.beyondsolo.abandon").getString();
+            // a mission given up goes back on the board for nothing: no warning colour for it
+            boolean mission = q.category() == com.beyondsolo.quest.QuestCategory.MISSION;
+            String key = mission ? "missions.beyondsolo.give_up" : "quests.beyondsolo.abandon";
+            String ab = Component.translatable(confirm ? key + ".confirm" : key).getString();
             float aw = SysFont.width(ab, 7.5f, true) + 18;
             abandonBtn = new float[]{right - aw, by, aw, 14};
-            button(g, abandonBtn, ab, SystemTheme.DANGER, confirm, mouseX, mouseY);
+            button(g, abandonBtn, ab, mission ? SystemTheme.TEXT_SOFT : SystemTheme.DANGER, confirm, mouseX, mouseY);
         }
     }
 

@@ -209,6 +209,24 @@ public final class SysFont {
                 .toList();
     }
 
+    /**
+     * Word-wraps to at most {@code maxLines} lines; text that runs past the last line ends it with "..." instead of
+     * stopping mid-sentence.
+     */
+    public static List<Line> wrap(Component c, float size, boolean bold, float maxWidth, int maxLines) {
+        List<Line> all = wrap(c, size, bold, maxWidth);
+        if (all.size() <= maxLines || maxLines < 1) return all;
+        List<Line> out = new java.util.ArrayList<>(all.subList(0, maxLines - 1));
+        StringBuilder last = new StringBuilder();
+        all.get(maxLines - 1).text().accept((index, style, codePoint) -> {
+            last.appendCodePoint(codePoint);
+            return true;
+        });
+        String dotted = last.toString().stripTrailing() + "...";
+        out.add(line(fit(dotted, size, bold, maxWidth), size, bold));
+        return out;
+    }
+
     /** Number of characters in a line. */
     public static int length(Line line) {
         int[] count = {0};

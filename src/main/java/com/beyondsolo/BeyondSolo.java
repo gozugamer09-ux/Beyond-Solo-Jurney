@@ -69,6 +69,7 @@ public final class BeyondSolo {
         com.beyondsolo.rival.RivalModule.init(modBus, container);
         com.beyondsolo.scouting.ScoutingModule.init(modBus, container);
         com.beyondsolo.duel.DuelModule.init(modBus, container);
+        com.beyondsolo.quest.mission.MissionModule.init(modBus);
         com.beyondsolo.chronicle.ChronicleModule.init(modBus);
         container.registerConfig(ModConfig.Type.COMMON, com.beyondsolo.quest.situation.SituationConfig.SPEC, "beyondsolo-situations.toml");
         com.beyondsolo.quest.situation.Secrets.registerTitles();

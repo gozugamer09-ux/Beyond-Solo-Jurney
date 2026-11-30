@@ -112,6 +112,13 @@ public final class Icons {
         return KINDS[kind.ordinal()];
     }
 
+    private static final java.util.Map<String, ResourceLocation> NAMED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** An icon by its texture's name ({@code textures/gui/icon/<name>.png}), for icons that data names (the missions board). */
+    public static ResourceLocation named(String name) {
+        return NAMED.computeIfAbsent(name, Icons::icon);
+    }
+
     private static ResourceLocation icon(String name) {
         return BeyondSolo.id("textures/gui/icon/" + name + ".png");
     }

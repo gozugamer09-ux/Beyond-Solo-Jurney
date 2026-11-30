@@ -241,6 +241,7 @@ public final class UiTestDriver {
                     case "skills" -> SystemScreen.openOn(com.beyondsolo.client.skill.SkillClientEvents.SKILLS_TAB);
                     case "quests" -> SystemScreen.openOn(SystemTabs.QUESTS);
                     case "log" -> SystemScreen.openOn(SystemTabs.LOG);
+                    case "missions" -> SystemScreen.openOn(com.beyondsolo.client.ClientEvents.MISSIONS_TAB);
                     case "shadows" -> SystemScreen.openOn(com.beyondsolo.client.shadow.ShadowClientEvents.SHADOWS_TAB);
                     case "storage" -> SystemScreen.openOn(com.beyondsolo.client.economy.EconomyClientEvents.STORAGE_TAB);
                     case "shop" -> SystemScreen.openOn(com.beyondsolo.client.economy.EconomyClientEvents.SHOP_TAB);
@@ -257,6 +258,8 @@ public final class UiTestDriver {
                 mc.setScreen(arg.equals("gallery") ? new UiGalleryScreen() : new SystemScreen());
             }
             case "close" -> mc.setScreen(null);
+            // mission <id>: the missions board looks at one mission (open it with "screen missions" after)
+            case "mission" -> com.beyondsolo.client.quest.MissionsTab.show(arg);
             // partydemo [alone]: a made-up party (or invitations) on the PARTY page and the HUD, for screenshots
             case "partydemo" -> com.beyondsolo.client.party.PartyClient.demo(com.beyondsolo.client.party.PartyClient.demoState(arg));
             // partygo <invite|accept|decline|leave|kick|promote|disband|regroup> [player name]: a button of the PARTY page

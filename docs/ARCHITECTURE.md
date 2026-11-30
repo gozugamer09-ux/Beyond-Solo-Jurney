@@ -21,6 +21,7 @@ Mod id `beyondsolo`, base package `com.beyondsolo`.
 | `client.combat` | Combat HUD (rail, enemy meters, damage numbers, screen tints) and world effects |
 | `quest` | Quest engine: quests, templates, rank scaling, progress hooks, triggers (`quest.trigger`) |
 | `client.quest` | Quest moments overlay, HUD tracker, QUESTS tab, the mark over a situation's target |
+| `quest.mission`, `client.quest.MissionsTab` | The System's missions board: a board of missions for each rank, one for each of the mod's systems, taken from the MISSIONS page (see "System missions: the board by rank") |
 | `quest.situation` | Situation quests: quests the System makes up from what is happening, that change mid-fight and leave consequences (see "Situation quests") |
 | `npc` | Villager requests: per-villager boards, request kinds, travellers, nests, hand-in and gossip (`NpcService`) |
 | `client.npc` | The villager request window, world and HUD markers, the traveller renderer |
@@ -108,7 +109,7 @@ is 356 x 172, 52 below the window's top (`SystemHeader.CONTENT_TOP`).
 | Section | Pages (order) |
 |---|---|
 | HUNTER | Status 0, Skills 50, Shadows 60, Chronicle 108 |
-| QUESTS | Quests 100, Log 1000 |
+| QUESTS | Quests 100, Missions 200, Log 1000 |
 | WORLD | Gates 105, Citadel 107, Home 109 |
 | ALLIES | Party 103, Guild 104 |
 | ITEMS | Storage 110, Shop 120, Forge 125, Craft 127 |
@@ -118,7 +119,9 @@ is 356 x 172, 52 below the window's top (`SystemHeader.CONTENT_TOP`).
 - Picking a section opens the page last open in it (kept while the game runs). Tab and Shift+Tab go page by page,
   on into the next section.
 - `SystemTab.badge()`: a count by the page's name (offers waiting on QUESTS, unread messages on LOG, unspent stat
-  points on STATUS), and a gold dot on its section.
+  points on STATUS, missions not looked at yet on MISSIONS), and a gold dot on its section.
+- `SystemScreen.go(page)` turns the open window to another page as if its name were clicked, and
+  `SystemScreen.shows(page)` says whether it can (the missions board's SHOW ME links).
 - The section pills shrink their padding, then their names, when they need the room (Spanish); the title gives way
   first.
 
@@ -2456,6 +2459,34 @@ called off leaving the challenge; all four beaten making a National-Level Hunter
 In the headless client: `/solo duel challenge <hunter>` and `/solo duel talk` (the window), `/solo association open
 duels`, `/solo duel start <hunter>`, `bell`, `move`, `unleash`, `win`.
 
+## System missions: the board by rank
+
+In the series the System hands its player work that teaches them its own workings as much as it makes them stronger.
+Here the System posts a board of missions for each rank, one for each of the mod's systems, so a hunter learns
+what there is to do in the order their rank opens it. Code in `quest/mission/` (server) and
+`client/quest/MissionsTab` (client); text in `assets/beyondsolo_missions/lang`.
+
+| Piece | What it does |
+|---|---|
+| `Missions` | The 35 missions, by rank. **E:** Shape Your Body (spend stat points), The System Shop (buy anything), Daily Training (dailies), Someone Needs a Hunter (a villager's request), A New Technique (learn a skill), Know Your Prey (creature weaknesses), Measured Again (a re-evaluation). **D:** Sharper Steel (refine), Made by Hand (craft), On the Association's Books (a contract), A Door of Your Own (a key run), Behind the Wall (hidden chambers), Extra Hands (hire a hand). **C:** Strength in Numbers (a guild), Somewhere to Rest (a home), Red Gate, Hold the Line (a dungeon break held), The Crimson Citadel, Elemental Edge (infuse). **B:** Raid, Walking Calamity (a world boss), Boss Rush, Deeper Halls (Citadel floors), Trusted (Association standing), High-Rank Gates. **A:** The Halcyon Raid, Master of the Red, National Level (a duel won), Ascended (an ascended boss), The Top (A-rank gates). **S:** S-Rank (S-rank gates), Monarch, Against the Light, Sovereign Rush, The Endless Spire (10 floors past the Citadel's top). Each is a `Mission` (`quest/mission/Mission`): id, rank, icon, the System page it is done on or the place, and a `Goal`. |
+| Goals | `DEED`: counted when it happens, from the feature's own code (`Missions.did(player, Deed)`: stat points spent, a shop purchase, a villager's request, a skill learned, a refine, a craft, a hire, an infusion, a raid cleared). `SINCE`: a record the game already keeps (the chronicle's feats, re-evaluations, Association contracts, world bosses, monarchs and rulers brought down, the isle retaken, duels won, gates cleared by rank), counted from the moment the mission is taken (the record then is kept in the quest's extra data, `missionBase`). `REACH`: a record as it stands (a guild, a home, the Citadel's highest floor, Association standing, the Endless Spire), done on the spot if it is already met. `Missions.tick` (every second) moves SINCE and REACH goals on. |
+| Taking | A mission is a quest of the `MISSION` category (`QuestTemplates`, `mission_<id>`), one-time. A rank's board opens when the hunter's rank reaches it (`open`: the rank's tier at least the mission's); at most `MAX_TAKEN` (3) taken at once. `take` answers why not when it can't (`Answer`: unknown, not evaluated yet, locked, done, already taken, full; from the page, `takeAsked` says it in a pop-up). Giving one up (`QuestEngine.abandon`) drops it without a failure or a penalty (`givenUp`, a pop-up), and it can be taken again. Rewards: XP (each mission's own base, grown by the hunter's level like every quest's, plus the gold every quest pays), a stat point on seven of them, and an item on two (two Clotting Tonics, a Ward Seal). |
+| Boards and the title | Finishing a whole rank's board pays a Blessed Random Box of that rank (`onCompleted`). All 35 bring the title **Through Every Door** (`every_door`, SYSTEM category, epic: +4% XP and gold). |
+| Being told | The first time the hunter has the System and has finished the first set quest, and again whenever their rank opens a new board, a pop-up says so with the System key (`tell`, `announce`). The quest log keeps what was told (`QuestData` mark `TOLD`, the highest tier told plus one) and what the page has shown (`SEEN`), so `/solo wipe` clears it all with the log. |
+| `MissionPayload` | The page's buttons: TAKE (`takeAsked`, which answers with a pop-up when refused) and SEEN (the page was looked at up to a tier, which clears its badge). |
+| `MissionsTab` | The MISSIONS page (QUESTS section, order 200; only once the quest line has started). On the left the six ranks (a lock on the ones not open, a hairline for how far along, a gold check when done; the mouse wheel steps through them) and the rank's missions (each with its icon, then a check, a lock or a ring for how far along); TAKEN n/3 and DONE n/35 under them. On the right the picked mission: its emblem, chips (System Mission, its rank, TAKEN), what the system is and how to get at it, the goal with its count, where it is done, what it pays, and at the foot TAKE MISSION and SHOW ME (to the page it is done on), OPEN IN QUESTS for a taken one, why it is locked (and how ranks rise), or MISSION COMPLETE. The badge counts open missions on the boards not looked at yet. On the QUESTS page a mission's button is GIVE UP. |
+
+Operators (`SoloMissions`): `/solo mission list [player]` (every board with what is done, taken, open or locked),
+`take <id> [players]` (as the page would), `done <id>|all [players]` (finishes one with its rewards, taking it first
+whatever the rank; `all` marks all done quietly and plays the last, so the box and the title come), `tell [players]`
+(the pop-up again), `reset [players]` (the board as new).
+
+Testing: `MissionGameTests` (every mission names a registered quest and a system; a rank opens its board and no
+higher; three at once, giving one up costing nothing; deeds counted from their own code; records counted from when
+taken; a record already met done on the spot; a whole board paying its box and all of them the title; the System
+telling of each rank once; the operator commands). In the headless client: `screen missions`, `mission <id>` (the
+page looks at that mission), and `/solo mission tell|take|done`.
+
 ## The chronicle: titles, rankings and the journal
 
 Code in `chronicle/` (server) and `client/chronicle/` (client); lang in `assets/beyondsolo_chronicle/lang`.
@@ -2531,6 +2562,7 @@ has added to `/system` by then).
 | rivals | `rival send [guild/random] [ranked]`, `rival arrive/enter`, `rival finish clear/retreat`, `rival list`, `rival forget`, `rival record [player]`, `hire porter [e/d] [players]`, `hire hunter [rank] [class] [players]`, `hire dismiss [players]`, `hire list [player]` | `SoloRivals` |
 | scouting | `scout offer <guild>/all [players]`, `scout send [players]`, `scout talk [player]`, `scout lapse [players]`, `scout list [player]`, `scout reset [players]`, `contract sign <guild> [players]`, `contract expire [players]`, `contract end [players]`, `contract info [player]`, `news ambient [count]`, `news rankup [player]`, `news list`, `news clear` | `SoloScouting` |
 | home | `home info`, `home give studio/family/hall/penthouse/none`, `home go`, `home visit <host>`, `home leave`, `home build`, `home rebuild`, `home rest`, `home ready`, `home trophies <count>` | `SoloHome` |
+| missions | `mission list [player]`, `mission take <id>`, `mission done <id>/all`, `mission tell`, `mission reset` | `SoloMissions` |
 
 - **Who it is for:** most commands end in optional players (`[players]`, or `[player]` when it takes them somewhere):
   left out, the sender; named, a name or a selector. With several players, one failing is said under their name and
