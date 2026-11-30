@@ -44,6 +44,12 @@ public class StatusTab implements SystemTab {
         return Component.translatable("tab.beyondsolo.status");
     }
 
+    /** Stat points not spent yet. */
+    @Override
+    public int badge() {
+        return ClientSystemData.get().statPoints();
+    }
+
     @Override
     public boolean batched() {
         return true;

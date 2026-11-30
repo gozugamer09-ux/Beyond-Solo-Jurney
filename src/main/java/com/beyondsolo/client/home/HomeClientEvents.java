@@ -22,7 +22,7 @@ public final class HomeClientEvents {
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> SystemTabs.register(HOME_TAB, 109, HomeTab::new));
+        event.enqueueWork(() -> SystemTabs.register(HOME_TAB, SystemTabs.Section.WORLD, 109, HomeTab::new));
     }
 
     @SubscribeEvent

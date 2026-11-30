@@ -33,7 +33,7 @@ public final class TowerClientEvents {
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> SystemTabs.register(CITADEL_TAB, 107, CitadelTab::new));
+        event.enqueueWork(() -> SystemTabs.register(CITADEL_TAB, SystemTabs.Section.WORLD, 107, CitadelTab::new));
     }
 
     @SubscribeEvent

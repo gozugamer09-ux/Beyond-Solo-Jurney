@@ -28,7 +28,7 @@ public final class GuildClientEvents {
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> SystemTabs.register(GUILD_TAB, 104, GuildTab::new));
+        event.enqueueWork(() -> SystemTabs.register(GUILD_TAB, SystemTabs.Section.ALLIES, 104, GuildTab::new));
     }
 
     @SubscribeEvent

@@ -37,8 +37,8 @@ public final class EconomyClientEvents {
         @SubscribeEvent
         static void setup(FMLClientSetupEvent event) {
             event.enqueueWork(() -> {
-                SystemTabs.register(STORAGE_TAB, 110, StorageTab::new);
-                SystemTabs.register(SHOP_TAB, 120, ShopTab::new);
+                SystemTabs.register(STORAGE_TAB, SystemTabs.Section.ITEMS, 110, StorageTab::new);
+                SystemTabs.register(SHOP_TAB, SystemTabs.Section.ITEMS, 120, ShopTab::new);
                 // the card's picture follows the holder's rank (0 = blank, then E..S)
                 ItemProperties.register(EconomyModule.HUNTER_LICENSE.get(), BeyondSolo.id("rank"), (stack, level, entity, seed) -> {
                     LicenseInfo info = stack.get(EconomyModule.LICENSE.get());

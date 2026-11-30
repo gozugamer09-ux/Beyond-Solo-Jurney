@@ -18,7 +18,7 @@ public final class ChronicleClientEvents {
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> SystemTabs.register(CHRONICLE_TAB, 108, ChronicleTab::new));
+        event.enqueueWork(() -> SystemTabs.register(CHRONICLE_TAB, SystemTabs.Section.HUNTER, 108, ChronicleTab::new));
     }
 
     @SubscribeEvent

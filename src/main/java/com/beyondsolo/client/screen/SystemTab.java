@@ -16,6 +16,14 @@ public interface SystemTab {
         return true;
     }
 
+    /**
+     * Something on the page waiting for the hunter (new quests, unread messages, points to spend), shown as a number
+     * by its name in the window's header and as a dot on its section; 0 for nothing.
+     */
+    default int badge() {
+        return 0;
+    }
+
     default void onOpened() {}
 
     /** Draw the page inside the content box (x, y, w, h). */

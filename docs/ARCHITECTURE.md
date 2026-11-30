@@ -98,6 +98,30 @@ it, and add a constant in `Icons`.
 
 `UiGalleryScreen` shows every piece of the toolkit on one page (dev only, see "Checking the UI without a screen").
 
+### The System window: sections and pages
+
+`SystemScreen` is a 380 x 236 glass window. Its header (`SystemHeader`, also drawn by the storage page's
+`StorageScreen`) has two rows: the mark, the title and the five sections (`SystemTabs.Section`: HUNTER, QUESTS,
+WORLD, ALLIES, ITEMS, each with an icon), and under the line the pages of the open section. Every page's content box
+is 356 x 172, 52 below the window's top (`SystemHeader.CONTENT_TOP`).
+
+| Section | Pages (order) |
+|---|---|
+| HUNTER | Status 0, Skills 50, Shadows 60, Chronicle 108 |
+| QUESTS | Quests 100, Log 1000 |
+| WORLD | Gates 105, Citadel 107, Home 109 |
+| ALLIES | Party 103, Guild 104 |
+| ITEMS | Storage 110, Shop 120, Forge 125, Craft 127 |
+
+- A page joins with `SystemTabs.register(id, section, order, factory)`. A page or section with nothing visible is
+  left out (`SystemTab.isVisible`).
+- Picking a section opens the page last open in it (kept while the game runs). Tab and Shift+Tab go page by page,
+  on into the next section.
+- `SystemTab.badge()`: a count by the page's name (offers waiting on QUESTS, unread messages on LOG, unspent stat
+  points on STATUS), and a gold dot on its section.
+- The section pills shrink their padding, then their names, when they need the room (Spanish); the title gives way
+  first.
+
 ### Draw calls: shape batches
 
 Every shape carries its settings (size, colours, border, glow...) in its own four corners (`ShapeFormat`: a vertex
@@ -1132,9 +1156,8 @@ The license sprites and model come from `tools/gen_economy_assets.py`.
 - **System storage** (`SystemStorage`, `StorageMenu`): 27 slots at E, +9 per rank, +9 per expansion bought (4 at
   most), 108 at most, in pages of 54. Slots past the capacity are locked (things can still be taken out). Menu
   buttons: prev, next, stack in (inventory items onto matching storage stacks; the hotbar is left alone), sort.
-  Opened with the STORAGE tab of the System window or the I key; `StorageScreen` draws the System window around it,
-  and picking another tab goes back to `SystemScreen` (`SystemScreen.openInstant`). `SystemScreen.layoutTabs`
-  shrinks the tab padding when there are many tabs.
+  Opened with the STORAGE page of the System window or the I key; `StorageScreen` draws the System window around it
+  (with `SystemHeader`), and picking another section or page goes back to `SystemScreen` (`SystemScreen.openInstant`).
 - **System shop** (`ShopCatalog`, `ShopService`, `client/economy/ShopTab`): categories Today's deals (3 entries a
   day at -30%, the same for everyone, picked from the day number), Supplies, Remedies, Weapons (arsenal common to
   epic; legendary and up only come from gates), Armor, Special (skill tome, totem, storage expansion with doubling
@@ -1574,8 +1597,8 @@ icons, the `key_turn` pose and all the text come from `tools/gen_key_assets.py` 
   the swirl and no beam (`GateRenderer`). On
   screen (`RunHud`): the run clock at the top (gold when cleared, with the best time or NEW BEST), the time and chain
   bonus under the cleared banner, and the re-run prompt. The GATES tab (`GatesTab`): the key ring, the chosen key in
-  a lock with what its gate holds and TURN, and the records by rank. The System window's tab bar now shrinks its
-  labels when there are too many tabs to fit.
+  a lock with what its gate holds and TURN, and the records by rank. The System window's pages are grouped in
+  sections (see "The System window: sections and pages").
 - **Commands** (`/system key ...`, level 2): give &lt;rank&gt; [n], sealed &lt;rank&gt; &lt;boss&gt; [ascendant], kit, turn,
   runs, reset, expire, seal, wipe. UI driver: `screen gates`, `gates <n>`, `gatesgo`, `rerun`.
 

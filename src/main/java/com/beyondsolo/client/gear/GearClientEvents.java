@@ -18,7 +18,7 @@ public final class GearClientEvents {
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            SystemTabs.register(FORGE_TAB, 125, ForgeTab::new);
+            SystemTabs.register(FORGE_TAB, SystemTabs.Section.ITEMS, 125, ForgeTab::new);
             GearTooltip.clientWearer = () -> Minecraft.getInstance().player;
         });
     }
