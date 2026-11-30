@@ -508,8 +508,10 @@ public class ShadowsTab implements SystemTab {
             }
         }
         // what it does (and whether it leads the shadows round it), in the lines that are left
-        String what = r.boss() ? "shadows.beyondsolo.does.boss" : "shadows.beyondsolo.does." + r.role().key();
-        net.minecraft.network.chat.MutableComponent does = Component.translatable(what);
+        // a boss's shadow: the move it kept, then what it does for the shadows near it
+        net.minecraft.network.chat.MutableComponent does = r.boss()
+                ? Component.translatable("shadows.beyondsolo.does.boss", r.art().displayName(), r.art().description())
+                : Component.translatable("shadows.beyondsolo.does." + r.role().key());
         if (r.rank().ordinal() >= ShadowRank.COMMANDER.ordinal()) {
             does.append(" ").append(Component.translatable("shadows.beyondsolo.leads", Math.round((ShadowPromotions.LEAD - 1) * 100)));
         }
@@ -518,6 +520,10 @@ public class ShadowsTab implements SystemTab {
         List<SysFont.Line> lines = SysFont.wrap(does, 6.4f, false, pw);
         int fit = 0;
         while (fit < Math.min(3, lines.size()) && dy + (fit + 1) * 6.4f * SysFont.LINE <= bottom + 1) fit++;
+        // cut short (a boss's move under the promotion box): the whole of it under the mouse
+        if (fit > 0 && fit < lines.size() && Ui.inside(mouseX, mouseY, px, dy, pw, fit * 6.4f * SysFont.LINE)) {
+            setTip(does.getString(), mouseX, mouseY);
+        }
         for (int i = 0; i < fit; i++) {
             if (i == fit - 1 && fit < lines.size()) {
                 // more than there is room for: the last line that fits ends in dots

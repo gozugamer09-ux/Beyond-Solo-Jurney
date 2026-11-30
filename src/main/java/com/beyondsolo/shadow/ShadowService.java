@@ -474,6 +474,8 @@ public final class ShadowService {
             });
         }
         Component body = Component.translatable("shadow.beyondsolo.extracted.body", r.displayName(), r.rank().displayName());
+        // a boss's shadow keeps the move it was known for
+        if (s.boss) body = body.copy().append(" ").append(Component.translatable("shadow.beyondsolo.extracted.art", r.art().displayName()));
         if (full) body = body.copy().append(" ").append(Component.translatable("shadow.beyondsolo.extracted.full", activeLimit(p)));
         Notifications.send(p, SystemNotification.of(SystemNotification.Kind.REWARD,
                 Component.translatable(s.boss ? "shadow.beyondsolo.extracted.boss" : "shadow.beyondsolo.extracted"), body));
@@ -886,11 +888,13 @@ public final class ShadowService {
 
     /**
      * +15% damage for shadows fighting near one of their master's boss shadows, +10% near one of its commanders (or
-     * anything higher, {@link ShadowPromotions#LEAD}); inside their master's domain (a crowned monarch's) they fight
+     * anything higher, {@link ShadowPromotions#LEAD}), +25% for a while after a warchief's shadow roared its war cry near
+     * them ({@link ShadowArt#WAR_CRY}, boss shadows too); inside their master's domain (a crowned monarch's) they fight
      * harder still ({@link com.beyondsolo.monarch.MonarchDomain#shadowBonus}). The best of these counts.
      */
     public static float auraBonus(ShadowEntity shadow) {
         float best = Math.max(com.beyondsolo.monarch.MonarchDomain.shadowBonus(shadow), com.beyondsolo.light.LightSanctum.shadowBonus(shadow));
+        if (shadow.rallied()) best = Math.max(best, ShadowArts.RALLY);
         if (shadow.isBoss()) return best;
         UUID owner = shadow.getOwnerUUID();
         if (owner == null) return best;
@@ -1264,6 +1268,38 @@ public final class ShadowService {
         army(p).add(r);
         sync(p);
         return r;
+    }
+
+    /**
+     * Gives the shadow of a gate boss of {@code kind} (staging, {@code /solo shadow boss}): a boss of that kind at the
+     * rank given (C without one), its look and its signature move, as if it had been raised.
+     */
+    public static ShadowRecord giveGateBoss(ServerPlayer p, com.beyondsolo.gate.BossKind kind, @Nullable PlayerRank rank, @Nullable ShadowRank shadowRank) {
+        PlayerRank at = rank != null ? rank : PlayerRank.C;
+        ShadowRecord r = give(p, com.beyondsolo.registry.ModEntities.GATE_BOSS.get(), shadowRank, true);
+        com.beyondsolo.gate.GateBossEntity boss = com.beyondsolo.registry.ModEntities.GATE_BOSS.get().create(p.serverLevel());
+        if (boss != null) {
+            try {
+                boss.configure(at, kind, false);
+                r.setForm(ShadowForm.of(boss));
+            } finally {
+                boss.discard();
+            }
+        }
+        r.setBoss(at.ordinal());
+        r.setArt(null);
+        ShadowEntity e = entity(p, r.id());
+        if (e != null) e.refresh(r, p);
+        sync(p);
+        return r;
+    }
+
+    /** Gives a boss shadow a signature move by hand (null: back to its boss's own). */
+    public static void setArt(ServerPlayer p, ShadowRecord r, @Nullable ShadowArt art) {
+        r.setArt(art);
+        ShadowEntity e = entity(p, r.id());
+        if (e != null) e.refresh(r, p);
+        sync(p);
     }
 
     /**

@@ -24,6 +24,16 @@ public final class SkillFx {
     }
 
     /**
+     * An effect in the skin of {@code element} whatever is being cast (a boss shadow's signature move: ink with a bright
+     * edge, {@link SkillElement#SHADOW}). It is no cast's look.
+     */
+    public static void play(Entity entity, SkillFxPayload.Kind kind, int color, Vec3 at, float size, int duration, SkillElement element) {
+        if (entity.level().isClientSide) return;
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, new SkillFxPayload(entity.getId(), kind, color & 0xFFFFFF,
+                (float) at.x, (float) at.y, (float) at.z, size, duration, element.ordinal()));
+    }
+
+    /**
      * Shows a passive's effect (a proc: a spark, a dodge, a pact paid). It can go off in the middle of a cast, on a
      * blow the cast dealt, but it is not that cast's own look: the caster acts out the skill, not the proc (a random
      * spark first made Flash Step's look a heal now and then).
