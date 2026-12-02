@@ -137,6 +137,7 @@ final class SoloHelp {
                 new Line("association open [contracts|permits|exam|standing|hire|guilds]", "association.open"),
                 new Line("association broker", "association.broker"),
                 new Line("association post", "association.post"),
+                new Line("association hall [north|east|south|west]", "association.hall"),
                 new Line("association merit add|set <merit> [players]", "association.merit"),
                 new Line("association exam start|pass|fail [player]", "association.exam"),
                 new Line("association contract [player]", "association.contract"),
