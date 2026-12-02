@@ -194,6 +194,8 @@ public final class AssassinPathGameTests {
         helper.assertTrue(2000 - target.getHealth() > normal * 1.25f, "the contract adds damage: " + (2000 - target.getHealth()) + " vs " + normal);
         b.setHealth(4);
         Exhaustion.recover(b, 20);
+        // worth what a zombie is worth: a sturdy one's kill levels the hunter up, and a level up restores them fully
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20);
         target.setHealth(1);
         target.invulnerableTime = 0;
         target.hurt(b.damageSources().playerAttack(b), 50);

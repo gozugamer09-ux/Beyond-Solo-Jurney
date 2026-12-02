@@ -418,6 +418,8 @@ public final class RangerPathGameTests {
             // Scavenger: what dies in a trap takes 1.4% fatigue off at level 5 and has the next trap ready
             helper.assertTrue(data.cooldownLeft(RangerPath.JAW_TRAP.path(), now) > 0, "Jaw Trap is on cooldown");
             Exhaustion.recover(p, 20);
+            // worth what a zombie is worth: a sturdy one's kill levels the archer up, and a level up restores them fully
+            z.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20);
             kill(helper, p, z);
             helper.assertTrue(data.cooldownLeft(RangerPath.JAW_TRAP.path(), now) == 0, "a kill in a trap has the next one ready");
             helper.assertTrue(Math.abs(fatigue(p) - (20 - 1.4f)) < 0.01f, "and takes fatigue off: " + fatigue(p) + " from 20");
