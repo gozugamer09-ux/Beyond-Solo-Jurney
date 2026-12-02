@@ -89,6 +89,8 @@ public final class SkillActions {
     public static float weakSpotBonus(int l) { return 8 + 2 * l; }
     public static float shroudSeconds(int l) { return 3 + l / 2f; }
     public static float manaFlow(int l) { return 0.2f * l; }
+    /** Fatigue (percent) a kill takes off. */
+    public static float bloodlustRelief(int l) { return 0.2f * l; }
     public static float shadowstepBonus(int l) { return 30 + 5 * (l - 1); }
     public static float veilSeconds(int l) { return 6 + l / 2f; }
     public static int meteors(int l) { return 5 + l / 3; }

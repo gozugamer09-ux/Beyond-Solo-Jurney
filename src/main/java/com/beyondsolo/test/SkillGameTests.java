@@ -1,12 +1,19 @@
 package com.beyondsolo.test;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.Config;
 import com.beyondsolo.combat.Buildups;
+import com.beyondsolo.combat.ModAttributes;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.job.Subclass;
 import com.beyondsolo.quest.QuestEngine;
 import com.beyondsolo.quest.QuestTestAccess;
+import com.beyondsolo.rune.Engraving;
+import com.beyondsolo.rune.Runes;
+import com.beyondsolo.skill.RuneArts;
 import com.beyondsolo.skill.Skill;
 import com.beyondsolo.skill.SkillAPI;
+import com.beyondsolo.skill.SkillActions;
 import com.beyondsolo.skill.SkillCombat;
 import com.beyondsolo.skill.SkillElement;
 import com.beyondsolo.skill.SkillReaction;
@@ -14,10 +21,13 @@ import com.beyondsolo.skill.SkillData;
 import com.beyondsolo.skill.SkillEvent;
 import com.beyondsolo.skill.SkillTomeItem;
 import com.beyondsolo.skill.Skills;
+import com.beyondsolo.skill.SubclassSkills;
+import com.beyondsolo.system.Exhaustion;
 import com.beyondsolo.system.PlayerClass;
 import com.beyondsolo.system.PlayerRank;
 import com.beyondsolo.system.Stat;
 import com.beyondsolo.system.SystemAPI;
+import com.beyondsolo.system.SystemData;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -25,6 +35,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -126,19 +137,119 @@ public final class SkillGameTests {
 
     @GameTest(template = ARENA)
     public static void castingSpendsManaAndStartsCooldown(GameTestHelper helper) {
-        ServerPlayer p = player(helper, PlayerRank.E, PlayerClass.WARRIOR);
-        float before = SystemAPI.get(p).mana();
-        helper.assertTrue(SkillAPI.cast(p, Skills.RENDING_ARC), "cast should work");
-        helper.assertTrue(SystemAPI.get(p).mana() == before - Skills.RENDING_ARC.manaCost(1), "mana is spent");
-        long left = SkillAPI.get(p).cooldownLeft(Skills.RENDING_ARC.path(), p.level().getGameTime());
-        helper.assertTrue(left == Skills.RENDING_ARC.cooldown(1), "cooldown started: " + left);
-        helper.assertTrue(!SkillAPI.cast(p, Skills.RENDING_ARC), "no cast while recharging");
-        helper.assertTrue(!SkillAPI.cast(p, Skills.WAR_CRY), "can't cast what you don't know");
+        // a spell: the mage's Arc Bolt runs on mana
+        ServerPlayer p = player(helper, PlayerRank.E, PlayerClass.MAGE);
+        Skill bolt = Skills.ARC_BOLT;
+        SystemData d = SystemAPI.get(p);
+        float before = d.mana();
+        helper.assertTrue(SkillAPI.cast(p, bolt), "cast should work");
+        helper.assertTrue(d.mana() == before - bolt.manaCost(1), "mana is spent");
+        helper.assertTrue(Math.abs(d.exhaustion() - Exhaustion.felt(p, d, SkillAPI.CAST_EXHAUSTION)) < 1e-4, "a spell tires a little: " + d.exhaustion());
+        long left = SkillAPI.get(p).cooldownLeft(bolt.path(), p.level().getGameTime());
+        helper.assertTrue(left == bolt.cooldown(1), "cooldown started: " + left);
+        helper.assertTrue(!SkillAPI.cast(p, bolt), "no cast while recharging");
+        helper.assertTrue(!SkillAPI.cast(p, Skills.EMBER_BURST), "can't cast what you don't know");
         SkillAPI.resetCooldowns(p);
-        SystemAPI.consumeMana(p, SystemAPI.get(p).mana());
-        helper.assertTrue(!SkillAPI.cast(p, Skills.RENDING_ARC), "no cast without mana");
-        helper.assertTrue(SkillAPI.get(p).cooldownLeft(Skills.RENDING_ARC.path(), p.level().getGameTime()) == 0, "a refused cast starts no cooldown");
+        SystemAPI.consumeMana(p, d.mana());
+        helper.assertTrue(!SkillAPI.cast(p, bolt), "no cast without mana");
+        helper.assertTrue(SkillAPI.get(p).cooldownLeft(bolt.path(), p.level().getGameTime()) == 0, "a refused cast starts no cooldown");
         helper.succeed();
+    }
+
+    /** A fighter's skill tires the body instead of costing mana, and is refused rather than letting its user collapse. */
+    @GameTest(template = ARENA)
+    public static void martialSkillsTireInsteadOfCostingMana(GameTestHelper helper) {
+        ServerPlayer p = player(helper, PlayerRank.E, PlayerClass.WARRIOR);
+        Skill arc = Skills.RENDING_ARC;
+        SystemData d = SystemAPI.get(p);
+        helper.assertTrue(arc.martial() && arc.manaCost(1) == 0 && arc.fatigueCost() > 0, "a warrior's cut costs fatigue, not mana");
+        float tired = Exhaustion.felt(p, d, arc.fatigueCost());
+        helper.assertTrue(tired > 0 && tired <= arc.fatigueCost() * Exhaustion.FIGHTER_TIRING + 1e-4, "a fighter feels half of it at most: " + tired);
+        SystemAPI.consumeMana(p, d.mana());
+        helper.assertTrue(SkillAPI.cast(p, arc), "no mana needed");
+        helper.assertTrue(d.mana() == 0, "and none spent");
+        helper.assertTrue(Math.abs(d.exhaustion() - tired) < 1e-4, "the cut tired the warrior: " + d.exhaustion() + " vs " + tired);
+        helper.assertTrue(SkillAPI.get(p).cooldownLeft(arc.path(), p.level().getGameTime()) == arc.cooldown(1), "the cooldown started");
+        // out of breath: a cut that would leave the warrior at 100% is refused, spends nothing and starts nothing
+        SkillAPI.resetCooldowns(p);
+        Exhaustion.recover(p, 100 - tired / 2);
+        float before = d.exhaustion();
+        helper.assertTrue(!SkillAPI.cast(p, arc), "refused when it would make the warrior collapse");
+        helper.assertTrue(!d.isCollapsed() && d.exhaustion() == before, "no collapse and nothing spent");
+        helper.assertTrue(SkillAPI.get(p).cooldownLeft(arc.path(), p.level().getGameTime()) == 0, "and no cooldown");
+        Exhaustion.recover(p, 100 - tired * 2);
+        helper.assertTrue(SkillAPI.cast(p, arc) && !d.isCollapsed(), "with breath for it the cut goes, and the warrior still stands");
+        // the Thrift engraving spares breath as it spares mana
+        Skill fall = RuneArts.TITANS_FALL;
+        SkillAPI.learn(p, fall, 1, SkillEvent.Source.RUNE);
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Engraving.THRIFT.item()));
+        helper.assertTrue(Runes.engrave(p, 0, fall.path()), "Thrift goes on a martial rune art");
+        helper.assertTrue(Math.abs(Runes.fatigueCost(p, fall) - fall.fatigueCost() * Engraving.THRIFT.mana) < 1e-4, "and makes it less tiring");
+        helper.succeed();
+    }
+
+    /** Which skills tire and which cost mana: the fighters' own skills tire, spells (the Spellward Warden's too) cost mana. */
+    @GameTest(template = ARENA)
+    public static void fightersSkillsAreMartialAndSpellsAreNot(GameTestHelper helper) {
+        for (Skill s : Skills.all()) {
+            PlayerClass owner = s.owner();
+            if (owner != null && !owner.fighter()) helper.assertTrue(!s.martial(), s.path() + ": a mage's or healer's skill is a spell");
+            if (s.subclass() == Subclass.SPELLWARD_WARDEN) helper.assertTrue(!s.martial(), s.path() + ": the Spellward Warden casts spells");
+            if (!s.isActive()) helper.assertTrue(!s.martial(), s.path() + ": a passive costs nothing");
+        }
+        helper.assertTrue(Skills.RENDING_ARC.martial() && Skills.SURGE_STEP.martial() && RuneArts.TITANS_FALL.martial(), "cuts and dashes tire");
+        helper.assertTrue(!Skills.ARC_BOLT.martial() && !Skills.MENDING_LIGHT.martial() && !Skills.SOVEREIGN_HAND.martial()
+                && !RuneArts.HOLLOW_LANCE.martial() && !SubclassSkills.MANA_BARRIER.martial(), "spells cost mana");
+        helper.assertTrue(PlayerClass.WARRIOR.fighter() && PlayerClass.ASSASSIN.fighter() && PlayerClass.GUARDIAN.fighter()
+                && PlayerClass.RANGER.fighter() && !PlayerClass.MAGE.fighter() && !PlayerClass.HEALER.fighter(), "who fights with body and weapon");
+        helper.succeed();
+    }
+
+    /**
+     * Fighters have the endurance their skills run on: effort tires them half as much, they rest twice as fast and get
+     * their breath back mid-fight. A penalty that is not effort weighs the same on everyone, and mages are as they were.
+     */
+    @GameTest(template = ARENA)
+    public static void fightersTireSlowerAndGetTheirBreathBack(GameTestHelper helper) {
+        ServerPlayer w = player(helper, PlayerRank.E, PlayerClass.WARRIOR);
+        ServerPlayer m = player(helper, PlayerRank.E, PlayerClass.MAGE);
+        for (ServerPlayer p : new ServerPlayer[]{w, m}) {
+            var resistance = p.getAttribute(ModAttributes.EXHAUSTION_RESISTANCE);
+            resistance.removeModifiers();
+            resistance.setBaseValue(0);
+        }
+        SystemData dw = SystemAPI.get(w), dm = SystemAPI.get(m);
+        SystemAPI.exert(w, 10);
+        SystemAPI.exert(m, 10);
+        helper.assertTrue(Math.abs(dw.exhaustion() - 10 * Exhaustion.FIGHTER_TIRING) < 1e-4 && Math.abs(dm.exhaustion() - 10) < 1e-4,
+                "effort tires a fighter half as much: " + dw.exhaustion() + " vs " + dm.exhaustion());
+        SystemAPI.addExhaustion(w, 10);
+        SystemAPI.addExhaustion(m, 10);
+        helper.assertTrue(Math.abs(dw.exhaustion() - 15) < 1e-4 && Math.abs(dm.exhaustion() - 20) < 1e-4, "a penalty weighs the same on both");
+        // at rest
+        float w0 = dw.exhaustion(), m0 = dm.exhaustion();
+        Exhaustion.tickSecond(w, false, false);
+        Exhaustion.tickSecond(m, false, false);
+        helper.assertTrue(Math.abs(w0 - dw.exhaustion() - restRate(dw) * Exhaustion.FIGHTER_RECOVERY) < 1e-4, "a fighter rests twice as fast");
+        helper.assertTrue(Math.abs(m0 - dm.exhaustion() - restRate(dm)) < 1e-4, "a mage rests as before");
+        // in the middle of a fight
+        w0 = dw.exhaustion();
+        m0 = dm.exhaustion();
+        Exhaustion.tickSecond(w, false, true);
+        Exhaustion.tickSecond(m, false, true);
+        helper.assertTrue(Math.abs(w0 - dw.exhaustion() - restRate(dw)) < 1e-4, "a fighter gets their breath back mid-fight");
+        helper.assertTrue(dm.exhaustion() == m0, "a mage does not");
+        // sprinting
+        w0 = dw.exhaustion();
+        Exhaustion.tickSecond(w, true, false);
+        float sprint = Config.EXHAUSTION_PER_SPRINT_SECOND.get().floatValue();
+        helper.assertTrue(Math.abs(dw.exhaustion() - w0 - sprint * Exhaustion.FIGHTER_TIRING) < 1e-4, "a sprint tires a fighter half as much, and no rest");
+        helper.succeed();
+    }
+
+    /** What a second at rest takes off, before a fighter's endurance. */
+    private static float restRate(SystemData d) {
+        return Config.EXHAUSTION_RECOVERY_PER_SECOND.get().floatValue() * (1f + (d.stat(Stat.VIT) - Stat.BASE) * 0.02f);
     }
 
     @GameTest(template = ARENA)
@@ -373,7 +484,8 @@ public final class SkillGameTests {
         var lang = net.minecraft.locale.Language.getInstance();
         for (Skill s : Skills.all()) {
             helper.assertTrue(s.element() != null, s.path() + " has an element");
-            helper.assertTrue(s.isActive() == (s.manaCost(1) > 0), s.path() + ": actives cost mana, passives don't");
+            helper.assertTrue(s.isActive() == (s.martial() ? s.fatigueCost() > 0 : s.manaCost(1) > 0), s.path() + ": actives cost mana or fatigue, passives don't");
+            helper.assertTrue(s.manaCost(1) == 0 || s.fatigueCost() == 0, s.path() + ": never both");
             // descriptions must format with the numbers they are given
             String text = s.description(Skill.MAX_LEVEL, 5).getString();
             helper.assertTrue(!text.isEmpty(), s.path() + " description");
@@ -530,9 +642,12 @@ public final class SkillGameTests {
         ServerPlayer w = player(helper, PlayerRank.E, PlayerClass.WARRIOR);
         SkillAPI.learn(w, Skills.BLOODLUST, 4, SkillEvent.Source.COMMAND);
         w.setHealth(6);
+        Exhaustion.recover(w, 20);
         Zombie z = zombieInFront(helper, w);
         z.hurt(w.damageSources().playerAttack(w), 1000);
         helper.assertTrue(w.getHealth() > 6, "bloodlust heals on a kill: " + w.getHealth());
+        float rested = SystemAPI.get(w).exhaustion();
+        helper.assertTrue(Math.abs(rested - (20 - SkillActions.bloodlustRelief(4))) < 1e-3, "and takes fatigue off: " + rested);
 
         ServerPlayer h = player(helper, PlayerRank.E, PlayerClass.HEALER);
         h.setHealth(4);

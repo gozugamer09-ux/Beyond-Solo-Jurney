@@ -47,7 +47,7 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue EXHAUSTION_PER_ATTACK = B
             .defineInRange("exhaustion.perAttack", 0.4, 0.0, 100.0);
     public static final ModConfigSpec.DoubleValue EXHAUSTION_RECOVERY_PER_SECOND = B
-            .comment("Recovered per second while not sprinting or fighting (scaled up by VIT).")
+            .comment("Recovered per second while not sprinting or fighting (scaled up by VIT). Fighters recover twice as fast at rest, and at this pace mid-fight.")
             .defineInRange("exhaustion.recoveryPerSecond", 0.5, 0.0, 100.0);
     public static final ModConfigSpec.IntValue COLLAPSE_MIN_SECONDS = B
             .defineInRange("exhaustion.collapseMinSeconds", 30, 1, 3600);

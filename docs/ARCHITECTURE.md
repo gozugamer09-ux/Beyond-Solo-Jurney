@@ -392,6 +392,10 @@ buffs) and its key binding (blocked during a collapse), all behind `ModList` che
 
 - Weapons have an element, buildup per hit and a weight (dagger 0.6, sword 1, greatsword 1.8). Swing exhaustion is
   multiplied by the weight (`combat/CombatExhaustion`).
+- Effort (swings, sprints, rolls, heavy gear, skill casts) goes through `SystemAPI.exert`, anything else (a quest's
+  penalty) through `addExhaustion`. Fighters (`PlayerClass.fighter()`: warrior, assassin, guardian, ranger) have the
+  endurance their skills run on (`system/Exhaustion`): effort tires them half as much (`FIGHTER_TIRING`), they rest
+  twice as fast (`FIGHTER_RECOVERY`) and still get their breath back mid-fight; mages and healers are unchanged.
 - Armor (`item/SystemArmorItem`, materials in `registry/ModArmorMaterials`) adds resistances per piece and a set
   bonus for four pieces (`item/ArmorSets`, applied on equipment change). Heavy sets make sprinting more tiring.
 - Remedies are `item/ElixirItem`s: a drink that runs a cure and hands back the bottle.
@@ -754,7 +758,7 @@ for players without the System).
 
 ## Skills
 
-A `Skill` is a definition: active or passive, its class (`null` means every class), grade, unlock level, mana cost,
+A `Skill` is a definition: active or passive, its class (`null` means every class), grade, unlock level, cost,
 cooldown, element (`SkillElement`) and, for actives, the `Action` that runs it. `Skills` registers them all;
 `SkillActions` holds what they do and the numbers they share. What a player knows lives in `SkillData`
 (attachment `ModAttachments.SKILLS`, kept through death, mirrored to the client): level 1 to 10 and proficiency per
@@ -766,10 +770,18 @@ Everything goes through `SkillAPI`:
 | --- | --- |
 | `grantUnlocked(player)` | Teaches what class, rank and level have unlocked. Runs on awakening, level-ups, rank changes, login. A higher rank unlocks skills a few levels earlier |
 | `learn` / `addLevels` / `addProficiency` / `forget` | Single skills. Learning an active puts it in the first free bar slot |
-| `cast(player, skill)` / `castSlot` | Checks awakened, not collapsed, cooldown, mana; posts the cancellable `SkillEvent.Cast`; runs the action; spends mana, starts the cooldown, adds fatigue and 1 proficiency. An action that finds no target returns false and costs nothing |
+| `cast(player, skill)` / `castSlot` | Checks awakened, not collapsed, cooldown, cost; posts the cancellable `SkillEvent.Cast`; runs the action; spends mana (a spell) or fatigue (a martial skill), starts the cooldown and adds 1 proficiency. An action that finds no target returns false and costs nothing |
 | `grantAdvanced(player)` | **The job change hook**: teaches the class's `advanced` skills (one per class so far) |
 | `refreshForClass(player)` | After a class change: forgets other classes' skills, grants the new class's |
 | `setBuff` / `hasBuff` / `clearBuff` | Timed flags, read in `SkillHooks` |
+
+**Mana or fatigue.** A martial skill (`Skill.martial()`: the fighter classes' own actives but the Spellward Warden's,
+plus shared skills and rune arts marked `.martial(true)`, like Surge Step) costs no mana: it tires the body by
+`fatigueCost()` (its mana number x `FATIGUE_PER_MANA`, 0.2, the same at every level), as the player's endurance feels
+it (`Exhaustion.felt`). A cast that would take them to 100% is refused ("Out of breath", `SkillMomentPayload.NO_BREATH`)
+instead of making them collapse. Spells cost mana and tire by `CAST_EXHAUSTION`. The Thrift engraving spares either
+(`Runes.fatigueCost`). The bar, the skills page and `/solo skill costs` show the right one; fighter passives that once
+gave mana back (Bloodlust, Spoils of War, Clean Kill, Scavenger, Storm Battery, the contracts) take fatigue off.
 
 Skills grow by use (1 proficiency per cast; passives gain with player levels), by tomes and by `addLevels`. Power
 scales with level and with the stat the skill names (`SkillActions.mult`, `statBonus`). Passives are transient
@@ -2558,7 +2570,7 @@ has added to `/system` by then).
 | Group | Commands | Class |
 |---|---|---|
 | player | `info`, `awaken [rank] [class]`, `evaluate [rank] [class]`, `bind`, `set level/rank/class/subclass/stat/points/gold/exhaustion`, `add xp/levels/points/gold/stat`, `heal`, `grave info/offer/recover`, `reset <part>`, `wipe system/all` | `SoloProgress`, `SoloGrave`, `SoloWipe` |
-| skills | `skill learn/forget <skill>/all [level]`, `skill max`, `quest list/start/complete/fail`, `shadow give <creature> [rank]`, `shadow boss <kind> [rank]`, `shadow art <number> [<move>/own]` | `SoloSkills` |
+| skills | `skill learn/forget <skill>/all [level]`, `skill max`, `skill costs` (what each known active costs: mana or fatigue), `quest list/start/complete/fail`, `shadow give <creature> [rank]`, `shadow boss <kind> [rank]`, `shadow art <number> [<move>/own]` | `SoloSkills` |
 | world | `spawn creature/boss/gate/cache/crystal`, `gate list/close [all]/break`, `village find/clear/info` | `SoloWorld`, `SoloVillage` |
 | dungeons | `dungeon enter/boss/clear/leave/info`, `trial awakening/job/throne/penalty`, `tower climb [floor]/rush <tier>/endless` | `SoloWorld` |
 | items | `give item <item> [count] [grade]`, `give armor <set> [grade]`, `give key/rune/tome/license` | `SoloGive` |

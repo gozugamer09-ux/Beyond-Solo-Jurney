@@ -98,7 +98,7 @@ public final class SkillClientEvents {
         }
     }
 
-    /** A skill key: checks what the client already knows (cooldown, mana) so a refusal shows at once, then asks the server. */
+    /** A skill key: checks what the client already knows (cooldown, mana or breath) so a refusal shows at once, then asks the server. */
     public static void pressSlot(int slot) {
         Minecraft mc = Minecraft.getInstance();
         Skill s = ClientSkills.slot(slot);
@@ -114,9 +114,8 @@ public final class SkillClientEvents {
             SkillOverlay.refuse(s.path(), SkillMomentPayload.COOLDOWN);
             return;
         }
-        if (!mc.player.isCreative() && ClientSystemData.get().mana() < com.beyondsolo.rune.Runes.manaCost(com.beyondsolo.client.rune.RuneClient.data(), s, level)
-                * com.beyondsolo.combat.ModAttributes.manaFactor(mc.player)) {
-            SkillOverlay.refuse(s.path(), SkillMomentPayload.NO_MANA);
+        if (!ClientSkills.affords(mc.player, s, level)) {
+            SkillOverlay.refuse(s.path(), s.martial() ? SkillMomentPayload.NO_BREATH : SkillMomentPayload.NO_MANA);
             return;
         }
         SkillBar.casted(slot);

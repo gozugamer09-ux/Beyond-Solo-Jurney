@@ -367,9 +367,9 @@ public final class SubclassPassives {
         }
         long[] sentence = SubclassActions.SENTENCES.remove(dead);
         if (sentence != null && sentence[0] > p.level().getGameTime() && sentence[2] == p.getId()) {
-            // the contract is fulfilled: Death Sentence is ready again and the hunter is paid
+            // the contract is fulfilled: Death Sentence is ready again and the hunter gets their breath back
             SkillAPI.get(p).startCooldown(SubclassSkills.DEATH_SENTENCE.path(), p.level().getGameTime(), 0);
-            SystemAPI.restoreMana(p, 20);
+            SystemAPI.addExhaustion(p, -4);
             SkillAPI.sync(p);
             p.level().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 0.6f);
         }

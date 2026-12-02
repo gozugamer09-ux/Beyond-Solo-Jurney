@@ -147,14 +147,14 @@ public final class SkillHooks {
         return to.lengthSqr() > 1.0e-4 && to.normalize().dot(facing) > 0.3;
     }
 
-    /** Bloodlust: a kill gives back health and mana. */
+    /** Bloodlust: a kill gives back health and takes fatigue off. */
     @SubscribeEvent
     static void onKill(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
         if (event.getSource().getEntity() instanceof ServerPlayer p && event.getEntity() != p) {
             int lust = SkillAPI.level(p, Skills.BLOODLUST);
             if (lust > 0 && p.isAlive()) {
                 p.heal(0.5f * lust);
-                SystemAPI.restoreMana(p, lust);
+                SystemAPI.addExhaustion(p, -SkillActions.bloodlustRelief(lust));
             }
         }
         if (event.getEntity() instanceof ServerPlayer dead) SkillCombat.clear(dead);

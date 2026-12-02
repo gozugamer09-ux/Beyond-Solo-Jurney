@@ -96,19 +96,21 @@ public final class SkillWindupGameTests {
         SkillAPI.learn(p, arc, 1, SkillEvent.Source.OTHER);
         SystemAPI.restoreMana(p, 100_000);
         float mana = SystemAPI.get(p).mana();
+        float tired = SystemAPI.get(p).exhaustion();
         Object[] look = Gestures.look(arc);
         int ticks = Gestures.windup(arc, (String) look[0], (int) look[1]);
         helper.assertTrue(ticks >= 3 && ticks <= 6, "a light skill winds up for a fifth of a second or so, got " + ticks);
         helper.assertTrue(SkillWindup.press(p, arc), "the press is taken");
         helper.assertTrue(SkillWindup.winding(p), "winding up");
         helper.assertTrue(z.getHealth() == 2000, "nothing struck yet");
-        helper.assertTrue(SystemAPI.get(p).mana() == mana, "nothing spent yet");
+        helper.assertTrue(SystemAPI.get(p).mana() == mana && SystemAPI.get(p).exhaustion() == tired, "nothing spent yet");
         helper.assertTrue(SkillAPI.get(p).cooldownLeft(arc.path(), p.level().getGameTime()) == 0, "no cooldown yet");
         helper.assertFalse(SkillWindup.press(p, arc), "the same skill again while winding up is not a second cast");
         helper.runAfterDelay(ticks + 1, () -> {
             helper.assertFalse(SkillWindup.winding(p), "it went off");
             helper.assertTrue(z.getHealth() < 2000, "the cut landed");
-            helper.assertTrue(SystemAPI.get(p).mana() < mana, "the mana was spent when it went off");
+            helper.assertTrue(SystemAPI.get(p).exhaustion() > tired, "the cut tired the warrior when it went off");
+            helper.assertTrue(SystemAPI.get(p).mana() == mana, "and cost no mana");
             helper.assertTrue(SkillAPI.get(p).cooldownLeft(arc.path(), p.level().getGameTime()) > 0, "and the cooldown started");
             z.discard();
             helper.succeed();
@@ -144,13 +146,14 @@ public final class SkillWindupGameTests {
         SkillAPI.learn(p, hemorrhage, 1, SkillEvent.Source.OTHER);
         SystemAPI.restoreMana(p, 100_000);
         float mana = SystemAPI.get(p).mana();
+        float tired = SystemAPI.get(p).exhaustion();
         Object[] look = Gestures.look(hemorrhage);
         int ticks = Gestures.windup(hemorrhage, (String) look[0], (int) look[1]);
         helper.assertTrue(ticks > 0, "a cut winds up");
         helper.assertTrue(SkillWindup.press(p, hemorrhage), "the press is taken (nothing in reach yet)");
         helper.runAfterDelay(ticks + 1, () -> {
             helper.assertFalse(SkillWindup.winding(p), "the wind-up is over");
-            helper.assertTrue(SystemAPI.get(p).mana() == mana, "nothing spent on a cut at nothing");
+            helper.assertTrue(SystemAPI.get(p).mana() == mana && SystemAPI.get(p).exhaustion() == tired, "nothing spent on a cut at nothing");
             helper.assertTrue(SkillAPI.get(p).cooldownLeft(hemorrhage.path(), p.level().getGameTime()) == 0, "and no cooldown");
             helper.succeed();
         });

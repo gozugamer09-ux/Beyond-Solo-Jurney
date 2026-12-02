@@ -27,6 +27,9 @@ public final class Skill {
     /** Highest skill level. */
     public static final int MAX_LEVEL = 10;
 
+    /** Fatigue (percent of the meter) a martial skill costs for each point of the mana a spell its size would cost. */
+    public static final float FATIGUE_PER_MANA = 0.2f;
+
     /** What an active skill does. Return false (no target, nothing to do) to cancel: no mana or cooldown is spent. */
     @FunctionalInterface
     public interface Action {
@@ -68,6 +71,8 @@ public final class Skill {
     private boolean rune;
     /** Overrides whether casting draws the magic circle (null = the usual rule). */
     private @Nullable Boolean circle;
+    /** Overrides whether it is a martial skill (null = the usual rule, see {@link #martial()}). */
+    private @Nullable Boolean martial;
     /** A monarch's power: only a crown gives it ({@link MonarchPowers}). */
     private boolean monarch;
     /** A ruler of light's power: only the light gives it ({@link RulerPowers}). */
@@ -214,8 +219,34 @@ public final class Skill {
         return unlockLevel;
     }
 
+    /**
+     * A martial skill: a fighter's cut, shot, blow or dash rather than a spell. It costs no mana; it tires the body by
+     * {@link #fatigueCost()} instead, and a cast that would make its user collapse is refused. The fighting classes' own
+     * skills are martial (all but the Spellward Warden's, whose wards and glyphs are spells); shared skills and rune arts
+     * only when marked so.
+     */
+    public boolean martial() {
+        if (!isActive()) return false;
+        if (martial != null) return martial;
+        return owner != null && owner.fighter() && subclass != Subclass.SPELLWARD_WARDEN;
+    }
+
+    Skill martial(boolean martial) {
+        this.martial = martial;
+        return this;
+    }
+
+    /** Mana a cast costs at this level: 0 for passives and martial skills. */
     public float manaCost(int level) {
-        return isActive() ? Math.round(mana * (1f + 0.05f * (level - 1))) : 0;
+        return isActive() && !martial() ? Math.round(mana * (1f + 0.05f * (level - 1))) : 0;
+    }
+
+    /**
+     * Fatigue a cast of a martial skill adds, before exhaustion resistance and a fighter's endurance
+     * ({@link com.beyondsolo.system.Exhaustion#felt}); the same at every level. 0 for spells and passives.
+     */
+    public float fatigueCost() {
+        return martial() ? mana * FATIGUE_PER_MANA : 0;
     }
 
     /** Cooldown in ticks: shrinks from the level-1 value to the max-level value. */

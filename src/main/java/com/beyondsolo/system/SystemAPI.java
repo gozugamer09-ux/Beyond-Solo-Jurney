@@ -276,9 +276,20 @@ public final class SystemAPI {
         sync(player);
     }
 
-    /** Adds (or with a negative value removes) exhaustion. Reaching 100% makes the player collapse. */
+    /**
+     * Adds (or with a negative value removes) exhaustion that is not the body's own effort, such as a quest's penalty
+     * (exhaustion resistance still shrinks a gain). Reaching 100% makes the player collapse.
+     */
     public static void addExhaustion(ServerPlayer player, float amount) {
-        Exhaustion.add(player, amount);
+        Exhaustion.add(player, amount, false);
+    }
+
+    /**
+     * Tires the player by effort (swings, sprints, rolls, skills), as their body {@link Exhaustion#felt feels} it: a
+     * fighter's endurance halves it. Reaching 100% makes the player collapse.
+     */
+    public static void exert(ServerPlayer player, float amount) {
+        Exhaustion.add(player, amount, true);
     }
 
     // ---------- objective ----------

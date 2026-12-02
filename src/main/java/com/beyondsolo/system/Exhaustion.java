@@ -14,30 +14,42 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Exhaustion meter (0-100%). Sprinting and fighting fill it, resting drains it.
+ * Exhaustion meter (0-100%). Effort fills it (sprinting, swings, rolls, skills: a martial skill by its own fatigue cost,
+ * a spell by {@link com.beyondsolo.skill.SkillAPI#CAST_EXHAUSTION}), resting drains it.
  * At 100% the player collapses: they can't move, attack, break or use anything until the
- * timer ends, they sleep, or they die. The combat module can add more sources through
- * {@link SystemAPI#addExhaustion}.
+ * timer ends, they sleep, or they die. Other modules add effort through {@link SystemAPI#exert} and anything else
+ * (a quest's penalty) through {@link SystemAPI#addExhaustion}.
+ *
+ * <p>Fighters ({@link PlayerClass#fighter()}) have the endurance their skills run on: effort tires them at
+ * {@link #FIGHTER_TIRING} of the pace, they get their breath back {@link #FIGHTER_RECOVERY} times as fast at rest, and
+ * they still get it back at the usual pace in the middle of a fight, where nobody else does.</p>
  */
 public final class Exhaustion {
     public static final float WARNING_LEVEL = 80f;
     /** Exhaustion left after a collapse wears off on its own. */
     public static final float AFTER_COLLAPSE = 60f;
+    /** Share of effort's fatigue a fighter feels. */
+    public static final float FIGHTER_TIRING = 0.5f;
+    /** How many times as fast a fighter recovers at rest. */
+    public static final float FIGHTER_RECOVERY = 2f;
 
     private static final ResourceLocation COLLAPSE_ID = BeyondSolo.id("collapse");
 
-    static void add(ServerPlayer player, float amount) {
+    /**
+     * Adds (or removes, with a negative amount) exhaustion. Effort is {@link #felt} as the player's body takes it; any
+     * other gain only shrinks with exhaustion resistance, and a plain removal is taken as it is.
+     */
+    static void add(ServerPlayer player, float amount, boolean effort) {
         SystemData data = SystemAPI.get(player);
         if (!Config.EXHAUSTION_ENABLED.get() || !data.isAwakened() || data.isCollapsed() || player.isCreative() || player.isSpectator()) {
             return;
         }
-        if (amount > 0) {
-            // Gear and VIT can make the player tire more slowly.
-            amount *= 1f - (float) Math.min(0.8, player.getAttributeValue(com.beyondsolo.combat.ModAttributes.EXHAUSTION_RESISTANCE));
-        }
+        if (effort) amount = felt(player, data, amount);
+        else if (amount > 0) amount *= resisted(player);
         float before = data.exhaustion();
         data.setExhaustion(before + amount);
         if (before < WARNING_LEVEL && data.exhaustion() >= WARNING_LEVEL && data.exhaustion() < 100) {
@@ -80,8 +92,27 @@ public final class Exhaustion {
         SystemAPI.sync(player);
     }
 
-    /** Called once per second from the player tick. */
-    static void tickSecond(ServerPlayer player, boolean sprinted, boolean fought) {
+    /**
+     * How much effort that would tire by {@code amount} really tires this player: exhaustion resistance (gear, VIT) shrinks
+     * it and a fighter feels {@link #FIGHTER_TIRING} of it. Works on both sides (the client asks for skill costs).
+     */
+    public static float felt(Player player, SystemData data, float amount) {
+        amount *= resisted(player);
+        return data.playerClass().fighter() ? amount * FIGHTER_TIRING : amount;
+    }
+
+    /** True if effort that would tire by {@code amount} leaves the player at 100%: a martial skill refuses that cast. */
+    public static boolean wouldCollapse(Player player, SystemData data, float amount) {
+        return data.exhaustion() + felt(player, data, amount) >= 100;
+    }
+
+    /** The share of a gain exhaustion resistance lets through (gear and VIT can make the player tire more slowly). */
+    private static float resisted(Player player) {
+        return 1f - (float) Math.min(0.8, player.getAttributeValue(com.beyondsolo.combat.ModAttributes.EXHAUSTION_RESISTANCE));
+    }
+
+    /** Called once per second from the player tick (and by tests, as fake players never tick). */
+    public static void tickSecond(ServerPlayer player, boolean sprinted, boolean fought) {
         SystemData data = SystemAPI.get(player);
         if (!data.isAwakened()) return;
         if (data.isCollapsed()) {
@@ -93,10 +124,13 @@ public final class Exhaustion {
             data.setExhaustion(0);
             return;
         }
-        if (sprinted) add(player, Config.EXHAUSTION_PER_SPRINT_SECOND.get().floatValue());
-        if (!sprinted && !fought) {
+        if (sprinted) add(player, Config.EXHAUSTION_PER_SPRINT_SECOND.get().floatValue(), true);
+        boolean fighter = data.playerClass().fighter();
+        // a fighter gets their breath back even in the middle of a fight; nobody does while sprinting
+        if (!sprinted && (!fought || fighter)) {
             float vitBonus = 1f + (data.stat(Stat.VIT) - Stat.BASE) * 0.02f;
             float rate = Config.EXHAUSTION_RECOVERY_PER_SECOND.get().floatValue() * vitBonus;
+            if (fighter && !fought) rate *= FIGHTER_RECOVERY;
             if (player.isSleeping()) rate *= 10;
             data.setExhaustion(data.exhaustion() - rate);
         }

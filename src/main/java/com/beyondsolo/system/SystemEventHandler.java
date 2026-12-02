@@ -114,7 +114,7 @@ public final class SystemEventHandler {
         }
         if (cancelIfCollapsed(player, event)) return;
         LAST_ATTACK.put(player.getUUID(), player.tickCount);
-        Exhaustion.add(player, Config.EXHAUSTION_PER_ATTACK.get().floatValue());
+        Exhaustion.add(player, Config.EXHAUSTION_PER_ATTACK.get().floatValue(), true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

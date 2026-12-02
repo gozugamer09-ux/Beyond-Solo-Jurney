@@ -12,6 +12,7 @@ import com.beyondsolo.quest.QuestTemplate;
 import com.beyondsolo.quest.QuestTemplates;
 import com.beyondsolo.quest.QuestTestAccess;
 import com.beyondsolo.registry.ModEntities;
+import com.beyondsolo.rune.Runes;
 import com.beyondsolo.shadow.ShadowArt;
 import com.beyondsolo.shadow.ShadowPromotions;
 import com.beyondsolo.shadow.ShadowRank;
@@ -19,10 +20,12 @@ import com.beyondsolo.shadow.ShadowRecord;
 import com.beyondsolo.shadow.ShadowService;
 import com.beyondsolo.skill.Skill;
 import com.beyondsolo.skill.SkillAPI;
+import com.beyondsolo.skill.SkillActions;
 import com.beyondsolo.skill.SkillElement;
 import com.beyondsolo.skill.SkillEvent;
 import com.beyondsolo.skill.SkillFeel;
 import com.beyondsolo.skill.Skills;
+import com.beyondsolo.system.Exhaustion;
 import com.beyondsolo.system.PlayerRank;
 import com.beyondsolo.system.SystemAPI;
 import com.beyondsolo.system.SystemData;
@@ -87,7 +90,23 @@ final class SoloSkills {
                     for (Skill s : Skills.known(SkillAPI.get(p))) if (SkillAPI.addLevels(p, s, Skill.MAX_LEVEL) > 0) n++;
                     return Solo.t("skill.maxed", p.getDisplayName(), n, Skill.MAX_LEVEL);
                 }))
+                .then(Solo.target(Commands.literal("costs"), (ctx, p) -> costs(p)))
                 .then(feel());
+    }
+
+    /** What each active skill the player knows costs them now: its mana, or the fatigue a martial skill adds as they feel it. */
+    private static Component costs(ServerPlayer p) {
+        SystemData d = SystemAPI.get(p);
+        MutableComponent out = Solo.t("skill.costs", p.getDisplayName()).withStyle(ChatFormatting.GOLD);
+        if (d.playerClass().fighter()) out.append("\n").append(Solo.t("skill.costs.fighter").withStyle(ChatFormatting.GRAY));
+        for (Skill s : Skills.known(SkillAPI.get(p))) {
+            if (!s.isActive()) continue;
+            Component cost = s.martial()
+                    ? Component.translatable("skills.beyondsolo.fatigue", SkillActions.f(Exhaustion.felt(p, d, Runes.fatigueCost(p, s)))).withStyle(ChatFormatting.YELLOW)
+                    : Component.translatable("skills.beyondsolo.mana", SkillActions.f(Runes.manaCost(p, s, SkillAPI.level(p, s)))).withStyle(ChatFormatting.AQUA);
+            out.append("\n").append(s.displayName().copy().withStyle(ChatFormatting.WHITE)).append("  ").append(cost);
+        }
+        return out;
     }
 
     /** How hard each blow {@code /solo skill feel} shows lands, as written. */
