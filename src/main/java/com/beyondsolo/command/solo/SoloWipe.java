@@ -57,7 +57,7 @@ import java.util.List;
 /**
  * /solo wipe: {@code system} takes a player's System back to the very start (they keep their things and where they
  * stand), {@code all} makes them a brand-new player (inventory, ender chest, effects, XP and spawn point too, and a new
- * random start). Without either it asks which, with buttons.
+ * random start; worn accessories go with the rest of what they carry). Without either it asks which, with buttons.
  *
  * <p>The System part resets every per-player record the mod keeps (every data attachment of the {@code beyondsolo}
  * namespace), so a module added later is wiped without changes here. A module that keeps state elsewhere (a running
@@ -115,6 +115,8 @@ final class SoloWipe {
         p.inventoryMenu.getCraftSlots().clearContent();
         p.containerMenu.setCarried(ItemStack.EMPTY);
         p.getEnderChestInventory().clearContent();
+        com.beyondsolo.equip.Worn.takeAll(p);
+        com.beyondsolo.equip.AccessoryStatsSync.update(p);
         p.removeAllEffects();
         p.clearFire();
         p.setExperienceLevels(0);

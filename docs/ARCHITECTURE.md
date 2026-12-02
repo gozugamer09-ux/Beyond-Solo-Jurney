@@ -29,6 +29,7 @@ Mod id `beyondsolo`, base package `com.beyondsolo`.
 | `command.solo` | `/solo`, the operator commands: one tree with help, tab completion and English and Spanish feedback (see "Operator commands: /solo") |
 | `shadow`, `client.shadow` | The necromancer's shadow army (see "Shadow army") |
 | `economy`, `client.economy` | Gold, the System storage, the System shop and the hunter license (see "Gold, storage, shop and license") |
+| `equip`, `client.equip` | The GEAR page E opens (equipment, accessories, inventory and crafting around the hunter's figure) and the accessories worn there through Curios, with their stat points (see "The GEAR page and accessories") |
 | `gear`, `client.gear` | Bonus stat rolls, enhancement, element infusions, boss sets and signature loot, the FORGE tab (see "Gear: rolls, sets, boss loot, enhancement, infusions") |
 | `armory` | The class armor sets: the catalogue (`ArmorCatalog`), their items and ARMORY tab (`ArmoryModule`), set perks (`SetPerks`), the divine weapons' passives (`DivinePassives`), drop rules (`ArmorDrops`), the level and class checks and set pop-ups (`ArmoryEvents`) (see "The armory: class armor sets") |
 | `crafting`, `client.crafting` | Monster cores, materials, mana stones and veins, System potions, recipes and the CRAFT tab (see "Cores, materials, potions and crafting") |
@@ -114,7 +115,7 @@ is 356 x 172, 52 below the window's top (`SystemHeader.CONTENT_TOP`).
 
 | Section | Pages (order) |
 |---|---|
-| HUNTER | Status 0, Skills 50, Shadows 60, Chronicle 108 |
+| HUNTER | Status 0, Gear 10, Skills 50, Shadows 60, Chronicle 108 |
 | QUESTS | Quests 100, Missions 200, Log 1000 |
 | WORLD | Gates 105, Citadel 107, Home 109 |
 | ALLIES | Party 103, Guild 104 |
@@ -1226,6 +1227,51 @@ The license sprites and model come from `tools/gen_economy_assets.py`.
 - **Commands** (`/system gold|storage|shop|license ...`, level 2): gold info|add|set, storage open|expand [n]|fill|clear,
   shop buy &lt;entry&gt; [n]|sell &lt;slot&gt;|reset, license give|issue|clear &lt;rank&gt; [n]|reset. UI driver: `screen storage|shop`,
   `shop buy|sell <category> [entry]`, `storagebtn <id>`, `license`.
+
+## The GEAR page and accessories
+
+Code in `equip/` (server) and `client/equip/` (client); `EquipModule.init` registers the accessories, their data
+component (`beyondsolo:accessory_stats`), the menu type (`gear`), the creative tab and `GearActionPayload`; lang
+namespace `assets/beyondsolo_equip/lang`. Item art from `tools/gen_accessory_assets.py`, slot icons from
+`tools/gen_gear_page_icons.py`.
+
+- **E opens GEAR** (`GearClient`): the inventory key opens the System window's GEAR page (HUNTER section) instead of
+  Minecraft's inventory, caught in `ClientTickEvent.Pre` before Minecraft reads its keys. Creative and spectator
+  players, a server-controlled inventory (riding a horse) and `ui.gearPage = false` (client config) keep Minecraft's
+  own. Alt+E (`key.beyondsolo.vanilla_inventory`) always opens Minecraft's own: NeoForge fires plain E on Alt+E too, so
+  both are drained. In the System window E goes to GEAR (not while a text field has focus).
+- **The menu** (`GearMenu`, a `RecipeBookMenu` like vanilla's inventory menu), 53 slots: result 0, the 2x2 grid 1-4,
+  armor 5-8 (head to feet), inventory 9-35, hotbar 36-44, off hand 45, the six accessory places 46-51 (the player's
+  Curios slots: necklace, two earrings, two rings, bracelet; a place the player lacks is a locked `MissingSlot`, so
+  both sides always count 53) and the weapon in hand 52, a second view of the selected hotbar slot: shift-click moves
+  it only into the inventory above, and it is left out of double-click gathering and drag-splitting, so the stack
+  never meets itself. Shift-click puts armor and accessories on and takes them off; the grid hands its items back
+  when the page closes; the recipe book works.
+- **The screen** (`GearScreen`, an `AbstractContainerScreen` that draws the System window itself, like
+  `StorageScreen`): the hunter's figure in the middle (name, title, level, rank and class), armor, weapon and off hand
+  down the left, accessories down the right, each joined to the figure by a line that lights when a slot fills;
+  the stats (own and worn, a gold chip of unspent points that goes to STATUS) and the crafting grid on the right, the
+  inventory below. Before the System is bound it is a plain window (no header, vitals instead of stats). `GearTab`
+  (order 10) asks the server to open the menu (`GearActionPayload.OPEN`).
+- **Accessories** (`AccessoryItem`, `AccessoryKind`, `AccessoryRolls`, `AccessoryStats`): four kinds in six grades,
+  one material a grade (iron, azure, umbral, sunforged, bloodstone, celestial: `iron_ring`, `celestial_pendant`).
+  Each rolls System stat points (a main stat, a second from rare up) and extras from its kind's list (`BonusStats`,
+  at 0.6 of a weapon's roll). Sized on the curve: six of the grade a rank's gates drop, at their best, stay under a
+  quarter of the points a hunter at that rank's home level has. Each grade needs a level (1, 10, 25, 40, 55, 70;
+  Curios asks `canEquip`); forced on below it, a piece adds nothing.
+- **Worn points** (`SystemData.gear`, `AccessoryStatsSync`, `SystemAPI.setGearStats`): kept apart from the hunter's
+  own points and synced. `SystemData.total(stat)` (own and worn) is what every effect reads (health, damage, mana,
+  power, shadows, exhaustion, skill scaling); `stat(stat)` (own) is what re-evaluations, rankings, the hidden level
+  (`Balance.powerLevel`), resets and commands read. Worked out again on every Curios change, at login and respawn, and
+  once a second.
+- **Drops**: gate caches (30% plus 6% a rank, a second one from A up), boss signature loot, elites 3% and champions
+  15% (legendary at most), world bosses, rulers and the Halcyon raid (`GateLoot.accessory`, `greatThreatAccessory`).
+- **Curios data** (`data/beyondsolo/curios`): our `earring` slot (2, icon `textures/slot/empty_earring_slot.png`),
+  `ring` raised to 2, and `entities/hunter.json` giving players necklace, earring, ring and bracelet; item tags
+  `curios:<slot>`. `Worn` reads, puts on and takes off for the commands and tests.
+- **Commands**: `/solo gear give <kind>|set [grade] [stat]`, `wear <grade> [stat]`, `info`, `strip`, `open`;
+  `/solo give item <accessory> [grade]` gives that kind in the grade; `/solo wipe all` takes accessories off too. UI
+  driver: `screen gear`, `press inventory` (what E does).
 
 ## Gear: rolls, sets, boss loot, enhancement, infusions
 
