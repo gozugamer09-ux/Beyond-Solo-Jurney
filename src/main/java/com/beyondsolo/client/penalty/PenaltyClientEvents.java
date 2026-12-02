@@ -2,6 +2,7 @@ package com.beyondsolo.client.penalty;
 
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.penalty.PenaltyZone;
+import com.beyondsolo.client.render.ModFog;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -80,6 +81,7 @@ public final class PenaltyClientEvents {
             event.setNearPlaneDistance(14f);
             event.setFarPlaneDistance(Math.min(event.getFarPlaneDistance(), 96f));
             event.setCanceled(true);
+            ModFog.claim();
         }
 
         @SubscribeEvent

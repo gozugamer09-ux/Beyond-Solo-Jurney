@@ -4,6 +4,7 @@ import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.client.screen.SystemTabs;
 import com.beyondsolo.tower.TowerModule;
 import com.beyondsolo.tower.TowerRun;
+import com.beyondsolo.client.render.ModFog;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -100,6 +101,7 @@ public final class TowerClientEvents {
         event.setNearPlaneDistance(24f - 8f * moonShown);
         event.setFarPlaneDistance(Math.min(event.getFarPlaneDistance(), 110f - 30f * moonShown));
         event.setCanceled(true);
+        ModFog.claim();
     }
 
     @SubscribeEvent

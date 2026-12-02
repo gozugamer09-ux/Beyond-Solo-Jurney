@@ -2,6 +2,7 @@ package com.beyondsolo.client.fx;
 
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.client.render.ModRenderTypes;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -550,8 +551,13 @@ public final class Aura {
     private static long frame;
     private static long lastSweep;
 
-    /** The memory of the figure with this number (an entity id); made on first use, forgotten when unseen a while. */
+    /**
+     * The memory of the figure with this number (an entity id); made on first use, forgotten when unseen a while. In a
+     * shader pack's shadow pass (the figure drawn again, seen from the sun) a blank one that is not kept: the trails
+     * would remember where the figure is in the sun's view and streak off towards it.
+     */
     public static State state(int id) {
+        if (LateFx.shadowPass()) return new State();
         State s = STATES.get(id);
         if (s == null) {
             s = new State();

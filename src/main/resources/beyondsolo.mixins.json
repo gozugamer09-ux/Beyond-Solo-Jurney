@@ -6,9 +6,11 @@
   "mixins": [],
   "client": [
     "client.ClientLevelMixin",
+    "client.FogRendererMixin",
     "client.GeoEntityRendererMixin",
     "client.LevelRendererMixin",
-    "client.LivingEntityRendererMixin"
+    "client.LivingEntityRendererMixin",
+    "client.RenderTypeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

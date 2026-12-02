@@ -19,6 +19,7 @@ import com.beyondsolo.quest.Quest;
 import com.beyondsolo.quest.QuestArea;
 import com.beyondsolo.quest.QuestCategory;
 import com.beyondsolo.quest.situation.Run;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -295,7 +296,7 @@ public final class NpcMarkers {
         if (mc.level == null || mc.player == null) return;
         List<Quest> active = marked();
         if (active.isEmpty()) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = mc.level.getGameTime() + partial;
         boolean any = false;

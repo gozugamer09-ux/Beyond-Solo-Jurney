@@ -3,6 +3,7 @@ package com.beyondsolo.client.awakening;
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.awakening.ArbiterEntity;
 import com.beyondsolo.client.render.ModRenderTypes;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -59,7 +60,7 @@ public final class AwakeningWorldFx {
     public static void render(PoseStack pose, Camera camera, float partial) {
         if (MARKS.isEmpty() && WAVES.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = now(partial);
         MARKS.removeIf(m -> time - m.start > m.delay + STRIKE_TICKS || time < m.start - 5);

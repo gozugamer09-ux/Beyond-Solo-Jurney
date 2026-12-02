@@ -9,6 +9,7 @@ import com.beyondsolo.depths.HiddenSealBlock;
 import com.beyondsolo.depths.TrapCoreBlock;
 import com.beyondsolo.gate.GateService;
 import com.beyondsolo.network.DepthsFxPayload;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -311,7 +312,7 @@ public final class DepthsWorldFx {
     static void render(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || MOMENTS.isEmpty()) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float t = now(partial);
         boolean through = false;

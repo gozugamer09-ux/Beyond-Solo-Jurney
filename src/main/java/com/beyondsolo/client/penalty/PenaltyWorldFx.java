@@ -3,6 +3,7 @@ package com.beyondsolo.client.penalty;
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.client.gate.GateFx;
 import com.beyondsolo.client.render.ModRenderTypes;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -34,7 +35,7 @@ public final class PenaltyWorldFx {
     public static void render(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || !PenaltyClient.inside() || PenaltyClient.radius <= 0) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = mc.level.getGameTime() + partial;
         double cx = PenaltyClient.cx + 0.5, cz = PenaltyClient.cz + 0.5;
@@ -98,7 +99,7 @@ public final class PenaltyWorldFx {
      */
     public static void sky(Matrix4f modelView, float time) {
         Minecraft mc = Minecraft.getInstance();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         PoseStack pose = new PoseStack();
         pose.mulPose(modelView);
         pose.mulPose(Axis.YP.rotationDegrees(-8));
@@ -118,7 +119,7 @@ public final class PenaltyWorldFx {
         pose.popPose();
         buffers.endBatch(ModRenderTypes.lightTexture(RING));
         // the black disc
-        VertexConsumer disc = buffers.getBuffer(ModRenderTypes.CRYSTAL);
+        VertexConsumer disc = buffers.getBuffer(ModRenderTypes.SKY_DISC);
         int n = 48;
         float rad = 14.2f;
         for (int i = 0; i < n; i++) {
@@ -127,7 +128,7 @@ public final class PenaltyWorldFx {
             disc.addVertex(m, Mth.cos(a0) * rad, Mth.sin(a0) * rad, 0.1f).setColor(16, 3, 5, 255);
             disc.addVertex(m, Mth.cos(a1) * rad, Mth.sin(a1) * rad, 0.1f).setColor(16, 3, 5, 255);
         }
-        buffers.endBatch(ModRenderTypes.CRYSTAL);
+        buffers.endBatch(ModRenderTypes.SKY_DISC);
         // a thin bright rim
         GateFx.quad(buffers.getBuffer(ModRenderTypes.lightTexture(RING)), m, 15.4f, 15.4f, 0xFFE0C0, 0.6f);
         buffers.endBatch(ModRenderTypes.lightTexture(RING));

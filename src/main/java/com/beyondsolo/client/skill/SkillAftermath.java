@@ -6,6 +6,7 @@ import com.beyondsolo.client.gfx.Anim;
 import com.beyondsolo.client.render.ModRenderTypes;
 import com.beyondsolo.skill.SkillElement;
 import com.beyondsolo.skill.SkillFeel;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -158,7 +159,7 @@ public final class SkillAftermath {
         if (SCARS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = mc.level.getGameTime() + partial;
         Iterator<Scar> it = SCARS.iterator();

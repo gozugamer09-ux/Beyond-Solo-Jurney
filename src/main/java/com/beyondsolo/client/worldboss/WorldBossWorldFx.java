@@ -8,6 +8,7 @@ import com.beyondsolo.network.WorldBossFxPayload;
 import com.beyondsolo.worldboss.ColossalBoss;
 import com.beyondsolo.worldboss.MonarchBoss;
 import com.beyondsolo.worldboss.WorldBossKind;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
@@ -120,7 +121,7 @@ public final class WorldBossWorldFx {
     public static void render(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 c = camera.getPosition();
         camX = c.x;
         camY = c.y;

@@ -4,6 +4,7 @@ import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.gate.GateService;
 import com.beyondsolo.registry.ModBlockEntities;
 import com.beyondsolo.registry.ModEntities;
+import com.beyondsolo.client.render.ModFog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.world.phys.Vec3;
@@ -81,6 +82,7 @@ public final class GateClientEvents {
             event.setNearPlaneDistance(2f);
             event.setFarPlaneDistance(Math.min(event.getFarPlaneDistance(), GateAtmosphere.fogFar()));
             event.setCanceled(true);
+            ModFog.claim();
         }
 
         @SubscribeEvent

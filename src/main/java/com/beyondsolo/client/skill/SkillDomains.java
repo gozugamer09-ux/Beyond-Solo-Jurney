@@ -4,6 +4,8 @@ import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.client.gate.GateFx;
 import com.beyondsolo.client.render.ModRenderTypes;
 import com.beyondsolo.skill.Skill;
+import com.beyondsolo.client.render.LateFx;
+import com.beyondsolo.client.render.ModFog;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -366,6 +368,7 @@ public final class SkillDomains {
         event.setFarPlaneDistance(far);
         event.setNearPlaneDistance(Math.min(near, far * 0.9f));
         event.setCanceled(true);
+        ModFog.claim();
     }
 
     /**
@@ -387,16 +390,18 @@ public final class SkillDomains {
     private static final ResourceLocation RING = BeyondSolo.id("textures/effect/ring.png");
     private static final ResourceLocation RAYS = BeyondSolo.id("textures/effect/fx/rays.png");
 
-    /** Flat colour laid over the sky: no depth, so it never hides the land, which is drawn after it. */
-    private static final RenderType SHADE = RenderType.create("beyondsolo_domain_shade",
-            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES, 4096, false, false,
+    /**
+     * Flat colour laid over the sky: no depth, so it never hides the land, which is drawn after it. Under a shader
+     * pack it waits for the pack's last pass and is laid over the sky only ({@link LateFx}).
+     */
+    private static final RenderType SHADE = LateFx.create("beyondsolo_domain_shade",
+            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES, 4096,
             RenderType.CompositeState.builder()
                     .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
                     .setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .setCullState(RenderStateShard.NO_CULL)
-                    .createCompositeState(false));
+                    .setCullState(RenderStateShard.NO_CULL));
 
     @SubscribeEvent
     static void render(RenderLevelStageEvent event) {
@@ -408,7 +413,7 @@ public final class SkillDomains {
         if (k < 0.01f) return;
         float time = ticks + partial;
         Minecraft mc = Minecraft.getInstance();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         PoseStack pose = new PoseStack();
         pose.mulPose(event.getModelViewMatrix());
         float flash = d.flash(partial);

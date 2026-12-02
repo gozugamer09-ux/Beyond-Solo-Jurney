@@ -7,6 +7,7 @@ import com.beyondsolo.item.ItemGrade;
 import com.beyondsolo.item.SystemBowItem;
 import com.beyondsolo.item.arsenal.Arsenal;
 import com.beyondsolo.item.arsenal.ArsenalTooltip;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -194,7 +195,7 @@ public final class GradeVisuals {
     static void beams(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = time();
         boolean any = false;
