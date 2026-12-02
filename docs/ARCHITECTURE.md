@@ -1246,7 +1246,9 @@ namespace `assets/beyondsolo_equip/lang`. Item art from `tools/gen_accessory_ass
   both sides always count 53) and the weapon in hand 52, a second view of the selected hotbar slot: shift-click moves
   it only into the inventory above, and it is left out of double-click gathering and drag-splitting, so the stack
   never meets itself. Shift-click puts armor and accessories on and takes them off; the grid hands its items back
-  when the page closes; the recipe book works.
+  when the page closes. The page has no recipe book of its own: the menu is a `RecipeBookMenu`, so recipes placed by
+  the book land in its grid, but the book itself is in Minecraft's inventory (Alt+E). It is sent its weapon slot when
+  it opens (`GearMenu.open` writes it, the client's menu reads it), so both sides show the same hotbar slot.
 - **The screen** (`GearScreen`, an `AbstractContainerScreen` that draws the System window itself, like
   `StorageScreen`): the hunter's figure in the middle (name, title, level, rank and class), armor, weapon and off hand
   down the left, accessories down the right, each joined to the figure by a line that lights when a slot fills;

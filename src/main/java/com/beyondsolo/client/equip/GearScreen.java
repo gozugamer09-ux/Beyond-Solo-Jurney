@@ -29,8 +29,12 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.TridentItem;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import org.jetbrains.annotations.Nullable;
 
@@ -72,6 +76,7 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
     private final List<float[]> buttons = new ArrayList<>();
     @Nullable
     private Stat hoveredStat;
+    private boolean hoveredPoints;
 
     private static final int BTN_VANILLA = 0, BTN_POINTS = 1;
 
@@ -94,15 +99,27 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
     @Override
     protected void init() {
         super.init();
-        header = awake() ? new SystemHeader(GearClient.GEAR_TAB) : null;
-        if (header != null && header.isEmpty()) header = null;
-        if (header != null) SystemScreen.openOn(GearClient.GEAR_TAB);
+        header = null;
+        refreshHeader();
         // coming from the System window it is already open; from the key it opens like the window does
         if (openedAt < 0) openedAt = GearClient.fromWindow() && Anim.since(GearClient.requestedAt()) < 3 ? Anim.now() - 1 : Anim.now();
     }
 
     private boolean closing() {
         return closingAt >= 0;
+    }
+
+    /** The System's header once the System is bound (it can bind while the page is open), the plain title before. */
+    private void refreshHeader() {
+        if (header == null && awake()) {
+            SystemHeader h = new SystemHeader(GearClient.GEAR_TAB);
+            if (!h.isEmpty()) {
+                header = h;
+                SystemScreen.openOn(GearClient.GEAR_TAB);
+            }
+        } else if (header != null && !awake()) {
+            header = null;
+        }
     }
 
     // ------------------------------------------------------------------ frame
@@ -200,10 +217,6 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
 
         // the columns: armor and hands on the left, accessories on the right, each slot joined to the figure
         for (int i = 0; i < EQUIP.length; i++) slotCell(g, x, y, i, mouseX, mouseY);
-        SysFont.spaced(g, Component.translatable("gear.beyondsolo.column.armor").getString(), x + GearMenu.LEFT_X + 8, y + GearMenu.ROW_Y - 7.5f, 5f,
-                Gfx.alpha(SystemTheme.TEXT_DIM, 0.9f), true, 1f, 0.5f);
-        SysFont.spaced(g, Component.translatable("gear.beyondsolo.column.accessories").getString(), x + GearMenu.RIGHT_X + 8, y + GearMenu.ROW_Y - 7.5f, 5f,
-                Gfx.alpha(SystemTheme.TEXT_DIM, 0.9f), true, 1f, 0.5f);
 
         // who they are: the name over the figure, level, rank and class under it
         if (player != null) {
@@ -247,7 +260,10 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
         boolean left = s.x < FIG_CX;
         ItemStack carried = menu.getCarried();
         boolean missing = index >= GearMenu.ACCESSORY_START && index < GearMenu.ACCESSORY_END && !menu.accessoryActive(index);
-        boolean fits = !carried.isEmpty() && !missing && s.mayPlace(carried);
+        boolean fits = !carried.isEmpty() && !missing && belongs(index, carried) && s.mayPlace(carried);
+        // an accessory of this place's kind the hunter's level is still too low for: the place shows it, in red
+        boolean tooLow = !carried.isEmpty() && !missing && !fits && s instanceof GearMenu.AccessorySlot a
+                && carried.getItem() instanceof AccessoryItem acc && acc.kind().slot.equals(a.identifier);
         ItemGrade grade = ItemGrade.of(s.getItem());
         int edge = grade != null && grade != ItemGrade.COMMON ? 0xFF000000 | grade.color() : accent;
 
@@ -263,6 +279,16 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
             Shapes.icon(Icons.LOCK, sx + 9, sy + 9, 7).fill(Gfx.alpha(SystemTheme.TEXT_DIM, 0.45f)).draw(g);
             return;
         }
+        if (tooLow) {
+            float p = 0.5f + 0.5f * Anim.pulse(0.9f);
+            Shapes.box(sx, sy, 18, 18).radius(3.5f).fillV(Gfx.alpha(0xFF3A1420, 0.8f), Gfx.alpha(0xFF1C0A12, 0.8f))
+                    .border(1f, Gfx.alpha(SystemTheme.DANGER, 0.5f + 0.4f * p), Gfx.alpha(SystemTheme.DANGER, 0.15f))
+                    .glow(2 + 2 * p, Gfx.alpha(SystemTheme.DANGER, 0.25f)).draw(g);
+            if (!s.hasItem()) Shapes.icon(emptyIcon(index), sx + 9, sy + 9, 11).fill(Gfx.alpha(SystemTheme.DANGER, 0.35f)).draw(g);
+            Shapes.circle(sx + 15.5f, sy + 2.5f, 3.4f).fill(0xF0200810).border(0.6f, Gfx.alpha(SystemTheme.DANGER, 0.9f)).draw(g);
+            Shapes.icon(Icons.LOCK, sx + 15.5f, sy + 2.5f, 4.2f).fill(SystemTheme.DANGER).draw(g);
+            return;
+        }
         float pulse = fits ? 0.5f + 0.5f * Anim.pulse(0.9f) : 0;
         Shapes.box(sx, sy, 18, 18).radius(3.5f).fillV(Gfx.alpha(0xFF183052, 0.8f), Gfx.alpha(0xFF0D1C36, 0.8f))
                 .border(fits ? 1f : 0.7f, Gfx.alpha(fits ? SystemTheme.GOOD : edge, fits ? 0.6f + 0.4f * pulse : s.hasItem() ? 0.7f : 0.35f),
@@ -272,6 +298,23 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
         if (!s.hasItem()) {
             Shapes.icon(emptyIcon(index), sx + 9, sy + 9, 11).fill(Gfx.alpha(fits ? SystemTheme.GOOD : SystemTheme.TEXT_DIM, fits ? 0.75f : 0.42f)).draw(g);
         }
+    }
+
+    /**
+     * Whether the carried stack is the kind of thing the place is for (the green pulse): armor and accessories go by
+     * their own checks; the weapon place lights for weapons and tools of war, the off hand for what is held there.
+     */
+    private static boolean belongs(int index, ItemStack stack) {
+        if (index == GearMenu.MAINHAND) {
+            Item item = stack.getItem();
+            return item instanceof ProjectileWeaponItem || item instanceof TridentItem
+                    || stack.getAttributeModifiers().modifiers().stream().anyMatch(e -> e.attribute().equals(Attributes.ATTACK_DAMAGE));
+        }
+        if (index == GearMenu.OFFHAND) {
+            Player p = Minecraft.getInstance().player;
+            return p != null && p.getEquipmentSlotForItem(stack) == EquipmentSlot.OFFHAND;
+        }
+        return true;
     }
 
     private void drawFigure(GuiGraphics g, int mouseX, int mouseY) {
@@ -314,13 +357,20 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
             }
             return;
         }
-        SysFont.spaced(g, Component.translatable("gear.beyondsolo.stats").getString(), cx + 6, cy + 4, 5.8f, SystemTheme.TEXT_DIM, true, 1.2f, 0f);
-        // unspent points: a gold chip that leads to the Status page
+        String label = Component.translatable("gear.beyondsolo.stats").getString();
+        SysFont.spaced(g, label, cx + 6, cy + 4, 5.8f, SystemTheme.TEXT_DIM, true, 1.2f, 0f);
+        // unspent points: a gold chip that leads to the Status page, only the number when the words would reach the label
+        hoveredPoints = false;
         if (d.statPoints() > 0) {
             String pts = Component.translatable("gear.beyondsolo.points", d.statPoints()).getString();
             float pw = SysFont.width(pts, 5.5f, true) + 8;
+            if (cx + STATS_W - 4 - pw < cx + 6 + SysFont.spacedWidth(label, 5.8f, true, 1.2f) + 4) {
+                pts = "+" + d.statPoints();
+                pw = SysFont.width(pts, 5.5f, true) + 8;
+            }
             float px = cx + STATS_W - 4 - pw;
             boolean hover = Ui.inside(mouseX, mouseY, px, cy + 2.5f, pw, 8.5f);
+            hoveredPoints = hover;
             float glow = Anim.pulse(1.6f);
             Shapes.pill(px, cy + 2.5f, pw, 8.5f).fill(Gfx.alpha(SystemTheme.GOLD, hover ? 0.32f : 0.16f)).border(0.6f, Gfx.alpha(SystemTheme.GOLD, 0.8f))
                     .glow(2 + 2 * glow, Gfx.alpha(SystemTheme.GOLD, 0.2f + 0.15f * glow)).draw(g);
@@ -467,6 +517,12 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
             }
             return;
         }
+        if (hoveredPoints) {
+            int points = ClientSystemData.get().statPoints();
+            g.renderComponentTooltip(font, List.of(Component.translatable("gear.beyondsolo.points.tip", points),
+                    Component.translatable("gear.beyondsolo.points.click").withStyle(net.minecraft.ChatFormatting.GRAY)), mouseX, mouseY);
+            return;
+        }
         if (hoveredStat != null) {
             SystemData d = ClientSystemData.get();
             List<Component> lines = new ArrayList<>();
@@ -578,6 +634,7 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
     @Override
     protected void containerTick() {
         super.containerTick();
+        refreshHeader();
         if (closing() && Anim.progress(closingAt, 0.13f) >= 1f && minecraft != null && minecraft.player != null) minecraft.player.closeContainer();
     }
 

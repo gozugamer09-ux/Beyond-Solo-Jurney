@@ -9,13 +9,13 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -62,7 +62,7 @@ public final class EquipModule {
     }
 
     public static final DeferredHolder<MenuType<?>, MenuType<GearMenu>> GEAR_MENU = MENUS.register("gear",
-            () -> new MenuType<>(GearMenu::new, FeatureFlags.DEFAULT_FLAGS));
+            () -> IMenuTypeExtension.create(GearMenu::new));
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("accessories", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.beyondsolo.accessories"))

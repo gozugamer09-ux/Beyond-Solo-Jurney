@@ -24,10 +24,12 @@ import com.beyondsolo.system.SystemAPI;
 import com.beyondsolo.system.SystemData;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
@@ -100,6 +102,12 @@ public final class EquipGameTests {
         p.getInventory().setItem(2, new ItemStack(Items.IRON_SWORD));
         GearMenu held = new GearMenu(2, p.getInventory());
         helper.assertTrue(held.getSlot(GearMenu.MAINHAND).getItem().is(Items.IRON_SWORD), "the weapon place shows the sword in hand");
+        // opened from the server's data, it is the hotbar slot the server named, whatever is selected on this side
+        RegistryFriendlyByteBuf data = new RegistryFriendlyByteBuf(Unpooled.buffer(), p.registryAccess());
+        data.writeVarInt(2);
+        p.getInventory().selected = 5;
+        GearMenu sent = new GearMenu(3, p.getInventory(), data);
+        helper.assertTrue(sent.getSlot(GearMenu.MAINHAND).getItem().is(Items.IRON_SWORD), "the weapon place follows the slot the server named");
         helper.succeed();
     }
 

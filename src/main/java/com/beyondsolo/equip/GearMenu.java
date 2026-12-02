@@ -1,10 +1,12 @@
 package com.beyondsolo.equip;
 
 import com.mojang.datafixers.util.Pair;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -70,10 +72,27 @@ public class GearMenu extends RecipeBookMenu<CraftingInput, CraftingRecipe> {
     private final CraftingContainer craftSlots = new TransientCraftingContainer(this, 2, 2);
     private final ResultContainer resultSlots = new ResultContainer();
     private final Player owner;
+    /** The hotbar slot shown as the weapon place. */
+    private final int weapon;
 
-    /** Client side. */
+    /**
+     * Client side, from the server's opening: the weapon place is the hotbar slot the server chose, so both sides show
+     * the same one even when the hotbar moved as the page opened; the hand follows it.
+     */
+    public GearMenu(int id, Inventory inv, @Nullable RegistryFriendlyByteBuf data) {
+        this(id, inv, data != null ? Mth.clamp(data.readVarInt(), 0, Inventory.getSelectionSize() - 1) : inv.selected);
+        if (data != null && inv.player.level().isClientSide) inv.selected = weapon;
+    }
+
+    /** The hotbar slot held as the weapon is the one selected now. */
     public GearMenu(int id, Inventory inv) {
+        this(id, inv, inv.selected);
+    }
+
+    /** {@code weapon}: the hotbar slot (0-8) the weapon place shows. */
+    public GearMenu(int id, Inventory inv, int weapon) {
         super(EquipModule.GEAR_MENU.get(), id);
+        this.weapon = weapon;
         this.owner = inv.player;
         addSlot(new ResultSlot(owner, craftSlots, resultSlots, 0, RESULT_X, RESULT_Y));
         for (int r = 0; r < 2; r++) {
@@ -96,13 +115,15 @@ public class GearMenu extends RecipeBookMenu<CraftingInput, CraftingRecipe> {
             else addSlot(new MissingSlot(RIGHT_X, y));
         }
         // the weapon in hand: the selected hotbar slot, beside the armor
-        addSlot(new HandSlot(inv, inv.selected, EquipmentSlot.MAINHAND, LEFT_X, ROW_Y + 4 * ROW_STEP));
+        addSlot(new HandSlot(inv, weapon, EquipmentSlot.MAINHAND, LEFT_X, ROW_Y + 4 * ROW_STEP));
     }
 
     /** Opens the GEAR page for a player (closing whatever window they had open). */
     public static void open(ServerPlayer player) {
         if (player.isSpectator()) return;
-        player.openMenu(new SimpleMenuProvider((id, inv, p) -> new GearMenu(id, inv), Component.translatable("screen.beyondsolo.gear")));
+        int weapon = player.getInventory().selected;
+        player.openMenu(new SimpleMenuProvider((id, inv, p) -> new GearMenu(id, inv, weapon), Component.translatable("screen.beyondsolo.gear")),
+                buf -> buf.writeVarInt(weapon));
     }
 
     public Player owner() {
