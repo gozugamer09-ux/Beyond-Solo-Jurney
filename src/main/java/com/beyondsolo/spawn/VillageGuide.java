@@ -84,6 +84,8 @@ import java.util.UUID;
 public final class VillageGuide {
     /** The Evaluation Zone's template, as the village pools name it. */
     public static final ResourceLocation ZONE = ResourceLocation.parse(VillageInjector.EVALUATION_ZONE);
+    /** The templates with an Evaluation Crystal in them: the Hunter Association's hall, and the open-air zone. */
+    public static final java.util.Set<ResourceLocation> ZONES = java.util.Set.of(com.beyondsolo.association.AssociationHall.TEMPLATE, ZONE);
     /** Rings of the village grid walked at most: 12 rings of 34 chunks is about 6,500 blocks in vanilla. */
     public static final int RINGS = 12;
     /** Time the searches may take each tick, all of them together (nanoseconds). */
@@ -291,14 +293,17 @@ public final class VillageGuide {
     }
 
     /**
-     * The Evaluation Zone crystal among a village's pieces, or null when none of them is an Evaluation Zone. The crystal
-     * is where the zone's template puts it, turned the way the piece was: the same sum the village is built with.
+     * The Evaluation Zone crystal among a village's pieces (its hall, or an open-air zone), or null when none of them is
+     * one. The crystal is where the piece's template puts it, turned the way the piece was: the same sum the village is
+     * built with.
      */
     @Nullable
     public static BlockPos crystalIn(ServerLevel level, StructureStart village) {
         for (StructurePiece piece : village.getPieces()) {
-            if (!(piece instanceof PoolElementStructurePiece pool) || !isZone(pool.getElement())) continue;
-            StructureTemplate template = level.getStructureManager().getOrCreate(ZONE);
+            if (!(piece instanceof PoolElementStructurePiece pool)) continue;
+            ResourceLocation id = zoneTemplate(pool.getElement());
+            if (id == null) continue;
+            StructureTemplate template = level.getStructureManager().getOrCreate(id);
             List<StructureTemplate.StructureBlockInfo> crystals = template.filterBlocks(pool.getPosition(),
                     new StructurePlaceSettings().setRotation(pool.getRotation()), ModBlocks.EVALUATION_CRYSTAL.get());
             if (!crystals.isEmpty()) return crystals.get(0).pos();
@@ -309,9 +314,15 @@ public final class VillageGuide {
         return null;
     }
 
-    /** A piece built from the Evaluation Zone's template. */
+    /** A piece built from a template with an Evaluation Crystal in it ({@link #ZONES}). */
     public static boolean isZone(StructurePoolElement element) {
-        return element instanceof SinglePoolElement single && single.template.left().filter(ZONE::equals).isPresent();
+        return zoneTemplate(element) != null;
+    }
+
+    /** The template with an Evaluation Crystal in it that piece is built from, or null. */
+    @Nullable
+    public static ResourceLocation zoneTemplate(StructurePoolElement element) {
+        return element instanceof SinglePoolElement single ? single.template.left().filter(ZONES::contains).orElse(null) : null;
     }
 
     // ------------------------------------------------------------------ in the village

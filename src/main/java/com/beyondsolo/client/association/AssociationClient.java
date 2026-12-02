@@ -13,7 +13,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * The client's side of the association: the office, the broker's, a great guild's scout's and a national-level
- * hunter's challenge windows as the server last sent them, and the answer to the last button pressed.
+ * hunter's challenge windows as the server last sent them, and the answer to the last button pressed. The hall's
+ * exchange opens the System window's shop.
  */
 public final class AssociationClient {
     private static CompoundTag office = new CompoundTag();
@@ -34,7 +35,12 @@ public final class AssociationClient {
             outcomeAt = Anim.now();
             mc.getSoundManager().play(SimpleSoundInstance.forUI(outcomeOk ? SoundEvents.EXPERIENCE_ORB_PICKUP : SoundEvents.VILLAGER_NO, outcomeOk ? 1.4f : 1f, 0.5f));
         }
-        if (p.screen() == Association.BROKER) {
+        if (p.screen() == Association.EXCHANGE) {
+            // the hall's exchange: the System's shop, on what it buys
+            com.beyondsolo.client.economy.ShopTab.sellSide();
+            com.beyondsolo.client.screen.SystemScreen.openOn(com.beyondsolo.client.economy.EconomyClientEvents.SHOP_TAB);
+            if (!(mc.screen instanceof com.beyondsolo.client.screen.SystemScreen)) mc.setScreen(new com.beyondsolo.client.screen.SystemScreen());
+        } else if (p.screen() == Association.BROKER) {
             broker = t;
             if (!(mc.screen instanceof BrokerScreen)) mc.setScreen(new BrokerScreen());
         } else if (p.screen() == Association.SCOUT) {
