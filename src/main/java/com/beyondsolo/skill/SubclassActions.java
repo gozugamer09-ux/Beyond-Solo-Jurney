@@ -142,7 +142,7 @@ public final class SubclassActions {
     }
 
     private static float stat(ServerPlayer p, Stat stat, float perPoint) {
-        return Math.max(0, SystemAPI.get(p).stat(stat) - Stat.BASE) * perPoint;
+        return Math.max(0, SystemAPI.get(p).total(stat) - Stat.BASE) * perPoint;
     }
 
     // ================================================================ warrior

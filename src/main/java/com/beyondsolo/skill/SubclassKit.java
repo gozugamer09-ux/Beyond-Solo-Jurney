@@ -102,7 +102,7 @@ final class SubclassKit {
 
     /** What a stat adds to a hit: per point above the starting value. */
     static float stat(ServerPlayer p, Stat stat, float perPoint) {
-        return Math.max(0, SystemAPI.get(p).stat(stat) - Stat.BASE) * perPoint;
+        return Math.max(0, SystemAPI.get(p).total(stat) - Stat.BASE) * perPoint;
     }
 
     // ================================================================ sight and sound

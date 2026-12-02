@@ -95,7 +95,7 @@ public final class Exhaustion {
         }
         if (sprinted) add(player, Config.EXHAUSTION_PER_SPRINT_SECOND.get().floatValue());
         if (!sprinted && !fought) {
-            float vitBonus = 1f + (data.stat(Stat.VIT) - Stat.BASE) * 0.02f;
+            float vitBonus = 1f + (data.total(Stat.VIT) - Stat.BASE) * 0.02f;
             float rate = Config.EXHAUSTION_RECOVERY_PER_SECOND.get().floatValue() * vitBonus;
             if (player.isSleeping()) rate *= 10;
             data.setExhaustion(data.exhaustion() - rate);

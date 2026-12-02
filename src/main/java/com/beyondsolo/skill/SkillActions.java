@@ -79,7 +79,7 @@ public final class SkillActions {
     }
 
     private static float statBonus(ServerPlayer p, Stat stat, float perPoint) {
-        return Math.max(0, SystemAPI.get(p).stat(stat) - Stat.BASE) * perPoint;
+        return Math.max(0, SystemAPI.get(p).total(stat) - Stat.BASE) * perPoint;
     }
 
     public static float surgeDistance(int l) { return 6 + 0.4f * (l - 1); }

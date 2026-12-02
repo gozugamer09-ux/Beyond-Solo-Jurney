@@ -80,7 +80,7 @@ public final class StatEffects {
     }
 
     static double above(SystemData data, Stat stat) {
-        return data.stat(stat) - Stat.BASE;
+        return data.total(stat) - Stat.BASE;
     }
 
     /** Recomputes every stat bonus for the player. Call after any stat change, login or respawn. */

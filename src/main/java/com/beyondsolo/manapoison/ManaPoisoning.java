@@ -221,7 +221,7 @@ public final class ManaPoisoning {
 
     /** The share of the poisoning a hunter's intelligence holds off. */
     public static double shield(Player p) {
-        int above = Math.max(0, SystemAPI.get(p).stat(Stat.INT) - Stat.BASE);
+        int above = Math.max(0, SystemAPI.get(p).total(Stat.INT) - Stat.BASE);
         return Math.min(ManaPoisonConfig.intCap(), above / (double) ManaPoisonConfig.intPerPercent() / 100.0);
     }
 
