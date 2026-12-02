@@ -53,6 +53,11 @@ public final class ClientConfig {
                     "and the caster's body hangs on the blow with them.")
             .define("combat.hitFeedback", true);
 
+    public static final ModConfigSpec.BooleanValue GEAR_PAGE = B
+            .comment("The inventory key (E) opens the System's GEAR page (equipment, accessories, inventory and crafting) instead of",
+                    "Minecraft's inventory. Alt+E always opens Minecraft's own, and creative mode keeps its creative inventory.")
+            .define("ui.gearPage", true);
+
     public static final ModConfigSpec.ConfigValue<List<? extends String>> KEYS_MOVED = B
             .comment("Other mods' keys that were on the System's keys and have been moved to free ones (see KeyClashes).",
                     "Each is moved only once, so a key bound back by hand stays where it was put.")

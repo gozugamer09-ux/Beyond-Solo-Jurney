@@ -26,7 +26,7 @@ public final class CombatSetup {
     }
 
     private static double above(SystemData d, Stat stat) {
-        return d.stat(stat) - Stat.BASE;
+        return d.total(stat) - Stat.BASE;
     }
 
     static void registerStatBonuses() {
