@@ -56,6 +56,11 @@
   "command.beyondsolo.solo.help.give.rune": "Piedras Rúnicas con una habilidad, o selladas de un rango.",
   "command.beyondsolo.solo.help.give.tome": "Tomos de Habilidad de una habilidad.",
   "command.beyondsolo.solo.help.give.license": "Una Licencia de Cazador vinculada al jugador.",
+  "command.beyondsolo.solo.help.gear.give": "Un accesorio, o uno para cada una de las seis casillas (set), al azar y del grado que indiques (si no, como lo daría un portal del rango del jugador), con el atributo principal que nombres.",
+  "command.beyondsolo.solo.help.gear.wear": "Llena cada casilla de accesorio libre de la página EQUIPO con un accesorio nuevo del grado.",
+  "command.beyondsolo.solo.help.gear.info": "Lo que el jugador lleva en las casillas de accesorio y los puntos de atributo que suma.",
+  "command.beyondsolo.solo.help.gear.strip": "Quita todos los accesorios y los pasa al inventario.",
+  "command.beyondsolo.solo.help.gear.open": "Abre la página EQUIPO al jugador.",
   "command.beyondsolo.solo.help.dev": "Los comandos de prueba antiguos (/system ...), para las pruebas del mod.",
   "command.beyondsolo.solo.info.header": "Sistema de %s",
   "command.beyondsolo.solo.info.no_system": "Aún sin Sistema (despertar: %s).",
@@ -201,5 +206,15 @@
   "command.beyondsolo.solo.error.unknown_set": "No existe el conjunto de armadura %s.",
   "command.beyondsolo.solo.error.no_grave_mod": "No hay ningún mod de tumbas, así que no hay tumbas.",
   "command.beyondsolo.solo.error.never_fell": "%s aún no ha caído.",
-  "command.beyondsolo.solo.error.no_grave": "%s no tiene ninguna tumba con algo dentro donde cayó por última vez."
+  "command.beyondsolo.solo.error.no_grave": "%s no tiene ninguna tumba con algo dentro donde cayó por última vez.",
+  "command.beyondsolo.solo.gear.opened": "La página EQUIPO está abierta para %s.",
+  "command.beyondsolo.solo.gear.given_set": "%s recibe seis accesorios de grado %s.",
+  "command.beyondsolo.solo.gear.worn": "%s lleva ahora %s accesorios nuevos de grado %s.",
+  "command.beyondsolo.solo.gear.info": "%s lleva %s accesorios.",
+  "command.beyondsolo.solo.gear.info.points": "Puntos de atributo de los accesorios: %s",
+  "command.beyondsolo.solo.gear.info.too_low": "(no suma nada por debajo del nivel %s)",
+  "command.beyondsolo.solo.gear.stripped": "%s se quita %s accesorios.",
+  "command.beyondsolo.solo.error.unknown_accessory": "No existe el accesorio %s (necklace, earring, ring, bracelet o set).",
+  "command.beyondsolo.solo.error.accessories_full": "%s no tiene ninguna casilla de accesorio libre.",
+  "command.beyondsolo.solo.error.nothing_worn": "%s no lleva ningún accesorio."
 }

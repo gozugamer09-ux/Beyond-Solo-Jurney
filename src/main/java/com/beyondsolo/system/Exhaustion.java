@@ -128,7 +128,7 @@ public final class Exhaustion {
         boolean fighter = data.playerClass().fighter();
         // a fighter gets their breath back even in the middle of a fight; nobody does while sprinting
         if (!sprinted && (!fought || fighter)) {
-            float vitBonus = 1f + (data.stat(Stat.VIT) - Stat.BASE) * 0.02f;
+            float vitBonus = 1f + (data.total(Stat.VIT) - Stat.BASE) * 0.02f;
             float rate = Config.EXHAUSTION_RECOVERY_PER_SECOND.get().floatValue() * vitBonus;
             if (fighter && !fought) rate *= FIGHTER_RECOVERY;
             if (player.isSleeping()) rate *= 10;

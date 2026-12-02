@@ -23,6 +23,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * /solo village ...                                              the mark on the way to the first village (SoloVillage)
  * /solo grave ...                                                a fallen hunter's grave, brought back for gold (SoloGrave)
  * /solo give ...                                                 items                  (SoloGive)
+ * /solo gear ...                                                 the GEAR page's accessories (SoloGear)
  * /solo guild|raid ...                                           guilds and raids       (SoloGuilds)
  * /solo monarch ...                                              monarchs               (SoloMonarch)
  * /solo ruler ...                                                rulers of light        (SoloRulers)
@@ -56,6 +57,7 @@ public final class SoloCommand {
         SoloVillage.register(root);
         SoloGrave.register(root);
         SoloGive.register(root);
+        SoloGear.register(root);
         SoloGuilds.register(root);
         SoloMonarch.register(root);
         SoloRulers.register(root);

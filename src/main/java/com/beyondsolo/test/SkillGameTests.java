@@ -249,7 +249,7 @@ public final class SkillGameTests {
 
     /** What a second at rest takes off, before a fighter's endurance. */
     private static float restRate(SystemData d) {
-        return Config.EXHAUSTION_RECOVERY_PER_SECOND.get().floatValue() * (1f + (d.stat(Stat.VIT) - Stat.BASE) * 0.02f);
+        return Config.EXHAUSTION_RECOVERY_PER_SECOND.get().floatValue() * (1f + (d.total(Stat.VIT) - Stat.BASE) * 0.02f);
     }
 
     @GameTest(template = ARENA)

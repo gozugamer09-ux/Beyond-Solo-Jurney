@@ -43,6 +43,7 @@ public final class BeyondSolo {
         com.beyondsolo.shadow.ShadowModule.init(modBus);
         com.beyondsolo.economy.EconomyModule.init(modBus);
         com.beyondsolo.gear.GearModule.init(modBus);
+        com.beyondsolo.equip.EquipModule.init(modBus);
         com.beyondsolo.enemy.EnemyModule.init(modBus);
         com.beyondsolo.crafting.CraftingModule.init(modBus);
         com.beyondsolo.penalty.PenaltyModule.init(modBus, container);

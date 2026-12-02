@@ -250,6 +250,18 @@ public final class SystemAPI {
         sync(player);
     }
 
+    /**
+     * Sets the stat points worn gear adds (one entry a stat, in {@link Stat} order). Applies their effects and tells the
+     * client only when something changed, so it is cheap to call every second.
+     */
+    public static void setGearStats(ServerPlayer player, int[] points) {
+        SystemData data = get(player);
+        if (!data.setGear(points)) return;
+        data.setMana(data.mana());
+        StatEffects.apply(player);
+        sync(player);
+    }
+
     // ---------- mana and exhaustion ----------
 
     /** Tries to spend mana. Returns false (and spends nothing) if the player has too little. */

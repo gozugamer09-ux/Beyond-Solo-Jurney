@@ -187,6 +187,7 @@ public final class Balance {
      * Where a hunter stands on the creatures' level scale: their level, plus every stat point they have beyond what
      * their levels gave (rank bonus, rewards, the job change; unspent points count too), {@link #POINTS_PER_LEVEL} to
      * a level. Never below E's home level: E gates are made for hunters who have just awakened. Works on both sides.
+     * Points from worn gear do not count: like a weapon's rolls, they are what the hunter carries, not who they are.
      */
     public static float powerLevel(SystemData d) {
         int points = d.statPoints();
@@ -208,7 +209,7 @@ public final class Balance {
         int max = 1;
         for (Stat s : Stat.values()) max = Math.max(max, c.statWeight(s));
         double weighted = 0;
-        for (Stat s : Stat.values()) weighted += (double) c.statWeight(s) / max * Math.max(0, d.stat(s) - Stat.BASE);
+        for (Stat s : Stat.values()) weighted += (double) c.statWeight(s) / max * Math.max(0, d.total(s) - Stat.BASE);
         return levelDamage(d.level()) * (1 + POWER_PER_POINT * weighted);
     }
 
@@ -222,13 +223,13 @@ public final class Balance {
         PlayerClass c = d.playerClass();
         int max = 1;
         for (Stat s : Stat.values()) max = Math.max(max, c.statWeight(s));
-        return POWER_PER_POINT * c.statWeight(stat) / max * Math.max(0, d.stat(stat) - Stat.BASE);
+        return POWER_PER_POINT * c.statWeight(stat) / max * Math.max(0, d.total(stat) - Stat.BASE);
     }
 
     /** Bows, crossbows and thrown weapons: +10% a SENSE point and the level bonus. */
     public static double rangedPower(SystemData d) {
         if (!d.isAwakened()) return 1;
-        return levelDamage(d.level()) * (1 + SENSE_RANGED * Math.max(0, d.stat(Stat.SENSE) - Stat.BASE));
+        return levelDamage(d.level()) * (1 + SENSE_RANGED * Math.max(0, d.total(Stat.SENSE) - Stat.BASE));
     }
 
     /**
@@ -238,7 +239,7 @@ public final class Balance {
      */
     public static double legacyScale(SystemData d) {
         if (!d.isAwakened()) return 1;
-        double vit = Math.max(0, d.stat(Stat.VIT) - Stat.BASE);
+        double vit = Math.max(0, d.total(Stat.VIT) - Stat.BASE);
         double now = (20 + levelHealth(d.level())) * (1 + VIT_HEALTH * vit);
         double before = 20 + LEGACY_VIT_HEALTH * vit;
         return Math.max(1, now / before);

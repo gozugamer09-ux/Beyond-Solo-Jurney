@@ -478,6 +478,7 @@ public final class Rulers {
         loot.add(new ItemStack(CraftingModule.SUPREME_HEALING_ELIXIR.get(), 1 + (top ? 1 : 0)));
         loot.add(GateLoot.greatThreatWeapon(r));
         if (r.nextFloat() < 0.5f + share) loot.add(GateLoot.greatThreatWeapon(r));
+        if (r.nextFloat() < 0.5f + share) loot.add(GateLoot.greatThreatAccessory(r));
         loot.add(new ItemStack(CraftingModule.ELIXIR_OF_REBIRTH.get()));
         for (ItemStack s : loot) WorldBosses.give(p, s);
         p.getData(RulerModule.RECORD.get()).addSlain(kind, top);

@@ -230,6 +230,10 @@ public final class EnemyHooks {
         if (r.nextFloat() < (v == Variant.CHAMPION ? 0.25f : 0.06f)) {
             add(event, e, com.beyondsolo.gate.GateLoot.weapon(tier, com.beyondsolo.item.ItemGrade.LEGENDARY, r));
         }
+        // and now and then an accessory, capped the same way
+        if (r.nextFloat() < (v == Variant.CHAMPION ? 0.15f : 0.03f)) {
+            add(event, e, com.beyondsolo.gate.GateLoot.accessory(tier, com.beyondsolo.item.ItemGrade.LEGENDARY, r));
+        }
     }
 
     private static void add(LivingDropsEvent event, LivingEntity e, ItemStack stack) {

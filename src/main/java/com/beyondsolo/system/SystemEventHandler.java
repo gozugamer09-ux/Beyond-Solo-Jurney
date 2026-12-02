@@ -80,7 +80,7 @@ public final class SystemEventHandler {
             Exhaustion.tickSecond(player, sprinted, fought);
 
             // Mana regen: 1/s plus a bit per INT.
-            data.setMana(data.mana() + 1f + (data.stat(Stat.INT) - Stat.BASE) * 0.05f);
+            data.setMana(data.mana() + 1f + (data.total(Stat.INT) - Stat.BASE) * 0.05f);
             SystemAPI.sync(player);
         }
     }

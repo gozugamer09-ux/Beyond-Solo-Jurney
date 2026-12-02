@@ -100,6 +100,11 @@ final class SoloGive {
         ResourceLocation id = ResourceLocationArgument.getId(ctx, "item");
         Item item = Solo.lookup(BuiltInRegistries.ITEM, id).filter(i -> i != Items.AIR).orElseThrow(() -> Solo.error("unknown_item", id.toString()));
         ItemStack one = new ItemStack(item);
+        if (item instanceof com.beyondsolo.equip.AccessoryItem acc && grade != null) {
+            // an accessory's grade is its material: the same kind in the grade asked for
+            one = new ItemStack(com.beyondsolo.equip.EquipModule.accessory(acc.kind(), com.beyondsolo.equip.AccessoryRolls.clamp(grade)));
+            grade = null;
+        }
         if (grade != null && GearKind.of(one) == null) throw Solo.error("no_grade", one.getHoverName());
         return copies(one, count, grade, p.getRandom());
     }
@@ -110,6 +115,10 @@ final class SoloGive {
      */
     static List<ItemStack> copies(ItemStack one, int n, @Nullable ItemGrade grade, RandomSource r) {
         List<ItemStack> out = new ArrayList<>();
+        if (one.getItem() instanceof com.beyondsolo.equip.AccessoryItem) {
+            for (int i = 0; i < n; i++) out.add(com.beyondsolo.equip.AccessoryRolls.roll(one.copyWithCount(1), null, r));
+            return out;
+        }
         if (GearKind.of(one) != null) {
             for (int i = 0; i < n; i++) {
                 ItemStack piece = one.copyWithCount(1);

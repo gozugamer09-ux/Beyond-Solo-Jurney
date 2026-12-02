@@ -170,20 +170,20 @@ public final class ShadowService {
     }
 
     public static int intellect(Player player) {
-        return SystemAPI.get(player).stat(Stat.INT);
+        return SystemAPI.get(player).total(Stat.INT);
     }
 
     /** How many shadows the army can hold (half as many again for a monarch). */
     public static int capacity(Player player) {
         SystemData d = SystemAPI.get(player);
-        int cap = Math.min(300, 10 + d.level() / 2 + Math.max(0, d.stat(Stat.INT) - Stat.BASE) / 2);
+        int cap = Math.min(300, 10 + d.level() / 2 + Math.max(0, d.total(Stat.INT) - Stat.BASE) / 2);
         return com.beyondsolo.monarch.MonarchAPI.crowned(player) ? cap * 3 / 2 : cap;
     }
 
     /** How many shadows can stand in the world at once (a few more for a monarch, more again for a monarch of Night). */
     public static int activeLimit(Player player) {
         SystemData d = SystemAPI.get(player);
-        return Math.min(40, 3 + d.level() / 10 + Math.max(0, d.stat(Stat.INT) - Stat.BASE) / 8)
+        return Math.min(40, 3 + d.level() / 10 + Math.max(0, d.total(Stat.INT) - Stat.BASE) / 8)
                 + com.beyondsolo.monarch.MonarchAPI.extraShadows(player);
     }
 
@@ -209,12 +209,12 @@ public final class ShadowService {
      * keeps pace with the creatures of its master's level ({@link Balance#summonHealth}). Works on both sides.
      */
     public static float maxHealth(ShadowRecord r, SystemData master) {
-        return (float) (maxHealth(r, master.stat(Stat.INT)) * Balance.summonHealth(master));
+        return (float) (maxHealth(r, master.total(Stat.INT)) * Balance.summonHealth(master));
     }
 
     /** A shadow's blows beside its master ({@link Balance#summonDamage}). Works on both sides. */
     public static float damage(ShadowRecord r, SystemData master) {
-        return (float) (damage(r, master.stat(Stat.INT)) * Balance.summonDamage(master));
+        return (float) (damage(r, master.total(Stat.INT)) * Balance.summonDamage(master));
     }
 
     /**
@@ -254,7 +254,7 @@ public final class ShadowService {
      */
     public static float chance(Player player, float creatureHealth, boolean boss) {
         SystemData d = SystemAPI.get(player);
-        float power = 20 + 2 * d.level() + 3 * Math.max(0, d.stat(Stat.INT) - Stat.BASE);
+        float power = 20 + 2 * d.level() + 3 * Math.max(0, d.total(Stat.INT) - Stat.BASE);
         float hard = creatureHealth / power;
         if (boss) return Mth.clamp(0.6f - 0.12f * hard, 0.08f, 0.6f);
         return Mth.clamp(0.95f - 0.3f * hard, 0.1f, 0.95f);
