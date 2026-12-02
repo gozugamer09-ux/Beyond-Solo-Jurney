@@ -7,6 +7,7 @@ import com.beyondsolo.crafting.CraftingModule;
 import com.beyondsolo.crafting.MonsterCoreItem;
 import com.beyondsolo.client.screen.SystemTabs;
 import com.beyondsolo.enemy.Affinity;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -73,7 +74,7 @@ public final class CraftClientEvents {
         Camera camera = event.getCamera();
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         float time = mc.level.getGameTime() + partial;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         boolean any = false;
         for (Entity e : mc.level.entitiesForRendering()) {

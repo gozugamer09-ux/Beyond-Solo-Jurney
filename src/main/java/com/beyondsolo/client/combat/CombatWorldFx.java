@@ -6,6 +6,7 @@ import com.beyondsolo.client.render.ModRenderTypes;
 import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.network.CombatFxPayload;
 import com.beyondsolo.network.CombatStatePayload;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -196,7 +197,7 @@ public final class CombatWorldFx {
     public static void render(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = now(partial);
         boolean firstPerson = mc.options.getCameraType().isFirstPerson();

@@ -13,6 +13,7 @@ import com.beyondsolo.client.gfx.Shapes;
 import com.beyondsolo.client.gfx.SysFont;
 import com.beyondsolo.client.render.ModRenderTypes;
 import com.beyondsolo.system.SystemData;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
@@ -142,7 +143,8 @@ public final class ObjectiveWaypoint {
         float a = shown(flat);
         if (a <= 0.01f) return;
         // past the fog: nearer along the same line, everything scaled down with it, so it looks the same
-        double far = Math.max(48, RenderSystem.getShaderFogEnd() * 0.7);
+        // (Distant Horizons turns the fog off by pushing it out to 10^19 blocks: the view distance still holds)
+        double far = Math.max(48, Math.min(RenderSystem.getShaderFogEnd(), Minecraft.getInstance().gameRenderer.getRenderDistance()) * 0.7);
         float scale = (float) (rel.length() > far ? far / rel.length() : 1);
         rel = rel.scale(scale);
         // the same width on screen however far: about six degrees of soft glow round a bright core
@@ -150,7 +152,7 @@ public final class ObjectiveWaypoint {
         float height = (float) Math.max(110, flat * 0.45) * scale;
         float t = mc.level.getGameTime() + partial;
         float beat = 0.85f + 0.15f * Mth.sin(t * 0.09f);
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         pose.pushPose();
         pose.translate(rel.x, rel.y, rel.z);
         GateFx.column(buffers.getBuffer(ModRenderTypes.lightThroughWalls(BEAM)), pose, camera, at.x, at.z, width * 2.6f, height, COLOR, 0.55f * a * beat);

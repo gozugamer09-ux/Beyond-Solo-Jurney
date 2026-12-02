@@ -1,6 +1,7 @@
 package com.beyondsolo.client.depths;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.client.render.ModFog;
 import net.minecraft.world.level.material.FogType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -64,6 +65,7 @@ public final class DepthsClientEvents {
         event.setFarPlaneDistance(far);
         event.setNearPlaneDistance(Math.min(event.getNearPlaneDistance(), far * 0.15f));
         event.setCanceled(true);
+        ModFog.claim();
     }
 
     @SubscribeEvent

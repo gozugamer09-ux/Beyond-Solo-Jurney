@@ -7,6 +7,7 @@ import com.beyondsolo.client.render.ModRenderTypes;
 import com.beyondsolo.network.RuneFxPayload;
 import com.beyondsolo.rune.Runes;
 import com.beyondsolo.system.PlayerRank;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -434,7 +435,7 @@ public final class RuneWorldFx {
     static void render(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = now(partial);
         boolean firstPerson = mc.options.getCameraType().isFirstPerson();

@@ -2,6 +2,7 @@ package com.beyondsolo.client.redgate;
 
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.redgate.RedWorld;
+import com.beyondsolo.client.render.ModFog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.util.Mth;
@@ -102,6 +103,7 @@ public final class RedGateClientEvents {
             event.setNearPlaneDistance(Mth.lerp(storm, event.getNearPlaneDistance(), 0f));
             event.setFarPlaneDistance(Math.min(far, target));
             event.setCanceled(true);
+            ModFog.claim();
         }
 
         @SubscribeEvent

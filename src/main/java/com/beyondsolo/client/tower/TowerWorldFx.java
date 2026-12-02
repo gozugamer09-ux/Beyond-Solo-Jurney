@@ -5,6 +5,7 @@ import com.beyondsolo.client.gate.GateFx;
 import com.beyondsolo.client.render.ModRenderTypes;
 import com.beyondsolo.network.TowerPayload;
 import com.beyondsolo.tower.TowerRun;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -47,7 +48,7 @@ public final class TowerWorldFx {
         TowerPayload r = TowerClient.run;
         if (mc.level == null || mc.player == null || !TowerClient.inRun() || r.phase() == TowerPayload.PULL) return;
         if (r.exit().equals(BlockPos.ZERO)) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = mc.level.getGameTime() + partial;
         float dt = Math.min(0.1f, com.beyondsolo.client.gfx.Anim.dt());
@@ -155,7 +156,7 @@ public final class TowerWorldFx {
      */
     public static void sky(Matrix4f modelView, float time) {
         Minecraft mc = Minecraft.getInstance();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         boolean blood = TowerClient.bloodMoon();
         PoseStack pose = new PoseStack();
         pose.mulPose(modelView);

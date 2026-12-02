@@ -7,6 +7,7 @@ import com.beyondsolo.client.render.ModRenderTypes;
 import com.beyondsolo.key.DungeonKeys;
 import com.beyondsolo.network.KeyFxPayload;
 import com.beyondsolo.system.PlayerRank;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -274,7 +275,7 @@ public final class KeyWorldFx {
     static void render(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || (LOCKS.isEmpty() && GLINTS.isEmpty())) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = now(partial);
         boolean any = false;

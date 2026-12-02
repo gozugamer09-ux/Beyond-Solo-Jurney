@@ -59,7 +59,7 @@ public final class ClientConfig {
             .define("ui.gearPage", true);
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> KEYS_MOVED = B
-            .comment("Other mods' keys that were on the System's keys and have been moved to free ones (see KeyClashes).",
+            .comment("Other mods' keys that were on the System's keys (or the combat roll's) and have been moved to free ones (see KeyClashes).",
                     "Each is moved only once, so a key bound back by hand stays where it was put.")
             .defineListAllowEmpty("keysMoved", List.of(), () -> "", o -> o instanceof String);
 

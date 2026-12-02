@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "beyondsolo:item/hunter_license_d"
+    "layer0": "beyondsolo:item/hunter_license_rank_d"
   }
 }

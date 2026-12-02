@@ -72,6 +72,9 @@ Mod id `beyondsolo`, base package `com.beyondsolo`.
 
 5. **Every feature owns its animations**, and they should look smooth. For a screen, use `client.gfx`. For light in
    the world, draw it in a renderer with `ModRenderTypes` instead of spawning dust particles (see "The evaluation").
+   It has to show under a shader pack too (see "Shader packs and Distant Horizons" below): a new effect render type
+   with the mod's own shader is made with `LateFx.create`, and world effects drawn from a level stage event go into
+   `LateFx.buffers()`, never `Minecraft.renderBuffers().bufferSource()`.
 6. **Every word a player reads comes from a lang file, in English and Spanish.** Put the key in your namespace's
    `en_us.json` and the Spanish in the `es_es.json` next to it; never build a sentence by gluing words in code (word
    order changes between languages, so give the whole phrase a key with `%s` slots). See "Languages" below.
@@ -2590,6 +2593,28 @@ has added to `/system` by then).
   Command words, ids and the help's usage lines stay as typed.
 - Tests: `test/SoloCommandGameTests` (the tree and op-only, awaken/set/add/reset, a number read as a level, give,
   quests, spawning creatures, a boss and a gate, both wipes).
+
+## Shader packs and Distant Horizons
+
+The pack plays with Iris (Complementary Reimagined) and Distant Horizons, and every effect must stay visible and bright
+under them.
+- **Iris skips shaders it doesn't know**, and every effect drawn with the mod's own (`ModShaders`: energy, flame, light)
+  drew nothing under a pack. `client/render/LateFx` keeps the batches of the types made with `LateFx.create` while a
+  pack draws (`RenderTypeMixin` on `RenderType.draw`), with the camera, fog and colour of the moment, and draws them at
+  `RenderLevelStageEvent.Stage.AFTER_LEVEL`, after the pack's last pass, depth-tested against the scene. What is drawn
+  from the start of the level to the end of the sky stage (a dimension's sky, a domain's sky) is drawn only where the
+  sky shows. In the pack's shadow pass the types draw nothing. Without a pack nothing is deferred.
+- **With Iris installed**, shaders on or off, the level's buffers hold what is drawn after the entity pass until the
+  next frame: world effects draw through `LateFx.buffers()`, which draws at once.
+- **Per-frame state** a renderer keeps (trails, wisps) must not change in the shadow pass: `LateFx.shadowPass()`
+  (`Aura.state`).
+- **Fog:** Distant Horizons pushes the fog out to ~10^19 blocks at the end of `FogRenderer.setupFog`. A mod fog set in
+  `ViewportEvent.RenderFog` (with `setCanceled`) calls `ModFog.claim()`, and `FogRendererMixin` puts it back after DH.
+  Distances worked out from the fog end are capped by `gameRenderer.getRenderDistance()`.
+- **Textures:** a shader pack reads `X_s.png` / `X_n.png` beside `X.png` as specular and normal maps and leaves them out
+  of the atlas (the purple-black missing texture). `ShaderCompatGameTests` fails on such names.
+- **Keys:** Iris's "reload shaders" sits on R, the combat roll's key; `client/KeyClashes` keeps the System's keys, the
+  roll and the keys it moved before, and moves another mod's default key off them.
 
 ## World generation
 

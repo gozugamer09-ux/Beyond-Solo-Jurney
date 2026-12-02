@@ -5,6 +5,7 @@ import com.beyondsolo.client.combat.CombatWorldFx;
 import com.beyondsolo.client.render.ModRenderTypes;
 import com.beyondsolo.depths.GateWeather;
 import com.beyondsolo.gate.GateService;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
@@ -198,7 +199,7 @@ public final class WeatherFx {
         if (MOTES.isEmpty() || shown <= 0.01f) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = mc.level.getGameTime() + partial;
         for (ResourceLocation tex : List.of(WISP, GLOW, STREAK)) {
