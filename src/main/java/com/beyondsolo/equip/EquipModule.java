@@ -28,8 +28,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The GEAR page and the accessories worn on it: 24 accessories (four kinds in six grades), their stat component, the
- * page's container menu and its network message. Called once from the mod constructor.
+ * The GEAR page and what is worn on its Curios places: 84 pieces (twelve jewelry designs, the cloak and the gloves,
+ * each in six grades), their stat component, the page's container menu and its network message. Called once from the
+ * mod constructor.
  */
 public final class EquipModule {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(BeyondSolo.MOD_ID);

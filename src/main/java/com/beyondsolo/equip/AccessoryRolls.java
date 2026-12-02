@@ -16,7 +16,8 @@ import java.util.List;
 
 /**
  * What an accessory rolls when it drops: System stat points (a main stat, and from rare up usually a second one) and
- * a few extra stats from its kind's list ({@link AccessoryKind#extras}).
+ * a few extra stats from its kind's list ({@link AccessoryKind#extras}). Cloaks and gloves roll the extras only: their
+ * armor points come with the grade, and they carry no stat points.
  *
  * <p>Sized on the power curve ({@code system.Balance}): six accessories of the grade a rank's gates drop add about a
  * sixth to the points a hunter at that rank's home level has earned (legendary at A, about 30 points next to 195),
@@ -73,12 +74,19 @@ public final class AccessoryRolls {
         return create(kind, grade, null, r);
     }
 
-    /** Rolls fresh stats onto an accessory for its own grade; {@code main} picks the main stat (null: any of the five). */
+    /**
+     * Rolls fresh stats onto an accessory for its own grade; {@code main} picks the main stat (null: any of the five;
+     * armor pieces roll none).
+     */
     public static ItemStack roll(ItemStack stack, @Nullable Stat main, RandomSource r) {
         if (!(stack.getItem() instanceof AccessoryItem item)) return stack;
         ItemGrade grade = clamp(item.grade());
         stack.set(ModComponents.GRADE.get(), grade);
         int t = grade.tier();
+        if (item.kind().isArmor()) {
+            stack.set(EquipModule.ACCESSORY_STATS.get(), AccessoryStats.NONE);
+            return rollExtras(stack, item.kind(), grade, r);
+        }
 
         Stat first = main != null ? main : Stat.values()[r.nextInt(Stat.values().length)];
         List<AccessoryStats.Points> points = new ArrayList<>();
@@ -89,9 +97,12 @@ public final class AccessoryRolls {
             points.add(new AccessoryStats.Points(second, between(SECOND[t], r)));
         }
         stack.set(EquipModule.ACCESSORY_STATS.get(), new AccessoryStats(points));
+        return rollExtras(stack, item.kind(), grade, r);
+    }
 
-        List<BonusStat> pool = new ArrayList<>(item.kind().extras);
-        int n = Math.min(pool.size(), EXTRAS[t]);
+    private static ItemStack rollExtras(ItemStack stack, AccessoryKind kind, ItemGrade grade, RandomSource r) {
+        List<BonusStat> pool = new ArrayList<>(kind.extras);
+        int n = Math.min(pool.size(), EXTRAS[grade.tier()]);
         float scale = GearRolls.gradeScale(grade) * EXTRA_SCALE;
         List<BonusStats.Roll> rolls = new ArrayList<>();
         for (int i = 0; i < n; i++) {

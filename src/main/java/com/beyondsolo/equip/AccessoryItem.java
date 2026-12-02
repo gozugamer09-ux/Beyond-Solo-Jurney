@@ -20,6 +20,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,10 +33,11 @@ import top.theillusivec4.curios.api.type.capability.ICurioItem;
 import java.util.List;
 
 /**
- * A ring, earring, necklace or bracelet: worn in its Curios slot (on the GEAR page, or by using it), it adds the
- * System stat points it rolled to the hunter's own ({@link AccessoryStatsSync}) and its extra stats as attributes.
- * Each grade needs a level to be worn ({@link AccessoryRolls#requiredLevel}). An accessory that was never rolled
- * (from a command or the creative menu) rolls itself the first time it sits in an inventory.
+ * A piece worn in a Curios slot (on the GEAR page, or by using it). Jewelry (necklaces, earrings, rings, bracelets)
+ * adds the System stat points it rolled to the hunter's own ({@link AccessoryStatsSync}); cloaks and gloves add armor
+ * points instead ({@link AccessoryKind#armor}); all add their extra stats as attributes. Each grade needs a level to be
+ * worn ({@link AccessoryRolls#requiredLevel}). A piece that was never rolled (from a command or the creative menu)
+ * rolls itself the first time it sits in an inventory.
  */
 public class AccessoryItem extends Item implements ICurioItem {
     public static final int STAT_COLOR = 0xFFD98C;
@@ -64,6 +66,11 @@ public class AccessoryItem extends Item implements ICurioItem {
     public static AccessoryStats stats(ItemStack stack) {
         AccessoryStats s = stack.get(EquipModule.ACCESSORY_STATS.get());
         return s == null ? AccessoryStats.NONE : s;
+    }
+
+    /** Has it rolled its stats (armor pieces roll no stat points, so the component being there is what counts)? */
+    public static boolean rolled(ItemStack stack) {
+        return stack.has(EquipModule.ACCESSORY_STATS.get());
     }
 
     /** Can this entity wear it now? Creative players always can; the System's level gate holds for everyone else. */
@@ -95,8 +102,12 @@ public class AccessoryItem extends Item implements ICurioItem {
         lines.add(Component.literal("◆ ").append(Component.translatable("tooltip.beyondsolo.grade_kind", g.displayName(), kind.displayName()))
                 .withStyle(s -> s.withColor(TextColor.fromRgb(g.color()))));
         AccessoryStats stats = stats(stack);
-        if (stats.isEmpty()) {
+        if (!rolled(stack)) {
             lines.add(Component.translatable("accessory.beyondsolo.unrolled").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+        }
+        if (kind.isArmor()) {
+            lines.add(Component.literal(" ✦ ").append(Component.translatable("accessory.beyondsolo.stat_line", "+" + kind.armor(g),
+                    Component.translatable(Attributes.ARMOR.value().getDescriptionId()))).withStyle(s -> s.withColor(TextColor.fromRgb(STAT_COLOR)).withBold(true)));
         }
         for (AccessoryStats.Points p : stats.points()) {
             lines.add(Component.literal(" ✦ ").append(Component.translatable("accessory.beyondsolo.stat_line", "+" + p.amount(), p.stat().displayName()))
@@ -108,14 +119,14 @@ public class AccessoryItem extends Item implements ICurioItem {
         if (requiredLevel() > 1) {
             lines.add(Component.translatable("accessory.beyondsolo.level", requiredLevel()).withStyle(ready ? ChatFormatting.GRAY : ChatFormatting.RED));
         }
-        lines.add(Component.translatable("accessory.beyondsolo.worn", kind.displayName()).withStyle(ChatFormatting.DARK_GRAY));
+        lines.add(Component.translatable("accessory.beyondsolo.worn", kind.slotName()).withStyle(ChatFormatting.DARK_GRAY));
     }
 
     // ------------------------------------------------------------------ rolls
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        if (!level.isClientSide && stats(stack).isEmpty()) AccessoryRolls.roll(stack, null, level.random);
+        if (!level.isClientSide && !rolled(stack)) AccessoryRolls.roll(stack, null, level.random);
     }
 
     // ------------------------------------------------------------------ Curios
@@ -123,7 +134,7 @@ public class AccessoryItem extends Item implements ICurioItem {
     @Override
     public void curioTick(SlotContext slotContext, ItemStack stack) {
         LivingEntity e = slotContext.entity();
-        if (e != null && !e.level().isClientSide && stats(stack).isEmpty()) AccessoryRolls.roll(stack, null, e.level().random);
+        if (e != null && !e.level().isClientSide && !rolled(stack)) AccessoryRolls.roll(stack, null, e.level().random);
     }
 
     @Override
@@ -139,21 +150,27 @@ public class AccessoryItem extends Item implements ICurioItem {
 
     @Override
     public ICurio.SoundInfo getEquipSound(SlotContext slotContext, ItemStack stack) {
-        float pitch = switch (kind) {
-            case NECKLACE -> 1.0f;
-            case EARRING -> 1.6f;
-            case RING -> 1.4f;
-            case BRACELET -> 1.15f;
+        return switch (kind.slot) {
+            case "back" -> new ICurio.SoundInfo(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.0f, 0.85f);
+            case "hands" -> new ICurio.SoundInfo(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.0f, 1.25f);
+            case "earring" -> new ICurio.SoundInfo(SoundEvents.ARMOR_EQUIP_CHAIN.value(), 0.9f, 1.6f);
+            case "ring" -> new ICurio.SoundInfo(SoundEvents.ARMOR_EQUIP_CHAIN.value(), 0.9f, 1.4f);
+            case "bracelet" -> new ICurio.SoundInfo(SoundEvents.ARMOR_EQUIP_CHAIN.value(), 0.9f, 1.15f);
+            default -> new ICurio.SoundInfo(SoundEvents.ARMOR_EQUIP_CHAIN.value(), 0.9f, 1.0f);
         };
-        return new ICurio.SoundInfo(SoundEvents.ARMOR_EQUIP_CHAIN.value(), 0.9f, pitch);
     }
 
-    /** The extra stats, while worn. The System stat points are added on their own (see {@link AccessoryStatsSync}). */
+    /** The extra stats (and a cloak's or gloves' armor), while worn. The System stat points are added on their own (see {@link AccessoryStatsSync}). */
     @Override
     public Multimap<Holder<Attribute>, AttributeModifier> getAttributeModifiers(SlotContext slotContext, ResourceLocation id, ItemStack stack) {
         Multimap<Holder<Attribute>, AttributeModifier> out = HashMultimap.create();
         LivingEntity e = slotContext.entity();
         if (e != null && !wearableBy(e)) return out;
+        if (kind.isArmor()) {
+            out.put(Attributes.ARMOR, new AttributeModifier(ResourceLocation.fromNamespaceAndPath(BeyondSolo.MOD_ID,
+                    "accessory/" + id.getNamespace() + "/" + id.getPath().replace(':', '/') + "/armor"),
+                    kind.armor(ArsenalTooltip.gradeOf(stack, grade)), AttributeModifier.Operation.ADD_VALUE));
+        }
         BonusStats extras = stack.get(GearModule.BONUS_STATS.get());
         if (extras == null) return out;
         int i = 0;

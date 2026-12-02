@@ -53,7 +53,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Every armor item of the mod renders with its set's model (found from its material's texture name). NeoForge copies
  * the vanilla armor model's pose and part visibility onto it, so the parts on the head only show with the helmet, those
- * on the body and arms with the chestplate, and so on.
+ * on the body and arms with the chestplate, and so on. Cloaks and gloves are models here too (drawn on the hunter by
+ * {@code client.equip.WornPieces}); a chestplate's cape hides under a cloak.
  */
 @EventBusSubscriber(modid = BeyondSolo.MOD_ID, value = Dist.CLIENT)
 public final class ArmorModels {
@@ -70,6 +71,7 @@ public final class ArmorModels {
         public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> original) {
             HumanoidModel<LivingEntity>[] pair = models.get(setOf(stack.getItem()));
             if (pair == null) return original;
+            if (slot == EquipmentSlot.CHEST) com.beyondsolo.client.equip.WornPieces.chestplate(pair[0], entity);
             return pair[slot == EquipmentSlot.LEGS ? 1 : 0];
         }
     };

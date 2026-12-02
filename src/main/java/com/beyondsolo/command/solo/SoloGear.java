@@ -34,10 +34,11 @@ import java.util.stream.Stream;
 /**
  * The GEAR page and its accessories ({@code com.beyondsolo.equip}):
  * <pre>
- * /solo gear give &lt;kind&gt;|set [grade] [stat] [players]   an accessory (set: one for each of the six places), rolled at the
- *                                                     grade (left out: as a gate of the player's rank rolls it), with
- *                                                     the main stat named (left out: any of the five)
- * /solo gear wear &lt;grade&gt; [stat] [players]           fills every empty accessory place with a fresh one of the grade
+ * /solo gear give &lt;kind&gt;|set [grade] [stat] [players]   a piece (set: one for each of the eight places, any design),
+ *                                                     rolled at the grade (left out: as a gate of the player's rank
+ *                                                     rolls it), with the main stat named (left out: any of the five;
+ *                                                     cloaks and gloves have none)
+ * /solo gear wear &lt;grade&gt; [stat] [players]           fills every empty place with a fresh piece of the grade, any design
  * /solo gear info [player]                           what the player wears, the stat points it adds and what counts
  * /solo gear strip [players]                         takes everything off the accessory places, into the inventory
  * /solo gear open [player]                           opens the GEAR page for the player
@@ -46,9 +47,8 @@ import java.util.stream.Stream;
  * clears them with it ({@code wipe all} takes the accessories off too, with everything else carried).
  */
 final class SoloGear {
-    /** The six accessory places, in the order the GEAR page shows them. */
-    static final List<AccessoryKind> SET = List.of(AccessoryKind.NECKLACE, AccessoryKind.EARRING, AccessoryKind.EARRING,
-            AccessoryKind.RING, AccessoryKind.RING, AccessoryKind.BRACELET);
+    /** The eight places (by their Curios slot), in the order the GEAR page lists them. */
+    static final List<String> SET = List.of("necklace", "earring", "earring", "ring", "ring", "bracelet", "back", "hands");
 
     static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
         root.then(Commands.literal("gear")
@@ -83,13 +83,13 @@ final class SoloGear {
     private static Component give(CommandContext<CommandSourceStack> ctx, ServerPlayer p, @Nullable ItemGrade grade, @Nullable Stat main)
             throws CommandSyntaxException {
         String name = StringArgumentType.getString(ctx, "kind");
-        List<AccessoryKind> kinds;
+        List<AccessoryKind> kinds = new ArrayList<>();
         if (name.equalsIgnoreCase("set")) {
-            kinds = SET;
+            for (String slot : SET) kinds.add(anyDesign(slot, p));
         } else {
             AccessoryKind kind = AccessoryKind.byId(name);
             if (kind == null) throw Solo.error("unknown_accessory", name);
-            kinds = List.of(kind);
+            kinds.add(kind);
         }
         ItemGrade g = grade != null ? grade : GateLoot.rollGrade(SystemAPI.get(p).rank().tier(), p.getRandom());
         List<ItemStack> out = new ArrayList<>();
@@ -114,11 +114,11 @@ final class SoloGear {
 
     private static Component wear(ServerPlayer p, ItemGrade grade, @Nullable Stat main) throws CommandSyntaxException {
         int worn = 0;
-        for (AccessoryKind kind : AccessoryKind.values()) {
+        for (String slot : new java.util.LinkedHashSet<>(SET)) {
             int free = 0;
-            for (int i = 0; i < Worn.places(p, kind.slot); i++) if (Worn.get(p, kind.slot, i).isEmpty()) free++;
+            for (int i = 0; i < Worn.places(p, slot); i++) if (Worn.get(p, slot, i).isEmpty()) free++;
             for (int i = 0; i < free; i++) {
-                if (Worn.putOn(p, AccessoryRolls.create(kind, grade, main, p.getRandom()))) worn++;
+                if (Worn.putOn(p, AccessoryRolls.create(anyDesign(slot, p), grade, main, p.getRandom()))) worn++;
             }
         }
         if (worn == 0) throw Solo.error("accessories_full", p.getDisplayName());
@@ -165,6 +165,11 @@ final class SoloGear {
         SoloGive.hand(p, off);
         AccessoryStatsSync.update(p);
         return Solo.t("gear.stripped", p.getDisplayName(), off.size());
+    }
+
+    private static AccessoryKind anyDesign(String slot, ServerPlayer p) {
+        List<AccessoryKind> designs = AccessoryKind.forSlot(slot);
+        return designs.get(p.getRandom().nextInt(designs.size()));
     }
 
     private SoloGear() {}

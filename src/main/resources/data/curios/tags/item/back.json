@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "beyondsolo:iron_cloak",
+    "beyondsolo:azure_cloak",
+    "beyondsolo:umbral_cloak",
+    "beyondsolo:sunforged_cloak",
+    "beyondsolo:bloodstone_cloak",
+    "beyondsolo:celestial_cloak"
+  ]
+}
