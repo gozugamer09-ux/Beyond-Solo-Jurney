@@ -2082,11 +2082,11 @@ def p_glove(w, bp, key="leather", plate_key=None, trim="trim", studs=False, gem_
     fingers_y = H - 4
     split = (bp.y >= fingers_y) & ((bp.lx % 2) == 1) & (bp.outer | bp.inner | bp.back)
     if kind == "cloth":
-        cloth(w, bp, m, key, seed=73, period=3.0, strength=0.6, extra=np.where(split, -1.2, 0))
+        cloth(w, bp, m, key, seed=73, period=3.0, strength=0.6, extra=np.where(split, -0.7, 0))
     else:
-        leather(w, bp, m, key, seed=73, extra=np.where(split, -1.2, 0) + np.where(bp.y == H - 1, -0.5, 0))
+        leather(w, bp, m, key, seed=73, extra=np.where(split, -0.7, 0) + np.where(bp.y == H - 1, -0.4, 0))
     tips = (bp.tx.astype(int) % 2) == 1
-    bp.paint(None, col, kind, bottom=bp.T(True), bottom_tone=np.where(tips, -1.4, -0.4), edge=(0.4, 0.2, -0.8, -0.3))
+    bp.paint(None, col, kind, bottom=bp.T(True), bottom_tone=np.where(tips, -0.9, -0.3), edge=(0.4, 0.2, -0.6, -0.2))
     thumb = bp.front & bp.rows(2, H - 2) & bp.around(1.6)
     bp.shade(thumb, 0.9)
     bp.shade(bp.front & bp.rows(H - 2, H - 1) & bp.around(1.6), -1.2)
@@ -2127,7 +2127,7 @@ def p_glove_cuff(w, bp, key="trim", trim=None, fur_key=None, pattern=None, glow=
 
 
 def ex_gloves(w, key="leather", plate_key=None, trim="trim", cuff="trim", cuff_trim=None, studs=False, gem_=False, glow=False,
-              wraps=None, fur_key=None, claws=None, flare=1.4, pattern=None):
+              wraps=None, fur_key=None, claws=None, flare=1.28, pattern=None):
     """Gloves (right hand; the left one is its mirror): the glove over the hand, a flared cuff at the wrist, claws on
     the knuckles (claws key)."""
     X(w, "glove", "right_arm", (-3, 6.5, -2), (4, 3.5, 4), painter=_ex("glove"), inflate=1.15, key=key, plate_key=plate_key, trim=trim,

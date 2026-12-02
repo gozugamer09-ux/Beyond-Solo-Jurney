@@ -86,7 +86,7 @@ GLOVES = {
     "divine": {"pal": {"leather": "d8ccb0", "metal": ("efd79c", "gold"), "trim": ("fff3c0", "gold"), "glow": "fff6d8",
                        "gem": "86e6ff"},
                "chest": {"extras": [("gloves", dict(key="leather", plate_key="metal", trim="trim", cuff="metal", cuff_trim="trim",
-                                                    gem_=True, glow=True, pattern="inlay", flare=1.55))]}},
+                                                    gem_=True, glow=True, pattern="inlay", flare=1.38))]}},
 }
 
 def designs():
