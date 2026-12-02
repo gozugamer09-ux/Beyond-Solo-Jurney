@@ -13,6 +13,7 @@ import com.beyondsolo.skill.SkillEvent;
 import com.beyondsolo.skill.Skills;
 import com.beyondsolo.skill.SubclassActions;
 import com.beyondsolo.skill.SubclassSkills;
+import com.beyondsolo.system.Exhaustion;
 import com.beyondsolo.system.PlayerClass;
 import com.beyondsolo.system.PlayerRank;
 import com.beyondsolo.system.SystemAPI;
@@ -141,8 +142,8 @@ public final class RangerPathGameTests {
         helper.assertTrue(!victim.isAlive(), "the blow kills");
     }
 
-    private static float mana(ServerPlayer p) {
-        return SystemAPI.get(p).mana();
+    private static float fatigue(ServerPlayer p) {
+        return SystemAPI.get(p).exhaustion();
     }
 
     @GameTest(template = ARENA)
@@ -278,7 +279,7 @@ public final class RangerPathGameTests {
         float focused = 2000 - z.getHealth();
         helper.assertTrue(focused > shot * 1.12f, "Hawk Focus counts a skill's arrow: " + focused + " vs " + shot);
 
-        // Clean Kill: a kill gives 8 mana back at level 5 and has the Deadeye Shot ready again
+        // Clean Kill: a kill takes 1.6% fatigue off at level 5 and has the Deadeye Shot ready again
         ServerPlayer c = ranger(helper, Subclass.SHARPSHOOTER);
         SkillAPI.learn(c, SubclassSkills.DEADEYE_SHOT, 1, OTHER);
         SkillAPI.learn(c, RangerPath.CLEAN_KILL, 5, OTHER);
@@ -288,10 +289,10 @@ public final class RangerPathGameTests {
         z.setHealth(2000);
         helper.assertTrue(SkillAPI.cast(c, SubclassSkills.DEADEYE_SHOT) && z.getHealth() < 2000, "Deadeye Shot casts and lands");
         helper.assertTrue(SkillAPI.get(c).cooldownLeft(SubclassSkills.DEADEYE_SHOT.path(), now) > 0, "Deadeye Shot is on cooldown");
-        float before = mana(c);
+        Exhaustion.recover(c, 20);
         kill(helper, c, helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(5, 2, 1)));
         helper.assertTrue(SkillAPI.get(c).cooldownLeft(SubclassSkills.DEADEYE_SHOT.path(), now) == 0, "a kill has the Deadeye Shot ready again");
-        helper.assertTrue(mana(c) >= before + 8 - 0.01f, "and gives mana back: " + mana(c) + " from " + before);
+        helper.assertTrue(Math.abs(fatigue(c) - (20 - 1.6f)) < 0.01f, "and takes fatigue off: " + fatigue(c) + " from 20");
         z.discard();
 
         // Killshot: two and a half times as hard on a creature under 35% of its health
@@ -414,12 +415,14 @@ public final class RangerPathGameTests {
             // Killing Ground: what is caught hits 20% softer at level 10
             float held = RangerPath.whenStruck(p, data, z, blow, 10, now);
             helper.assertTrue(Math.abs(held - 8) < 0.01f, "the caught hit softer: " + held);
-            // Scavenger: what dies in a trap gives 7 mana back at level 5 and has the next trap ready
+            // Scavenger: what dies in a trap takes 1.4% fatigue off at level 5 and has the next trap ready
             helper.assertTrue(data.cooldownLeft(RangerPath.JAW_TRAP.path(), now) > 0, "Jaw Trap is on cooldown");
-            float before = mana(p);
+            Exhaustion.recover(p, 20);
+            // worth what a zombie is worth: a sturdy one's kill levels the archer up, and a level up restores them fully
+            z.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20);
             kill(helper, p, z);
             helper.assertTrue(data.cooldownLeft(RangerPath.JAW_TRAP.path(), now) == 0, "a kill in a trap has the next one ready");
-            helper.assertTrue(mana(p) >= before + 7 - 0.01f, "and gives mana back: " + mana(p) + " from " + before);
+            helper.assertTrue(Math.abs(fatigue(p) - (20 - 1.4f)) < 0.01f, "and takes fatigue off: " + fatigue(p) + " from 20");
 
             // a hunter keeps three set: the fourth takes up the oldest. Each is laid at their own feet.
             BlockPos[] spots = {new BlockPos(5, 2, 1), new BlockPos(5, 2, 5), new BlockPos(1, 2, 5), new BlockPos(3, 2, 5)};
@@ -499,12 +502,12 @@ public final class RangerPathGameTests {
         SkillAPI.learn(p, RangerPath.CONDUCTIVE, 10, OTHER);
         helper.assertTrue(strike(p, z, 2000) < normal * 1.02f, "Conductive waits for static");
 
-        // Storm Battery: lightning that strikes gives 2 mana back at level 10. Two archers flash through the same
-        // two creatures, one of them with the battery.
+        // Storm Battery: lightning that strikes takes 0.4% fatigue off at level 10. Two archers flash through the same
+        // two creatures from the same fatigue, one of them with the battery.
         ServerPlayer dry = ranger(helper, Subclass.STORM_ARCHER);
         SkillAPI.learn(dry, RangerPath.FLASH_STEP, 1, OTHER);
         refill(dry);
-        SystemAPI.consumeMana(dry, 10);
+        Exhaustion.recover(dry, 20);
         face(dry, z);
         z.setHealth(2000);
         double start = dry.getX();
@@ -517,10 +520,10 @@ public final class RangerPathGameTests {
         SkillAPI.learn(p, RangerPath.FLASH_STEP, 1, OTHER);
         SkillAPI.learn(p, RangerPath.STORM_BATTERY, 10, OTHER);
         refill(p);
-        SystemAPI.consumeMana(p, 10);
+        Exhaustion.recover(p, 20);
         face(p, z);
         helper.assertTrue(SkillAPI.cast(p, RangerPath.FLASH_STEP), "Flash Step casts with the battery");
-        helper.assertTrue(Math.abs(mana(p) - mana(dry) - 2) < 0.01f, "the Storm Battery fills by 2: " + mana(p) + " vs " + mana(dry));
+        helper.assertTrue(Math.abs(fatigue(dry) - fatigue(p) - 0.4f) < 0.01f, "the Storm Battery takes 0.4% off: " + fatigue(p) + " vs " + fatigue(dry));
 
         // Conductive: 20% more at level 10 against what the archer's lightning has struck
         float charged = strike(p, z, 2000);

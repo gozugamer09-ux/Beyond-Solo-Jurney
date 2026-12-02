@@ -100,13 +100,13 @@ public final class RuneArts {
     // ================================================================ the bosses' runes
 
     public static final Skill TITANS_FALL = active("titans_fall", B, SkillElement.EARTH, 0xD8B070, 28, 400, 260,
-            RuneArts::titansFall, (l, t) -> a(f(11 * m(l, t))));
+            RuneArts::titansFall, (l, t) -> a(f(11 * m(l, t)))).martial(true);
     public static final Skill WIDOWS_SNARE = active("widows_snare", C, SkillElement.NATURE, 0xCFF0B4, 18, 360, 220,
             RuneArts::widowsSnare, (l, t) -> a(f(snareSeconds(l)), f(1.5f * m(l, t))));
     public static final Skill DREAD_PRESENCE = active("dread_presence", A, SkillElement.SHADOW, 0xC0283E, 24, 860, 560,
             RuneArts::dreadPresence, (l, t) -> a(f(dreadSeconds(l))));
     public static final Skill PHANTOM_FLURRY = active("phantom_flurry", B, SkillElement.PHYSICAL, 0xD8E4FF, 22, 300, 180,
-            RuneArts::phantomFlurry, (l, t) -> a(f(flurryCuts(l)), f(1.7f * m(l, t))));
+            RuneArts::phantomFlurry, (l, t) -> a(f(flurryCuts(l)), f(1.7f * m(l, t)))).martial(true);
     public static final Skill SIGIL_CASCADE = active("sigil_cascade", A, SkillElement.ARCANE, 0x8FA0FF, 26, 360, 220,
             RuneArts::sigilCascade, (l, t) -> a(f(sigils(l)), f(10 * m(l, t))));
     public static final Skill WYRMFIRE_ROAR = active("wyrmfire_roar", S, SkillElement.FIRE, 0xFF5A28, 40, 1200, 800,

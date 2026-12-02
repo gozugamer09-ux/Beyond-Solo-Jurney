@@ -84,12 +84,15 @@ public final class SkillOverlay {
         if (mc.player == null) return;
         String key = switch (reason) {
             case SkillMomentPayload.NO_MANA -> "skills.beyondsolo.refused.mana";
+            case SkillMomentPayload.NO_BREATH -> "skills.beyondsolo.refused.breath";
             case SkillMomentPayload.COOLDOWN -> "skills.beyondsolo.refused.cooldown";
             case SkillMomentPayload.NO_TARGET -> "skills.beyondsolo.refused.target";
             default -> "skills.beyondsolo.refused.blocked";
         };
         mc.player.displayClientMessage(Component.translatable(key), true);
-        if (reason == SkillMomentPayload.NO_MANA || reason == SkillMomentPayload.NO_TARGET) sound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.6f, 0.5f);
+        if (reason == SkillMomentPayload.NO_MANA || reason == SkillMomentPayload.NO_BREATH || reason == SkillMomentPayload.NO_TARGET) {
+            sound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.6f, 0.5f);
+        }
     }
 
     public static boolean active() {
