@@ -16,7 +16,8 @@ itself, so attacks look exactly as before.
 
 Body model space, in pixels: x to the player's left, y down, z backwards (the player faces -z). The item is the
 64x64 sprite drawn from bottom-left (pommel or butt) to top-right (tip or head), its upper-left side being the edge
-of axes, scythes, katanas and glaives.
+of axes, scythes and most one-edged blades; a weapon painted with its edge on the lower-right side is turned over by
+its own held transform (gen_weapon_models.EDGE_LOWER_RIGHT), so a stance's edge is its edge too.
 
 Run from the repo root (tools/gen_weapon_models.py calls it):  python3 tools/weapon_stances.py
 Needs: numpy.
