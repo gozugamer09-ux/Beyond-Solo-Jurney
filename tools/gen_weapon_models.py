@@ -80,7 +80,8 @@ GROUND_SIZE = 0.62                     # a dropped weapon next to the same weapo
 # First-person holds, in the view's own space: x to the right, y up, z towards the player. Straight ahead is
 # (0, 0, -1); at that distance the screen ends at about x = +-1.25 and y = +-0.7. "at": where the hold point is;
 # "tip": where the weapon points; "face": where the side the inventory icon shows looks (then the edge of an axe or
-# scythe, the sprite's upper-left side, is to the left) or "back": where that upper-left side points (bows: the
+# scythe, the sprite's upper-left side, is to the left; EDGE_LOWER_RIGHT weapons show their other side, so their edge
+# is to the left as well) or "back": where that upper-left side points (bows: the
 # way the arrow flies); "size": next to the third-person size; "hold": a hold point further up the weapon than the
 # third-person one, as a share of its length (a spear held at its butt would show only shaft).
 FP_HOLDS = {
@@ -98,6 +99,18 @@ FP_HOLDS = {
 
 VANILLA_HAND = [0, -90, 55]            # item/handheld's rotation in the hand: Better Combat's swings are made for it
 GUI_FIXED = {"rotation": [0, 180, 0], "scale": [1, 1, 1]}
+
+# Every hold (VANILLA_HAND, FP_HOLDS, the stances of tools/weapon_stances.py) turns the sprite's upper-left side down
+# or forward: the edge of an axe, a scythe, a halberd and of most one-edged blades. These were painted with their
+# cutting edge on the lower-right side instead (a red or bloody edge, the outside of a katana's or a glaive's curve),
+# so in the hand they showed it upwards: every hold turns them over about their length first.
+EDGE_LOWER_RIGHT = {"bloodletter", "naga_glaive", "frostwarden_dagger", "lycan_fang_knife", "calamity_fang"}
+TURN_OVER = np.array([[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0]])   # half a turn about L_ITEM through the middle
+
+
+def turn(name):
+    """How the weapon is turned before any hold: over about its length when its edge is on the lower-right side."""
+    return TURN_OVER if name.split("_pulling_")[0] in EDGE_LOWER_RIGHT else np.eye(3)
 
 
 def category(name):
@@ -173,6 +186,10 @@ def euler(R):
     y = math.asin(max(-1.0, min(1.0, R[0, 2])))
     x = math.atan2(-R[1, 2], R[2, 2])
     z = math.atan2(-R[0, 1], R[0, 0])
+    if not np.allclose(_rot(*(math.degrees(v) for v in (x, y, z))), R, atol=1e-6):
+        # y = +-90, as in the vanilla hand: x and z then turn about the same axis and the two lines above read
+        # rounding noise, so put the whole turn in x
+        x, z = math.atan2(R[2, 1], R[1, 1]), 0.0
     return [round(math.degrees(v), 2) for v in (x, y, z)]
 
 
@@ -232,7 +249,7 @@ def first_person(name, cat, drawn=False):
         p = model_point(u0 + hold["hold"] * (u1 - u0))
     else:
         p = model_point(*hold_point(name, cat))
-    R = frame(hold["tip"], hold.get("face"), hold.get("back"))
+    R = frame(hold["tip"], hold.get("face"), hold.get("back")) @ turn(name)
     at = np.array(hold["at"], float)
     if drawn:
         # view = arm + shift + D (t / 16 + R s (p - 8) / 16): pick R and t so that D R is the frame asked for
@@ -258,7 +275,7 @@ def displays(name, cat, drawn=False):
         # from behind the player, where the third-person camera is
         third = ws.held_transform(ws.body(0.12, 0.74, 0.66), ws.body(0.75, -0.35, 0.56), p, s)
     else:
-        R = _rot(*VANILLA_HAND)
+        R = _rot(*VANILLA_HAND) @ turn(name)
         third = transform(R, ws.FIST_IN_DISPLAY - R @ ((p - 8.0) * s), s)
     first = first_person(name, cat, drawn)
     gs = s * GROUND_SIZE
