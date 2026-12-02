@@ -30,6 +30,12 @@ public final class SystemData implements INBTSerializable<CompoundTag> {
     private long xp;
     private int statPoints;
     private final int[] stats = new int[Stat.values().length];
+    /**
+     * Stat points from worn gear (accessories). Recomputed from what is worn ({@code accessory.AccessoryStatsSync}), so
+     * never a part of the hunter's own progress: re-evaluations, rankings and the hidden level read {@link #stat}, the
+     * effects read {@link #total}.
+     */
+    private final int[] gear = new int[Stat.values().length];
     private float mana;
     /** Extra max mana from skills (Arcane Font). Not saved: skills put it back on login. */
     private float manaBonus;
@@ -57,9 +63,14 @@ public final class SystemData implements INBTSerializable<CompoundTag> {
     public long xp() { return xp; }
     public long xpToNextLevel() { return Progression.xpToNext(level); }
     public int statPoints() { return statPoints; }
+    /** The hunter's own points in a stat (base, levels, rewards): what re-evaluations, rankings and resets count. */
     public int stat(Stat stat) { return stats[stat.ordinal()]; }
+    /** Points worn gear adds to a stat. */
+    public int gear(Stat stat) { return gear[stat.ordinal()]; }
+    /** The stat with what gear adds: what its effects (damage, health, mana, power) are worked out from. */
+    public int total(Stat stat) { return stats[stat.ordinal()] + gear[stat.ordinal()]; }
     public float mana() { return mana; }
-    public float maxMana() { return 50 + (stat(Stat.INT) - Stat.BASE) * 5f + manaBonus; }
+    public float maxMana() { return 50 + (total(Stat.INT) - Stat.BASE) * 5f + manaBonus; }
     public float manaBonus() { return manaBonus; }
     public float exhaustion() { return exhaustion; }
     public boolean isCollapsed() { return collapseTicks > 0; }
@@ -82,6 +93,16 @@ public final class SystemData implements INBTSerializable<CompoundTag> {
     void setXp(long xp) { this.xp = Math.max(0, xp); }
     void setStatPoints(int points) { this.statPoints = Math.max(0, points); }
     void setStat(Stat stat, int value) { stats[stat.ordinal()] = Math.max(Stat.BASE, value); }
+    /** Sets what worn gear adds to every stat. Returns false when nothing changed. */
+    boolean setGear(int[] points) {
+        boolean changed = false;
+        for (Stat s : Stat.values()) {
+            int v = Math.max(0, s.ordinal() < points.length ? points[s.ordinal()] : 0);
+            if (gear[s.ordinal()] != v) changed = true;
+            gear[s.ordinal()] = v;
+        }
+        return changed;
+    }
     void setMana(float mana) { this.mana = Mth.clamp(mana, 0, maxMana()); }
     void setManaBonus(float bonus) { this.manaBonus = Math.max(0, bonus); }
     void setExhaustion(float exhaustion) { this.exhaustion = Mth.clamp(exhaustion, 0, 100); }
@@ -95,12 +116,14 @@ public final class SystemData implements INBTSerializable<CompoundTag> {
         for (Stat s : Stat.values()) stats[s.ordinal()] = Stat.BASE;
     }
 
-    /** Wipes progress but keeps the "first join already handled" flag. */
+    /** Wipes progress but keeps the "first join already handled" flag and what worn gear adds (it is still worn). */
     void reset() {
         boolean joined = firstJoinHandled;
+        int[] worn = gear.clone();
         CompoundTag fresh = new SystemData().serializeNBT(null);
         deserializeNBT(null, fresh);
         firstJoinHandled = joined;
+        System.arraycopy(worn, 0, gear, 0, gear.length);
     }
 
     // ---- save / sync ----
@@ -118,6 +141,10 @@ public final class SystemData implements INBTSerializable<CompoundTag> {
         CompoundTag statTag = new CompoundTag();
         for (Stat s : Stat.values()) statTag.putInt(s.key(), stats[s.ordinal()]);
         tag.put("stats", statTag);
+        // what worn gear adds: recomputed on the server, sent along so the client shows it
+        CompoundTag gearTag = new CompoundTag();
+        for (Stat s : Stat.values()) if (gear[s.ordinal()] != 0) gearTag.putInt(s.key(), gear[s.ordinal()]);
+        if (!gearTag.isEmpty()) tag.put("gear", gearTag);
         tag.putFloat("mana", mana);
         tag.putFloat("manaBonus", manaBonus);
         tag.putFloat("exhaustion", exhaustion);
@@ -149,6 +176,8 @@ public final class SystemData implements INBTSerializable<CompoundTag> {
         for (Stat s : Stat.values()) {
             stats[s.ordinal()] = statTag.contains(s.key()) ? Math.max(Stat.BASE, statTag.getInt(s.key())) : Stat.BASE;
         }
+        CompoundTag gearTag = tag.getCompound("gear");
+        for (Stat s : Stat.values()) gear[s.ordinal()] = Math.max(0, gearTag.getInt(s.key()));
         manaBonus = tag.getFloat("manaBonus");
         mana = tag.getFloat("mana");
         exhaustion = tag.getFloat("exhaustion");

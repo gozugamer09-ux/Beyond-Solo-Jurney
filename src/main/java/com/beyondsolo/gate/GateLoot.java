@@ -42,6 +42,9 @@ public final class GateLoot {
             ItemStack armor = new ItemStack(ModItems.ARMOR.get(armorStart + r.nextInt(4)).get());
             out.add(GearRolls.roll(armor, GearRolls.dropGrade(armor, t, r), r));
         }
+        // accessories (rings, earrings, necklaces, bracelets), graded like the cache's weapons
+        if (r.nextFloat() < 0.3f + 0.06f * t) out.add(accessory(t, r));
+        if (t >= 4 && r.nextFloat() < 0.25f) out.add(accessory(t, r));
         // skill tomes: rarer in low gates, almost certain at the top
         if (r.nextFloat() < 0.3f + 0.12f * t) out.add(com.beyondsolo.skill.SkillTomeItem.unread());
         if (t >= 4 && r.nextFloat() < 0.4f) out.add(com.beyondsolo.skill.SkillTomeItem.unread());
@@ -113,6 +116,10 @@ public final class GateLoot {
             ItemStack w = Arsenal.random(ascendedGrade(rank.tier(), level.random), level.random);
             if (w != null) out.add(w);
         }
+        if (level.random.nextFloat() < (ascended ? 0.7f : 0.35f)) {
+            ItemGrade g = ascended ? ascendedGrade(rank.tier(), level.random) : rollGrade(rank.tier(), level.random);
+            out.add(com.beyondsolo.equip.AccessoryRolls.random(g, level.random));
+        }
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new BossLootEvent(level, boss, rank, ascended, out));
         return out;
     }
@@ -163,6 +170,21 @@ public final class GateLoot {
     /** A weapon from a great threat's loot (world bosses, monarchs, rulers, the isle's royals). */
     public static ItemStack greatThreatWeapon(RandomSource r) {
         return stackOf(rollGreatThreatGrade(r), r);
+    }
+
+    /** An accessory for a gate of this rank, graded on the same table as its weapons ({@link #GRADE_WEIGHTS}). */
+    public static ItemStack accessory(int tier, RandomSource r) {
+        return accessory(tier, ItemGrade.DIVINE, r);
+    }
+
+    /** An accessory for a gate of this rank, never above {@code cap} (creatures cap theirs at legendary, like weapons). */
+    public static ItemStack accessory(int tier, ItemGrade cap, RandomSource r) {
+        return com.beyondsolo.equip.AccessoryRolls.random(capped(rollGrade(tier, r), cap), r);
+    }
+
+    /** An accessory from a great threat's loot, on their own table ({@link #GREAT_THREAT_WEIGHTS}). */
+    public static ItemStack greatThreatAccessory(RandomSource r) {
+        return com.beyondsolo.equip.AccessoryRolls.random(rollGreatThreatGrade(r), r);
     }
 
     public static ItemGrade capped(ItemGrade g, ItemGrade cap) {

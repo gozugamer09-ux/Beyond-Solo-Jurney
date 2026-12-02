@@ -31,7 +31,7 @@ import java.util.Deque;
  *
  * <p>Write commands, one per line, to {@code <game dir>/uitest/cmd.txt}. They run in order:</p>
  * <pre>
- * screen status|skills|quests|log|shadows|storage|shop|forge|craft|gates|citadel|party|guild|chronicle|home|gallery  open a System page (or the drawing test page)
+ * screen status|skills|quests|log|shadows|storage|shop|forge|craft|gates|citadel|party|guild|chronicle|home|gear|gallery  open a System page (or the drawing test page)
  * chronicle titles [id|category|all]   what the CHRONICLE page shows: a title, or the list filtered by category
  * chronicle rankings [hunters|citadel|rush|gates] [tier]   ... a leaderboard (tier: e..s or sovereign for the rush)
  * chronicle journal [creatures|bosses|realms|arsenal] [page]   ... a journal section and page (page id or bare name)
@@ -69,7 +69,7 @@ import java.util.Deque;
  * respawn                              respawn after dying
  * npc accept|turnin                    press the first Accept / Hand in button of the open villager window
  * npc scroll &lt;amount&gt;                  scroll the villager window's list
- * inventory                            open the player's inventory
+ * inventory                            open Minecraft's own inventory (press inventory: what E opens, the GEAR page)
  * mouse &lt;x&gt; &lt;y&gt;                       move the mouse to a GUI position (for tooltips)
  * click &lt;x&gt; &lt;y&gt;                       move the mouse to a GUI position and left-click there (a tab, a button, a row)
  * type &lt;text&gt;                          type into the open screen, as the keyboard would (a text field that has focus)
@@ -255,7 +255,8 @@ public final class UiTestDriver {
                     case "home" -> SystemScreen.openOn(com.beyondsolo.client.home.HomeClientEvents.HOME_TAB);
                     default -> {}
                 }
-                mc.setScreen(arg.equals("gallery") ? new UiGalleryScreen() : new SystemScreen());
+                if (arg.equals("gear")) com.beyondsolo.client.equip.GearClient.open(false);
+                else mc.setScreen(arg.equals("gallery") ? new UiGalleryScreen() : new SystemScreen());
             }
             case "close" -> mc.setScreen(null);
             // mission <id>: the missions board looks at one mission (open it with "screen missions" after)

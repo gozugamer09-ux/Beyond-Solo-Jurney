@@ -1456,6 +1456,7 @@ public final class IsleRaids {
         WorldBosses.give(p, new ItemStack(CraftingModule.GREATER_MANA_STONE.get(), 2 + rnd.nextInt(2) + (share >= 0.2f ? 1 : 0)));
         if (top) WorldBosses.give(p, new ItemStack(CraftingModule.SUPREME_HEALING_ELIXIR.get()));
         if (kind == WorldBossKind.KING && rnd.nextFloat() < 0.35f + share) WorldBosses.give(p, GateLoot.greatThreatWeapon(rnd));
+        if (rnd.nextFloat() < 0.3f + share) WorldBosses.give(p, GateLoot.greatThreatAccessory(rnd));
         WorldBosses.countSlain(p, kind, top);
         IsleRecord rec = record(p);
         if (kind == WorldBossKind.KING) rec.kings++;

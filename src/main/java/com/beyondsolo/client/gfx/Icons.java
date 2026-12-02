@@ -54,6 +54,17 @@ public final class Icons {
     public static final ResourceLocation COINS = icon("coins");
     public static final ResourceLocation COIN = icon("coin");
     public static final ResourceLocation VAULT = icon("vault");
+    /** The GEAR page's empty equipment slots (tools/gen_gear_page_icons.py). */
+    public static final ResourceLocation GEAR_HEAD = icon("gear_head");
+    public static final ResourceLocation GEAR_CHEST = icon("gear_chest");
+    public static final ResourceLocation GEAR_LEGS = icon("gear_legs");
+    public static final ResourceLocation GEAR_FEET = icon("gear_feet");
+    public static final ResourceLocation GEAR_WEAPON = icon("gear_weapon");
+    public static final ResourceLocation GEAR_OFFHAND = icon("gear_offhand");
+    public static final ResourceLocation GEAR_NECKLACE = icon("gear_necklace");
+    public static final ResourceLocation GEAR_EARRING = icon("gear_earring");
+    public static final ResourceLocation GEAR_RING = icon("gear_ring");
+    public static final ResourceLocation GEAR_BRACELET = icon("gear_bracelet");
     public static final ResourceLocation STOREFRONT = icon("storefront");
     public static final ResourceLocation CART = icon("cart");
     public static final ResourceLocation TAG = icon("tag");

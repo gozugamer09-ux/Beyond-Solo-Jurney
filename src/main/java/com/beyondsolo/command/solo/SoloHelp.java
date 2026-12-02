@@ -85,7 +85,12 @@ final class SoloHelp {
                 new Line("give key <rank> [count] [players]", "give.key"),
                 new Line("give rune <skill>|sealed <rank> [count] [players]", "give.rune"),
                 new Line("give tome <skill> [count] [players]", "give.tome"),
-                new Line("give license [players]", "give.license")));
+                new Line("give license [players]", "give.license"),
+                new Line("gear give <kind>|set [grade] [stat] [players]", "gear.give"),
+                new Line("gear wear <grade> [stat] [players]", "gear.wear"),
+                new Line("gear info [player]", "gear.info"),
+                new Line("gear strip [players]", "gear.strip"),
+                new Line("gear open [player]", "gear.open")));
         TOPICS.put("guilds", List.of(
                 new Line("guild create <player> <tag> <name>", "guild.create"),
                 new Line("guild level <level> [players]", "guild.level"),
