@@ -937,7 +937,7 @@ public final class AssassinPath {
         if (contract != null && contract[0] > p.level().getGameTime() && contract[2] == p.getId()) {
             // the contract is fulfilled: paid in full
             com.beyondsolo.system.Balance.healRaw(p, p.getMaxHealth());
-            SystemAPI.restoreMana(p, 40);
+            SystemAPI.addExhaustion(p, -8);
             SkillAPI.resetCooldowns(p);
             sound(p, SoundEvents.PLAYER_LEVELUP, 0.8f, 0.6f);
             fx(p, Kind.HEAL, FINAL_CONTRACT.color(), p.position(), 1.5f, 0);

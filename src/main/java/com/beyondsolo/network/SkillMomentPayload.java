@@ -9,7 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 /**
  * Server -> client: a skill moment for the overlay.
  *
- * @param moment 0 = learned, 1 = levelled up, 2 = refused (not enough mana / on cooldown / no target)
+ * @param moment 0 = learned, 1 = levelled up, 2 = refused (not enough mana / on cooldown / no target / out of breath)
  * @param skill  the skill's path
  * @param level  its new level (learned / level up), or a reason index (refused)
  */
@@ -24,6 +24,8 @@ public record SkillMomentPayload(int moment, String skill, int level) implements
     public static final int COOLDOWN = 1;
     public static final int NO_TARGET = 2;
     public static final int BLOCKED = 3;
+    /** A martial skill whose fatigue would make its user collapse. */
+    public static final int NO_BREATH = 4;
 
     public static final Type<SkillMomentPayload> TYPE = new Type<>(BeyondSolo.id("skill_moment"));
     public static final StreamCodec<ByteBuf, SkillMomentPayload> STREAM_CODEC = StreamCodec.composite(

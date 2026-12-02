@@ -25,7 +25,7 @@ public final class Skills {
 
     // ---------------------------------------------------------------- shared
     public static final Skill SURGE_STEP = active("surge_step", null, PlayerRank.E, 1, 0x7FD8FF, 8, 100, 50,
-            SkillActions::surgeStep, (l, t) -> a(f(SkillActions.surgeDistance(l))));
+            SkillActions::surgeStep, (l, t) -> a(f(SkillActions.surgeDistance(l)))).martial(true);
     public static final Skill PULSE_SCAN = active("pulse_scan", null, PlayerRank.E, 3, 0x4FC3F7, 12, 400, 200,
             SkillActions::pulseScan, (l, t) -> a(f(SkillActions.scanRadius(l)), f(SkillActions.scanSeconds(l)), f(com.beyondsolo.breaks.GateSense.range(l))));
     public static final Skill APPRAISING_GAZE = active("appraising_gaze", null, PlayerRank.D, 4, 0xFFE27A, 10, 600, 300,
@@ -59,7 +59,7 @@ public final class Skills {
     public static final Skill FLAME_WAVE = active("flame_wave", PlayerClass.WARRIOR, PlayerRank.C, 14, 0xFF7A2E, 20, 260, 160,
             SkillActions::flameWave, (l, t) -> a(f(6 * mult(l, t)), f(25 + 3 * l)));
     public static final Skill BLOODLUST = passive("bloodlust", PlayerClass.WARRIOR, PlayerRank.C, 16, 0xD04040,
-            (l, t) -> a(f(0.5f * l), f(l)));
+            (l, t) -> a(f(0.5f * l), f(SkillActions.bloodlustRelief(l))));
     public static final Skill WHIRLWIND = active("whirlwind", PlayerClass.WARRIOR, PlayerRank.B, 20, 0xA8F0E0, 24, 300, 180,
             SkillActions::whirlwind, (l, t) -> a(f(2.5f * mult(l, t))));
 

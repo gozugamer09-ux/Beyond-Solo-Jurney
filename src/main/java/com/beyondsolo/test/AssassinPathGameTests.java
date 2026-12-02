@@ -10,6 +10,7 @@ import com.beyondsolo.skill.SkillAPI;
 import com.beyondsolo.skill.SkillEvent;
 import com.beyondsolo.skill.Skills;
 import com.beyondsolo.skill.AssassinPath;
+import com.beyondsolo.system.Exhaustion;
 import com.beyondsolo.system.PlayerClass;
 import com.beyondsolo.system.PlayerRank;
 import com.beyondsolo.system.SystemAPI;
@@ -192,11 +193,15 @@ public final class AssassinPathGameTests {
         target.hurt(b.damageSources().playerAttack(b), 10);
         helper.assertTrue(2000 - target.getHealth() > normal * 1.25f, "the contract adds damage: " + (2000 - target.getHealth()) + " vs " + normal);
         b.setHealth(4);
+        Exhaustion.recover(b, 20);
+        // worth what a zombie is worth: a sturdy one's kill levels the hunter up, and a level up restores them fully
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20);
         target.setHealth(1);
         target.invulnerableTime = 0;
         target.hurt(b.damageSources().playerAttack(b), 50);
         helper.assertTrue(!target.isAlive(), "the target falls");
         helper.assertTrue(b.getHealth() == b.getMaxHealth(), "paid in full: healed");
+        helper.assertTrue(Math.abs(SystemAPI.get(b).exhaustion() - 12) < 1e-3, "paid in full: 8% fatigue off, " + SystemAPI.get(b).exhaustion());
         helper.assertTrue(SkillAPI.get(b).cooldownLeft(AssassinPath.FINAL_CONTRACT.path(), helper.getLevel().getGameTime()) == 0, "paid in full: skills ready");
         helper.succeed();
     }

@@ -13,7 +13,7 @@ import java.util.Locale;
 public enum Engraving {
     /** The skill comes back sooner. */
     HASTE(0x7FE3FF, 0.8f, 1f, 1f),
-    /** The skill costs less mana. */
+    /** The skill costs less mana (a martial skill: less fatigue). */
     THRIFT(0x8CF0A8, 1f, 0.7f, 1f),
     /** The skill hits harder. */
     MIGHT(0xFF9A5A, 1f, 1f, 1.2f);

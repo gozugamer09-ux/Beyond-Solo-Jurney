@@ -253,7 +253,8 @@ public final class RangerPath {
     static float eyeDamage(int l) { return 3 * l; }
     static float aimBonus(int l) { return 40 + 6 * l; }
     static float patience(int l) { return 1 + 0.4f * l; }
-    static float cleanMana(int l) { return 3 + l; }
+    /** Fatigue (percent) a kill takes off. */
+    static float cleanRelief(int l) { return 0.6f + 0.2f * l; }
 
     public static final Skill RICOCHET = active("ricochet", SS, A, 22, 0xD2F27A, 12, 120, 70,
             RangerPath::ricochet, (l, t) -> a(f(8 * m(l, t)), f(bounces(l))));
@@ -269,7 +270,7 @@ public final class RangerPath {
             RangerPath::killshot, (l, t) -> a(f(14 * m(l, t)), f(35 * m(l, t))));
     public static final Skill RAPID_FIRE = active("rapid_fire", SS, A, 42, 0xC6F06A, 22, 400, 260,
             RangerPath::rapidFire, (l, t) -> a(f(RAPID_SHOTS), f(4 * m(l, t))));
-    public static final Skill CLEAN_KILL = passive("clean_kill", SS, A, 46, 0xB0D860, (l, t) -> a(f(cleanMana(l))));
+    public static final Skill CLEAN_KILL = passive("clean_kill", SS, A, 46, 0xB0D860, (l, t) -> a(f(cleanRelief(l))));
     public static final Skill HUNTERS_VERDICT = active("hunters_verdict", SS, S, 50, 0xE6FF70, 45, 1800, 1200,
             RangerPath::huntersVerdict, (l, t) -> a(f(VERDICT_ARROWS), f(28 * m(l, t))));
 
@@ -650,7 +651,8 @@ public final class RangerPath {
     static int trips(int l) { return 4 + l / 3; }
     static float netSeconds(int l) { return 3 + 0.15f * l; }
     static float trapper(int l) { return 4 * l; }
-    static float scavenge(int l) { return 2 + l; }
+    /** Fatigue (percent) a creature dying in a trap takes off. */
+    static float scavenge(int l) { return 0.4f + 0.2f * l; }
     static float killingGround(int l) { return 2 * l; }
 
     public static final Skill JAW_TRAP = active("jaw_trap", SA, A, 22, 0xD0B070, 10, 160, 90,
@@ -968,7 +970,8 @@ public final class RangerPath {
     // ================================================================ storm archer
 
     static float conductive(int l) { return 4 + 1.6f * l; }
-    static float battery(int l) { return 0.5f + 0.15f * l; }
+    /** Fatigue (percent) a strike of the archer's lightning takes off, at most twice a second. */
+    static float battery(int l) { return 0.1f + 0.03f * l; }
 
     public static final Skill LIGHTNING_ROD = active("lightning_rod", ST, A, 22, 0xA8D8FF, 12, 240, 150,
             RangerPath::lightningRod, (l, t) -> a(f(3 * m(l, t))));
@@ -1000,7 +1003,7 @@ public final class RangerPath {
         int battery = SkillAPI.level(p, STORM_BATTERY);
         if (battery > 0 && now - LAST_BATTERY.getOrDefault(p.getUUID(), 0L) >= 10) {
             LAST_BATTERY.put(p.getUUID(), now);
-            SystemAPI.restoreMana(p, battery(battery));
+            SystemAPI.addExhaustion(p, -battery(battery));
         }
     }
 
@@ -1478,7 +1481,7 @@ public final class RangerPath {
         BITTEN.remove(dead);
         int clean = data.level(CLEAN_KILL.path());
         if (clean > 0) {
-            SystemAPI.restoreMana(p, cleanMana(clean));
+            SystemAPI.addExhaustion(p, -cleanRelief(clean));
             if (data.cooldownLeft(SubclassSkills.DEADEYE_SHOT.path(), now) > 0) {
                 data.startCooldown(SubclassSkills.DEADEYE_SHOT.path(), now, 0);
                 SkillAPI.sync(p);
@@ -1487,7 +1490,7 @@ public final class RangerPath {
         long[] held = HELD.remove(dead);
         int scavenger = data.level(SCAVENGER.path());
         if (scavenger > 0 && held != null && held[0] > now && held[1] == p.getId()) {
-            SystemAPI.restoreMana(p, scavenge(scavenger));
+            SystemAPI.addExhaustion(p, -scavenge(scavenger));
             if (data.cooldownLeft(JAW_TRAP.path(), now) > 0) {
                 data.startCooldown(JAW_TRAP.path(), now, 0);
                 SkillAPI.sync(p);

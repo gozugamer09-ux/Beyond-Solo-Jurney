@@ -31,6 +31,15 @@ public enum PlayerClass {
         return statWeights[stat.ordinal()];
     }
 
+    /**
+     * Warriors, assassins, guardians and rangers fight with body and weapon: their own skills tire them instead of
+     * costing mana ({@link com.beyondsolo.skill.Skill#martial()}) and effort tires them at half the pace
+     * ({@link Exhaustion}). Mages and healers cast spells on mana.
+     */
+    public boolean fighter() {
+        return this != MAGE && this != HEALER;
+    }
+
     public Component displayName() {
         return Component.translatable("class.beyondsolo." + name().toLowerCase());
     }
