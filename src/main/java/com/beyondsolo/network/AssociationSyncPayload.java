@@ -9,8 +9,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * Server -> client: an association window to open or refresh, the office ({@code association.Association#OFFICE}) or
- * the gate broker's ({@code BROKER}), with everything it shows and the answer to the last button pressed. Built by
- * {@code association.Association} and {@code association.Broker}, read by {@code client.association.AssociationClient}.
+ * the gate broker's ({@code BROKER}), with everything it shows and the answer to the last button pressed; or the
+ * hall's exchange ({@code EXCHANGE}: the System's shop, nothing in it). Built by {@code association.Association} and
+ * {@code association.Broker}, read by {@code client.association.AssociationClient}.
  */
 public record AssociationSyncPayload(int screen, CompoundTag data) implements CustomPacketPayload {
     public static final Type<AssociationSyncPayload> TYPE = new Type<>(BeyondSolo.id("association_sync"));

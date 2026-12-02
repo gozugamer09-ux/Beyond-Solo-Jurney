@@ -1,11 +1,12 @@
 package com.beyondsolo.command.solo;
 
 import com.beyondsolo.association.Association;
+import com.beyondsolo.association.AssociationHall;
 import com.beyondsolo.association.AssociationModule;
-import com.beyondsolo.association.AssociationNpc;
 import com.beyondsolo.association.AssociationPosts;
 import com.beyondsolo.association.AssociationRecord;
 import com.beyondsolo.association.Broker;
+import com.beyondsolo.association.Desk;
 import com.beyondsolo.gate.GateBlockEntity;
 import com.beyondsolo.gate.GateData;
 import com.beyondsolo.gate.GateInstance;
@@ -23,6 +24,7 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,11 +35,13 @@ import java.util.UUID;
 
 /**
  * The Hunter Association: /solo association open [tab] (the office's window where you stand), broker (the broker's),
- * post (an officer and a broker at the nearest Evaluation Zone crystal), merit add|set, exam start|pass|fail,
+ * post (the association's people at the nearest Evaluation Zone crystal: one at each desk of its hall, or an officer
+ * and a broker), hall [facing] (builds the hall in front of you and mans it), merit add|set, exam start|pass|fail,
  * contract (the first contract on the board around the player), record, reset.
  */
 final class SoloAssociation {
     static final List<String> TABS = List.of("contracts", "permits", "exam", "standing", "hire", "guilds", "duels");
+    static final List<String> FACINGS = List.of("north", "east", "south", "west");
 
     static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
         root.then(Commands.literal("association")
@@ -56,6 +60,13 @@ final class SoloAssociation {
                     return 1;
                 }))
                 .then(Commands.literal("post").executes(SoloAssociation::post))
+                .then(Commands.literal("hall")
+                        .executes(ctx -> hall(ctx, null))
+                        .then(Solo.word("facing", FACINGS::stream).executes(ctx -> {
+                            String f = Solo.lower(StringArgumentType.getString(ctx, "facing"));
+                            if (!FACINGS.contains(f)) throw Solo.error("unknown_facing", f, String.join(", ", FACINGS));
+                            return hall(ctx, Direction.byName(f));
+                        })))
                 .then(Commands.literal("merit")
                         .then(Commands.literal("add").then(Solo.targets(Commands.argument("merit", IntegerArgumentType.integer(1, 1_000_000)), (ctx, p) -> {
                             Solo.needEvaluated(p);
@@ -95,20 +106,45 @@ final class SoloAssociation {
         return 1;
     }
 
-    /** An officer and a broker at the nearest Evaluation Zone crystal (or two blocks ahead, without one). */
+    /**
+     * The association's people at the nearest Evaluation Zone crystal (or two blocks ahead, without one): one at each
+     * desk of its hall, or an officer and a broker.
+     */
     private static int post(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
         if (!(p.level() instanceof ServerLevel level)) throw Solo.error("not_overworld");
         BlockPos crystal = Solo.nearestCrystal(p);
+        int n = man(level, crystal);
+        ctx.getSource().sendSuccess(() -> Solo.t("association.posted", n, crystal.toShortString()), true);
+        return 1;
+    }
+
+    /** Puts someone at each desk of the crystal's post that has nobody; how many came. */
+    private static int man(ServerLevel level, BlockPos crystal) throws CommandSyntaxException {
         int placed = 0;
-        for (AssociationNpc.Role role : AssociationNpc.Role.values()) {
-            AssociationNpc there = AssociationPosts.at(level, crystal, role);
-            if (there != null) continue;
-            if (AssociationPosts.spawn(level, crystal, role) == null) throw Solo.error("no_post_spot", crystal.toShortString());
+        for (Desk desk : AssociationPosts.desks(level, crystal)) {
+            if (AssociationPosts.at(level, crystal, desk) != null) continue;
+            if (AssociationPosts.spawn(level, crystal, desk) == null) throw Solo.error("no_post_spot", crystal.toShortString());
             placed++;
         }
-        int n = placed;
-        ctx.getSource().sendSuccess(() -> Solo.t("association.posted", n, crystal.toShortString()), true);
+        return placed;
+    }
+
+    /**
+     * Builds the Hunter Association's hall ahead of the player (its plaza from two blocks in front of them), its front
+     * toward them or the way named, and puts its people at their desks.
+     */
+    private static int hall(CommandContext<CommandSourceStack> ctx, Direction facing) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        if (!(p.level() instanceof ServerLevel level)) throw Solo.error("not_overworld");
+        Direction look = Solo.facing(ctx.getSource());
+        Direction front = facing != null ? facing : look.getOpposite();
+        // the hall's square: its near side two blocks ahead, its middle twenty further; the plaza on the ground underfoot
+        BlockPos middle = p.blockPosition().below().relative(look, 2 + 20);
+        BlockPos crystal = AssociationHall.build(level, middle.relative(front, 20), front);
+        if (crystal == null) throw Solo.error("no_hall");
+        int n = man(level, crystal);
+        ctx.getSource().sendSuccess(() -> Solo.t("association.hall", crystal.toShortString(), front.getName(), n), true);
         return 1;
     }
 

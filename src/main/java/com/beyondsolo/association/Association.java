@@ -91,7 +91,7 @@ public final class Association {
     public static final String WAYPOINT_KIND = "wpKind";
 
     /** The windows: the office, the broker's, a great guild's scout's ({@code scouting.Scouting}), a national-level hunter's challenge ({@code duel.Duels}). */
-    public static final int OFFICE = 0, BROKER = 1, SCOUT = 2, DUEL = 3;
+    public static final int OFFICE = 0, BROKER = 1, SCOUT = 2, DUEL = 3, EXCHANGE = 4;
     /** The office's tabs. */
     public static final int TAB_CONTRACTS = 0, TAB_PERMITS = 1, TAB_EXAM = 2, TAB_STANDING = 3, TAB_HIRE = 4, TAB_GUILDS = 5, TAB_DUELS = 6;
     /** Contract kinds: a gate holding, one coming apart, one that has broken. */
@@ -161,13 +161,28 @@ public final class Association {
 
     // ------------------------------------------------------------------ the desk
 
-    /** A hunter speaks to the officer. */
+    /**
+     * A hunter speaks to an officer: the office window, showing only the tabs their desk serves; the exchange's clerk
+     * opens the System's shop instead, on what it buys.
+     */
     public static void talk(ServerPlayer p, AssociationNpc officer) {
+        Desk desk = officer.desk();
         if (!SystemAPI.isAwakened(p)) {
-            say(p, officer, "npc.beyondsolo.association.officer.unregistered");
+            say(p, officer, desk.inHall() ? "npc.beyondsolo.association.desk.unregistered" : "npc.beyondsolo.association.officer.unregistered");
+            return;
+        }
+        if (desk == Desk.EXCHANGE) {
+            say(p, officer, "npc.beyondsolo.association.desk.exchange.greeting");
+            PacketDistributor.sendToPlayer(p, new AssociationSyncPayload(EXCHANGE, new CompoundTag()));
             return;
         }
         open(p, new Session(officer.getId(), officer.level().dimension(), officer.blockPosition(), OFFICE), -1, null);
+    }
+
+    /** The desk the hunter is at: the one its officer keeps (the whole office for a command's, or any other window). */
+    public static Desk deskOf(ServerPlayer p, Session s) {
+        if (s.screen() != OFFICE || s.entity() == 0) return Desk.OFFICE;
+        return p.serverLevel().getEntity(s.entity()) instanceof AssociationNpc n ? n.desk() : Desk.OFFICE;
     }
 
     /** What the one at the desk says, in the chat. */
@@ -176,9 +191,14 @@ public final class Association {
                 Component.translatable(key, args).withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GRAY));
     }
 
-    /** Opens the office (or refreshes it) on a tab (-1: the one showing), with the answer to the last button. */
+    /**
+     * Opens the office (or refreshes it) on a tab (-1: the one showing), with the answer to the last button. A tab the
+     * desk does not serve opens on its first.
+     */
     public static void open(ServerPlayer p, Session s, int tab, @Nullable Outcome outcome) {
         SESSIONS.put(p.getUUID(), s);
+        Desk desk = deskOf(p, s);
+        if (tab >= 0 && !desk.serves(tab)) tab = desk.firstTab();
         CompoundTag t = officeTag(p, s);
         t.putInt("tab", tab);
         if (outcome != null) outcome.write(t, p.registryAccess());
@@ -240,29 +260,33 @@ public final class Association {
         // each desk does its own business: the officer's buttons at the office, the broker's at the broker, a scout's
         // with the scout (the offers on the table may be answered at the office too)
         // (a challenger's window answers its challenge, and nothing else)
+        // (in the hall, each officer only their own desk's: the registrar won't take a contract)
         boolean broker = s.screen() == BROKER;
         boolean scout = s.screen() == SCOUT || s.screen() == DUEL;
         boolean duel = s.screen() == DUEL;
+        Desk desk = deskOf(p, s);
+        boolean contracts = desk.serves(TAB_CONTRACTS), permits = desk.serves(TAB_PERMITS), exams = desk.serves(TAB_EXAM);
+        boolean hires = desk.serves(TAB_HIRE), guilds = desk.serves(TAB_GUILDS), duels = desk.serves(TAB_DUELS);
         Outcome o = switch (a.action()) {
-            case AssociationActionPayload.ACCEPT -> broker || scout || gate == null ? null : accept(p, s, gate);
-            case AssociationActionPayload.DROP -> broker || scout || gate == null ? null : drop(p, gate);
-            case AssociationActionPayload.PERMIT -> broker || scout || rank == null ? null : permit(p, s, rank);
-            case AssociationActionPayload.EXAM -> broker || scout ? null : startExam(p, s);
+            case AssociationActionPayload.ACCEPT -> broker || scout || !contracts || gate == null ? null : accept(p, s, gate);
+            case AssociationActionPayload.DROP -> broker || scout || !contracts || gate == null ? null : drop(p, gate);
+            case AssociationActionPayload.PERMIT -> broker || scout || !permits || rank == null ? null : permit(p, s, rank);
+            case AssociationActionPayload.EXAM -> broker || scout || !exams ? null : startExam(p, s);
             case AssociationActionPayload.TIP -> !broker || rank == null ? null : Broker.tip(p, s, rank);
             case AssociationActionPayload.SCOUT -> !broker || gate == null ? null : Broker.scout(p, s, gate);
             // hands for hire ({@code rival.Hires})
-            case AssociationActionPayload.HIRE -> broker || scout || offer == null ? null : com.beyondsolo.rival.Hires.hire(p, s.office(), offer);
-            case AssociationActionPayload.DISMISS -> broker || scout || hire == null ? null : com.beyondsolo.rival.Hires.dismiss(p, hire);
+            case AssociationActionPayload.HIRE -> broker || scout || !hires || offer == null ? null : com.beyondsolo.rival.Hires.hire(p, s.office(), offer);
+            case AssociationActionPayload.DISMISS -> broker || scout || !hires || hire == null ? null : com.beyondsolo.rival.Hires.dismiss(p, hire);
             // the great guilds' offers ({@code scouting.Scouting})
-            case AssociationActionPayload.SIGN -> broker || duel || offer == null ? null : com.beyondsolo.scouting.Scouting.sign(p, offer);
-            case AssociationActionPayload.HOLD_OUT -> broker || duel || offer == null ? null : com.beyondsolo.scouting.Scouting.holdOut(p, offer);
-            case AssociationActionPayload.DECLINE -> broker || duel || offer == null ? null : com.beyondsolo.scouting.Scouting.decline(p, offer);
-            case AssociationActionPayload.BREAK_CONTRACT -> broker || scout ? null : com.beyondsolo.scouting.Scouting.breakContract(p);
+            case AssociationActionPayload.SIGN -> broker || duel || !guilds || offer == null ? null : com.beyondsolo.scouting.Scouting.sign(p, offer);
+            case AssociationActionPayload.HOLD_OUT -> broker || duel || !guilds || offer == null ? null : com.beyondsolo.scouting.Scouting.holdOut(p, offer);
+            case AssociationActionPayload.DECLINE -> broker || duel || !guilds || offer == null ? null : com.beyondsolo.scouting.Scouting.decline(p, offer);
+            case AssociationActionPayload.BREAK_CONTRACT -> broker || scout || !guilds ? null : com.beyondsolo.scouting.Scouting.breakContract(p);
             // the national-level hunters' challenges ({@code duel.Duels}): answered to the challenger or at the office
-            case AssociationActionPayload.DUEL_ACCEPT -> broker || (scout && !duel) ? null : com.beyondsolo.duel.Duels.accept(p);
-            case AssociationActionPayload.DUEL_LATER -> broker || (scout && !duel) ? null : com.beyondsolo.duel.Duels.later(p);
-            case AssociationActionPayload.DUEL_DECLINE -> broker || (scout && !duel) ? null : com.beyondsolo.duel.Duels.decline(p);
-            case AssociationActionPayload.DUEL_CHALLENGE -> broker || scout || who == null ? null : com.beyondsolo.duel.Duels.ask(p, who);
+            case AssociationActionPayload.DUEL_ACCEPT -> broker || (scout && !duel) || !duels ? null : com.beyondsolo.duel.Duels.accept(p);
+            case AssociationActionPayload.DUEL_LATER -> broker || (scout && !duel) || !duels ? null : com.beyondsolo.duel.Duels.later(p);
+            case AssociationActionPayload.DUEL_DECLINE -> broker || (scout && !duel) || !duels ? null : com.beyondsolo.duel.Duels.decline(p);
+            case AssociationActionPayload.DUEL_CHALLENGE -> broker || scout || !duels || who == null ? null : com.beyondsolo.duel.Duels.ask(p, who);
             default -> null;
         };
         // the duel began: its windows are closed already
@@ -675,6 +699,10 @@ public final class Association {
         t.putInt("entity", s.entity());
         Entity e = s.entity() == 0 ? null : p.serverLevel().getEntity(s.entity());
         t.putString("name", json(e != null ? e.getDisplayName() : Component.translatable("association.beyondsolo.office.desk"), reg));
+        // which desk: the window shows only its tabs
+        Desk desk = deskOf(p, s);
+        t.putString("desk", desk.id());
+        t.putInt("tabs", desk.tabMask());
         AssociationRecord r = record(p);
         Standing st = r.standing();
         PlayerRank rank = SystemAPI.get(p).rank();
