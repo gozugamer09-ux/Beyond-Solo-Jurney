@@ -47,13 +47,27 @@ public class AssociationScreen extends AssociationWindow {
 
     AssociationScreen(int tab) {
         super(Component.translatable("ui.beyondsolo.association.title"), 440, 258, 132);
-        this.tab = Mth.clamp(tab, 0, TABS.length - 1);
+        this.tab = served(tab);
     }
 
     void setTab(int tab) {
-        int t = Mth.clamp(tab, 0, TABS.length - 1);
+        int t = served(tab);
         if (t != this.tab) tabAt = Anim.now();
         this.tab = t;
+    }
+
+    /** The tabs this desk serves, one bit each: a hall's desk serves a few, the whole office (or an older server) all. */
+    private int mask() {
+        int all = (1 << TABS.length) - 1;
+        int m = data().getInt("tabs") & all;
+        return m == 0 ? all : m;
+    }
+
+    /** That tab if this desk serves it, else the first it does. */
+    private int served(int tab) {
+        int t = Mth.clamp(tab, 0, TABS.length - 1);
+        int m = mask();
+        return (m & (1 << t)) != 0 ? t : Integer.numberOfTrailingZeros(m);
     }
 
     @Override
@@ -68,7 +82,10 @@ public class AssociationScreen extends AssociationWindow {
 
     @Override
     Component role() {
-        return Component.translatable("ui.beyondsolo.association.officer");
+        // which desk of the hall, or the whole office
+        String desk = data().getString("desk");
+        return desk.isEmpty() || desk.equals("office") ? Component.translatable("ui.beyondsolo.association.officer")
+                : Component.translatable("ui.beyondsolo.association.desk." + desk);
     }
 
     private static Component ui(String key, Object... args) {
@@ -116,10 +133,14 @@ public class AssociationScreen extends AssociationWindow {
 
     @Override
     void content(GuiGraphics g, float x, float y, float cw, float ch, int mouseX, int mouseY, float t) {
-        // the tabs (their labels shrink to fit, Spanish runs long)
-        float tw = (cw - (TABS.length - 1) * 4) / TABS.length;
+        // the tabs this desk serves (their labels shrink to fit, Spanish runs long; a hall desk's few don't stretch)
+        int mask = mask();
+        int n = Integer.bitCount(mask);
+        float tw = Math.min((cw - (n - 1) * 4) / n, (cw - 12) / 4f);
+        int slot = 0;
         for (int i = 0; i < TABS.length; i++) {
-            float tx = x + i * (tw + 4);
+            if ((mask & (1 << i)) == 0) continue;
+            float tx = x + slot++ * (tw + 4);
             boolean sel = i == tab;
             boolean hover = Ui.inside(mouseX, mouseY, tx, y, tw, 15);
             int c = STEEL;

@@ -1,19 +1,30 @@
 package com.beyondsolo.evaluation;
 
+import com.beyondsolo.association.AssociationHall;
 import com.beyondsolo.client.render.WorldEffects;
 import com.beyondsolo.registry.ModBlockEntities;
 import com.beyondsolo.system.PlayerClass;
 import com.beyondsolo.system.PlayerRank;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
- * Holds the crystal's animation state. Nothing is saved: the server announces state changes with
- * block events and each client animates on its own.
+ * Holds the crystal's animation state, which is never saved: the server announces state changes with block events and
+ * each client animates on its own. What is saved is the hall round a crystal that stands in one: the template it came
+ * from ({@code Hall}) and where each desk's person stands ({@code Stations}, see {@link AssociationHall}), both written
+ * by the hall's template.
  */
 public class EvaluationCrystalBlockEntity extends BlockEntity {
     /** Floating quietly. */
@@ -35,6 +46,14 @@ public class EvaluationCrystalBlockEntity extends BlockEntity {
     private int rank;
     private int playerClass;
 
+    /** The hall this crystal stands in (its template's id), or null. */
+    @Nullable private String hall;
+    /** Its desks as the template wrote them (the template's frame). */
+    private ListTag stationTags = new ListTag();
+    /** ...and where they are in the world, worked out for {@link #stationsFacing}. */
+    @Nullable private List<AssociationHall.Station> stations;
+    @Nullable private Direction stationsFacing;
+
     // client animation, advanced once per tick and interpolated by the renderer
     private float spin, lastSpin;
     private float spinSpeed = 1.2f;
@@ -47,6 +66,47 @@ public class EvaluationCrystalBlockEntity extends BlockEntity {
 
     public EvaluationCrystalBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.EVALUATION_CRYSTAL.get(), pos, state);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        hall = tag.contains("Hall", Tag.TAG_STRING) ? tag.getString("Hall") : null;
+        stationTags = tag.getList("Stations", Tag.TAG_COMPOUND);
+        stations = null;
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (hall != null) tag.putString("Hall", hall);
+        if (!stationTags.isEmpty()) tag.put("Stations", stationTags.copy());
+    }
+
+    /** The hall this crystal stands in (its template's id), or null outside one. */
+    @Nullable
+    public String hall() {
+        return hall;
+    }
+
+    /** Where the hall's desks are round this crystal, in the world; empty outside a hall. */
+    public List<AssociationHall.Station> stations() {
+        if (stationTags.isEmpty()) return List.of();
+        BlockState st = getBlockState();
+        Direction facing = st.hasProperty(EvaluationCrystalBlock.FACING) ? st.getValue(EvaluationCrystalBlock.FACING) : Direction.NORTH;
+        if (stations == null || facing != stationsFacing) {
+            stations = AssociationHall.read(stationTags, worldPosition, facing);
+            stationsFacing = facing;
+        }
+        return stations;
+    }
+
+    /** Gives the crystal a hall's desks (template-frame stations, as {@link AssociationHall#read} takes them). */
+    public void setHall(@Nullable String hall, ListTag stations) {
+        this.hall = hall;
+        this.stationTags = stations.copy();
+        this.stations = null;
+        setChanged();
     }
 
     @Override

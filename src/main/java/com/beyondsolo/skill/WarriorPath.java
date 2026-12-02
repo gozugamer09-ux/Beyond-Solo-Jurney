@@ -205,7 +205,8 @@ public final class WarriorPath {
     static float ruinSeconds(int l) { return 6 + l / 2f; }
     static float wallSeconds(int l) { return 6 + l / 2f; }
     static float orderBonus(int l) { return 15 + 2 * l; }
-    static float spoilsMana(int l) { return 2 + 0.5f * l; }
+    /** Fatigue (percent) a kill takes off: the warlord fights on the spoils. */
+    static float spoilsRelief(int l) { return 0.4f + 0.1f * l; }
 
     public static final Skill RALLYING_CRY = active("rallying_cry", WL, A, 22, 0xFFC860, 18, 400, 260,
             WarriorPath::rallyingCry, (l, t) -> a(f(4 * m(l, t))));
@@ -221,7 +222,7 @@ public final class WarriorPath {
             WarriorPath::shieldWall, (l, t) -> a(f(wallSeconds(l)), f(2 + 2 * (l / 4))));
     public static final Skill EXECUTION_ORDER = active("execution_order", WL, A, 42, 0xFF7030, 18, 400, 260,
             WarriorPath::executionOrder, (l, t) -> a(f(6 * m(l, t)), f(orderBonus(l))));
-    public static final Skill SPOILS_OF_WAR = passive("spoils_of_war", WL, A, 46, 0xF0D060, (l, t) -> a(f(spoilsMana(l)), f(0.5f + 0.1f * l)));
+    public static final Skill SPOILS_OF_WAR = passive("spoils_of_war", WL, A, 46, 0xF0D060, (l, t) -> a(f(spoilsRelief(l)), f(0.5f + 0.1f * l)));
     public static final Skill CONQUERORS_VERDICT = active("conquerors_verdict", WL, S, 50, 0xFFA020, 40, 1000, 640,
             WarriorPath::conquerorsVerdict, (l, t) -> a(f(22 * m(l, t))));
 
@@ -967,7 +968,7 @@ public final class WarriorPath {
         ORDERS.remove(dead);
         int spoils = data.level(SPOILS_OF_WAR.path());
         if (spoils > 0) {
-            SystemAPI.restoreMana(p, spoilsMana(spoils));
+            SystemAPI.addExhaustion(p, -spoilsRelief(spoils));
             p.heal(0.5f + 0.1f * spoils);
         }
     }

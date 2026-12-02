@@ -24,8 +24,9 @@ public final class Config {
 
     // --- Evaluation zone ---
     public static final ModConfigSpec.IntValue EVALUATION_ZONE_WEIGHT = B
-            .comment("How often the Evaluation Zone is picked when a village places a building. Vanilla houses use 1-10. In testing, 3 gives most villages one or two zones.")
-            .defineInRange("world.evaluationZoneWeight", 3, 0, 200);
+            .comment("How often the small open-air Evaluation Zone (a pavilion round the crystal, from before the hall) is picked when a",
+                    "village places a building, besides the hall. Vanilla houses use 1-10; 3 gives most villages one or two. 0: only the hall.")
+            .defineInRange("world.pavilionWeight", 0, 0, 200);
     public static final ModConfigSpec.BooleanValue ANNOUNCE_AWAKENINGS = B
             .comment("Tell everyone on the server in chat when a player finishes their evaluation, with the rank and class they got.")
             .define("evaluation.announceInChat", true);
@@ -47,7 +48,7 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue EXHAUSTION_PER_ATTACK = B
             .defineInRange("exhaustion.perAttack", 0.4, 0.0, 100.0);
     public static final ModConfigSpec.DoubleValue EXHAUSTION_RECOVERY_PER_SECOND = B
-            .comment("Recovered per second while not sprinting or fighting (scaled up by VIT).")
+            .comment("Recovered per second while not sprinting or fighting (scaled up by VIT). Fighters recover twice as fast at rest, and at this pace mid-fight.")
             .defineInRange("exhaustion.recoveryPerSecond", 0.5, 0.0, 100.0);
     public static final ModConfigSpec.IntValue COLLAPSE_MIN_SECONDS = B
             .defineInRange("exhaustion.collapseMinSeconds", 30, 1, 3600);

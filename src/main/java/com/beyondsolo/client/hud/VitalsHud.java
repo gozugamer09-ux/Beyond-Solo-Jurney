@@ -222,7 +222,8 @@ public final class VitalsHud {
         FoodData food = p.getFoodData();
         FOOD.update(food.getFoodLevel() / 20f, survival, 0.04f);
         float fatigue = d.exhaustion() / 100f;
-        FATIGUE.update(fatigue, survival && d.isAwakened() && d.exhaustion() > 0.5f, 2f);
+        // a skill or a roll (about 1% and up) flashes the bar as it rises; swings and sprinting creep up quietly
+        FATIGUE.update(fatigue, survival && d.isAwakened() && d.exhaustion() > 0.5f, 0.006f);
         float poison = com.beyondsolo.client.manapoison.ManaPoisonClient.shown();
         MANA_POISON.update(poison / 100f, survival && com.beyondsolo.client.manapoison.ManaPoisonClient.meter(), 2f);
         Entity vehicle = p.getVehicle();
@@ -249,7 +250,7 @@ public final class VitalsHud {
             float pulse = Anim.pulse(0.7f);
             int a = critical ? SystemTheme.HP_A : SystemTheme.FATIGUE_A;
             int b = critical ? Gfx.mix(SystemTheme.HP_B, 0xFFFFFFFF, pulse * 0.4f) : SystemTheme.FATIGUE_B;
-            drawBar(g, rightX, by, colW, true, FATIGUE.shown, FATIGUE.shown, a, b, critical ? 1 : 0, 0, 2.6f, 0);
+            drawBar(g, rightX, by, colW, true, FATIGUE.shown, FATIGUE.shown, a, b, critical ? 1 : 0, FATIGUE.heal(), 2.6f, 0);
             iconRight(g, Icons.FATIGUE, rightX + colW, by, critical ? Gfx.mix(SystemTheme.DANGER, 0xFFFFFFFF, pulse * 0.4f) : SystemTheme.FATIGUE_B, critical ? pulse : 0);
             barText(g, Math.round(d.exhaustion()) + "%", rightX + 4, by, critical ? 0xFFFFD6D6 : SystemTheme.TEXT, 0f);
             Gfx.setAlpha(old);

@@ -61,12 +61,12 @@ public final class SkillBar {
 
         for (int i = 0; i < SkillData.SLOTS; i++) {
             float x = x0 + i * (SIZE + GAP);
-            drawSlot(g, i, x, y, sys, partial);
+            drawSlot(g, i, x, y, partial);
         }
         Gfx.setAlpha(old);
     }
 
-    private static void drawSlot(GuiGraphics g, int i, float x, float y, SystemData sys, float partial) {
+    private static void drawSlot(GuiGraphics g, int i, float x, float y, float partial) {
         Skill s = ClientSkills.slot(i);
         String key = SkillClientEvents.SLOT_KEYS[i].getTranslatedKeyMessage().getString();
         if (key.length() > 3) key = key.substring(0, 3);
@@ -85,8 +85,10 @@ public final class SkillBar {
         boolean cooling = cd > 0 && !recast;
         if (wasCooling[i] && !cooling) readyAt[i] = Anim.now();
         wasCooling[i] = cooling;
-        float mana = com.beyondsolo.rune.Runes.manaCost(com.beyondsolo.client.rune.RuneClient.data(), s, level);
-        boolean noMana = !recast && sys.mana() < mana && !Minecraft.getInstance().player.isCreative();
+        // what it costs: mana, or for a martial skill the fatigue it adds (a cast that would make you collapse is refused)
+        boolean martial = s.martial();
+        float cost = ClientSkills.cost(Minecraft.getInstance().player, s, level);
+        boolean cantPay = !recast && !ClientSkills.affords(Minecraft.getInstance().player, s, level);
 
         float cast = 1 - Anim.outCubic(Anim.progress(castAt[i], 0.35f));
         float ready = 1 - Anim.progress(readyAt[i], 0.7f);
@@ -102,9 +104,9 @@ public final class SkillBar {
         int color = Gfx.opaque(s.color());
         float energy = Math.max(cast, ready);
         Shapes.box(x, y, SIZE, SIZE).radius(6).fillV(0xE0122038, 0xE0060C18)
-                .border(0.8f, noMana ? 0xFF4A6BC8 : Gfx.alpha(color, cooling ? 0.4f : 0.9f), Gfx.alpha(color, 0.3f))
+                .border(0.8f, cantPay ? (martial ? SystemTheme.FATIGUE_B : 0xFF4A6BC8) : Gfx.alpha(color, cooling ? 0.4f : 0.9f), Gfx.alpha(color, 0.3f))
                 .glow(3 + 6 * energy, Gfx.alpha(color, (cooling ? 0.05f : 0.2f) + 0.6f * energy)).draw(g);
-        float iconAlpha = cooling || noMana ? 0.45f : 1f;
+        float iconAlpha = cooling || cantPay ? 0.45f : 1f;
         float oldA = Gfx.fade(iconAlpha);
         Shapes.icon(SkillIcons.of(s), cx, cy, SIZE * 0.72f).fillV(Gfx.mix(color, 0xFFFFFFFF, 0.75f), Gfx.mix(color, 0xFFFFFFFF, 0.25f))
                 .glow(1.5f + 3 * energy, Gfx.alpha(color, 0.6f)).draw(g);
@@ -137,11 +139,12 @@ public final class SkillBar {
         }
         g.pose().popPose();
 
-        // key, level and mana cost
+        // key, level and the cost it can't pay
         Ui.keycap(g, x - 2, y - 5, 7, key, color);
         SysFont.draw(g, String.valueOf(level), x + SIZE - 1.5f, y + SIZE - 6.5f, 5.5f, Gfx.mix(color, 0xFFFFFFFF, 0.6f), true, 1f);
-        if (noMana) {
-            SysFont.draw(g, String.valueOf(Math.round(mana)), x + SIZE + 1, y - 4.5f, 5.5f, 0xFF7FA0FF, true, 1f);
+        if (cantPay) {
+            String text = martial ? com.beyondsolo.skill.SkillActions.f(cost) + "%" : String.valueOf(Math.round(cost));
+            SysFont.draw(g, text, x + SIZE + 1, y - 4.5f, 5.5f, martial ? SystemTheme.FATIGUE_B : 0xFF7FA0FF, true, 1f);
         }
     }
 

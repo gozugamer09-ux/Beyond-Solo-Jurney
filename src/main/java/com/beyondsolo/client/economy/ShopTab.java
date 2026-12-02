@@ -606,6 +606,12 @@ public class ShopTab implements SystemTab {
         return false;
     }
 
+    /** Opens on what the System buys (the association hall's exchange). */
+    public static void sellSide() {
+        selling = true;
+        chosenSlot = -1;
+    }
+
     /** For the UI test driver. */
     public static void show(boolean sell, ShopCatalog.Category cat, String entry) {
         selling = sell;

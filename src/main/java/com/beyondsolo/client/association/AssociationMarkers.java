@@ -1,6 +1,7 @@
 package com.beyondsolo.client.association;
 
 import com.beyondsolo.association.AssociationNpc;
+import com.beyondsolo.association.Desk;
 import com.beyondsolo.client.ClientConfig;
 import com.beyondsolo.client.SystemTheme;
 import com.beyondsolo.client.combat.WorldProjector;
@@ -21,8 +22,9 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Locale;
 
 /**
- * The marks over the association's people: the officer's seal in steel blue and the broker's coins in violet, with
- * their name and what they do once the hunter is close. Drawn like the villagers' request markers.
+ * The marks over the association's people: the officer's seal in steel blue (in the hall, each desk's own mark) and
+ * the broker's coins in violet, with their name and what they do once the hunter is close. Drawn like the villagers'
+ * request markers.
  */
 public final class AssociationMarkers {
     private static final double REACH = 26;
@@ -48,8 +50,9 @@ public final class AssociationMarkers {
     private static void marker(GuiGraphics g, float x, float y, float s, float a, AssociationNpc npc, double dist) {
         float old = Gfx.fade(a);
         boolean broker = npc.role() == AssociationNpc.Role.BROKER;
+        Desk desk = npc.desk();
         int color = broker ? AssociationWindow.VIOLET : AssociationWindow.STEEL;
-        ResourceLocation icon = broker ? Icons.COINS : Icons.SEAL;
+        ResourceLocation icon = icon(desk);
         y += (float) Math.sin(Anim.now() * 2.1 + npc.getId()) * 1.8f * s;
         float r = 7.5f * s;
         float pulse = Anim.pulse(1.8f);
@@ -79,19 +82,33 @@ public final class AssociationMarkers {
                     .border(0.7f, Gfx.alpha(color, 0.6f)).draw(g);
             SysFont.draw(g, name, x, SysFont.centerY(ny, 11, 7f), 7f, Gfx.mix(color, 0xFFFFFFFF, 0.7f), true, 0.5f);
             // the role on a dark tag of its own, so it reads against a bright sky too
-            String role = Component.translatable(broker ? "ui.beyondsolo.association.broker.role" : "ui.beyondsolo.association.officer")
+            String role = Component.translatable(broker ? "ui.beyondsolo.association.broker.role"
+                    : desk == Desk.OFFICE ? "ui.beyondsolo.association.officer" : "ui.beyondsolo.association.desk." + desk.id())
                     .getString().toUpperCase(Locale.ROOT);
             float rw = SysFont.spacedWidth(role, 4.6f, true, 1f) + 10;
             Shapes.pill(x - rw / 2f, ny + 12.5f, rw, 8).fillV(Gfx.alpha(Gfx.mix(0xFF0C1830, color, 0.25f), 0.88f), Gfx.alpha(0xFF060C1A, 0.88f))
                     .border(0.6f, Gfx.alpha(color, 0.75f)).draw(g);
             SysFont.spaced(g, role, x, SysFont.centerY(ny + 12.5f, 8, 4.6f), 4.6f, Gfx.mix(color, 0xFFFFFFFF, 0.6f), true, 1f, 0.5f);
-            String hint = Component.translatable(broker ? "npc.beyondsolo.association.hint.broker" : "npc.beyondsolo.association.hint.officer").getString();
+            String hint = Component.translatable(broker ? "npc.beyondsolo.association.hint.broker"
+                    : desk == Desk.OFFICE ? "npc.beyondsolo.association.hint.officer" : "npc.beyondsolo.association.hint." + desk.id()).getString();
             float hw = SysFont.width(hint, 6f, false) + 10;
             Shapes.pill(x - hw / 2f, y + r + 5, hw, 9).fill(Gfx.alpha(0xFF060C1A, 0.7f)).draw(g);
             SysFont.draw(g, hint, x, SysFont.centerY(y + r + 5, 9, 6f), 6f, Gfx.mix(color, 0xFFFFFFFF, 0.5f), false, 0.5f);
             Gfx.setAlpha(o2);
         }
         Gfx.setAlpha(old);
+    }
+
+    /** Each desk's mark: the hall's rooms their tab's, the whole office the seal, the broker coins. */
+    static ResourceLocation icon(Desk desk) {
+        return switch (desk) {
+            case BROKER -> Icons.COINS;
+            case REGISTRY -> Icons.ID_CARD;
+            case DISPATCH -> Icons.HANDSHAKE;
+            case GUILDS -> Icons.CROWN;
+            case EXCHANGE -> Icons.STOREFRONT;
+            default -> Icons.SEAL;
+        };
     }
 
     private AssociationMarkers() {}

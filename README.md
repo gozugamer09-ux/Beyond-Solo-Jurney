@@ -19,8 +19,14 @@ A Minecraft 1.21.1 NeoForge mod and modpack: an RPG "System" with ranks, stats, 
   unbreakable and far beyond anything else in the game.
 - **Random first spawn.** New players wake up 800-3000 blocks from world spawn; friends who join after the first
   player land right beside them. Once the System is theirs it gives them one objective: find a village.
-- **Evaluation Zone.** Villages (plains, desert, savanna, snowy, taiga) can generate a small stone pavilion with an
-  Evaluation Crystal: a shard of light floating over a magic circle. Touch it and stay close while it scans you
+- **The Hunter Association's hall.** Villages (plains, desert, savanna, snowy, taiga) are built round the Hunter
+  Association's hall: a white-and-slate building with a columned portico, its own plaza, bell and streets, and the
+  Evaluation Crystal on a dais under a glass dome in the middle. Everyone the association keeps works inside, each at
+  a desk of their own: reception (contracts and gate permits) in the lobby, the exchange (buying what hunters bring
+  back, selling supplies) and dispatch (porters and hunters for hire) either side of it, the registry (the rank exam,
+  standing, the national hunters) and guild relations (the great guilds' offers) in the wings, and the gate broker in
+  a dim back room with a door of its own. Worlds from before keep their small open-air pavilion.
+- **Evaluation.** The Evaluation Crystal is a shard of light floating over a magic circle. Touch it and stay close while it scans you
   (5 seconds), then the reveal plays on your screen: the **rank (E to S)** is rolled and stamped in, then the
   **class** (Warrior, Assassin, Mage, Guardian, Healer, Ranger), then your starting stats. The crystal itself puts
   on a show for everyone nearby and takes the colour of your rank. Higher ranks start with more bonus stats and get
@@ -117,7 +123,7 @@ nearest crystal if there is one), `/system awaken [rank] [class]` (same result, 
 `/system gate spawn [rank] [realm|any] [shape]` (a gate in front of you), `/system gate enter|info|boss|wake|kill|exit`.
 
 Config: `config/beyondsolo-common.toml` (`awakening.required` turns the trial off so players start with
-the System, spawn distance, Evaluation Zone weight, announcing evaluations in chat, XP,
+the System, spawn distance, the old open-air Evaluation Zone's weight, announcing evaluations in chat, XP,
 exhaustion rates, mob element buildup) and `config/beyondsolo-client.toml` (pop-up mode, stay-open pop-ups, HUD,
 sounds, System typeface on or off, damage numbers, enemy meters, screen tints).
 

@@ -1,11 +1,19 @@
 package com.beyondsolo.client.skill;
 
+import com.beyondsolo.client.ClientSystemData;
+import com.beyondsolo.client.rune.RuneClient;
+import com.beyondsolo.combat.ModAttributes;
 import com.beyondsolo.registry.ModAttachments;
+import com.beyondsolo.rune.RuneData;
+import com.beyondsolo.rune.Runes;
 import com.beyondsolo.skill.Skill;
 import com.beyondsolo.skill.SkillData;
 import com.beyondsolo.skill.Skills;
+import com.beyondsolo.system.Exhaustion;
+import com.beyondsolo.system.SystemData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -62,6 +70,24 @@ public final class ClientSkills {
 
     public static boolean hasBuff(String key) {
         return data.hasBuff(key, gameTime());
+    }
+
+    /**
+     * What a cast of the skill costs the player now, as the server will charge it: its mana, or for a martial skill the
+     * fatigue it adds once their resistance and a fighter's endurance have had their say.
+     */
+    public static float cost(Player p, Skill s, int level) {
+        RuneData runes = RuneClient.data();
+        if (s.martial()) return Exhaustion.felt(p, ClientSystemData.get(), Runes.fatigueCost(runes, s));
+        return Runes.manaCost(runes, s, level) * ModAttributes.manaFactor(p);
+    }
+
+    /** True if the player can pay that cost now: the mana is there, or the fatigue would not make them collapse. */
+    public static boolean affords(Player p, Skill s, int level) {
+        if (p.isCreative()) return true;
+        SystemData d = ClientSystemData.get();
+        float cost = cost(p, s, level);
+        return s.martial() ? d.exhaustion() + cost < 100 : d.mana() >= cost;
     }
 
     private ClientSkills() {}

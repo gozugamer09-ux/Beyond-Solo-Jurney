@@ -17,6 +17,7 @@ import com.beyondsolo.rune.Engraving;
 import com.beyondsolo.rune.Runes;
 import com.beyondsolo.skill.Skill;
 import com.beyondsolo.skill.SkillActions;
+import com.beyondsolo.system.Exhaustion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -213,9 +214,18 @@ public class RuneEngraveScreen extends Screen {
                 stat(g, sx, y + 9, Icons.HOURGLASS, before, after, light);
             }
             case THRIFT -> {
-                before = SkillActions.f(Runes.manaCost(runes, s, level));
-                after = SkillActions.f(s.manaCost(level) * engraving.mana);
-                stat(g, sx, y + 9, Icons.DROP, before, after, light);
+                if (s.martial()) {
+                    // a martial skill spares breath instead: its fatigue as this player feels it
+                    var p = Minecraft.getInstance().player;
+                    var sys = ClientSystemData.get();
+                    before = SkillActions.f(Exhaustion.felt(p, sys, Runes.fatigueCost(runes, s))) + "%";
+                    after = SkillActions.f(Exhaustion.felt(p, sys, s.fatigueCost() * engraving.mana)) + "%";
+                    stat(g, sx, y + 9, Icons.FATIGUE, before, after, light);
+                } else {
+                    before = SkillActions.f(Runes.manaCost(runes, s, level));
+                    after = SkillActions.f(s.manaCost(level) * engraving.mana);
+                    stat(g, sx, y + 9, Icons.DROP, before, after, light);
+                }
             }
             case MIGHT -> {
                 before = old == Engraving.MIGHT ? "×" + SkillActions.f(Engraving.MIGHT.damage) : "×1";

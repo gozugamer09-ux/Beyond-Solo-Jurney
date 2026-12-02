@@ -326,6 +326,16 @@ public final class Runes {
         return e == null ? cost : cost * e.mana;
     }
 
+    /** A martial skill's fatigue cost for this player, engraving included (Thrift spares breath as it spares mana). */
+    public static float fatigueCost(Player p, Skill s) {
+        return fatigueCost(data(p), s);
+    }
+
+    public static float fatigueCost(RuneData data, Skill s) {
+        Engraving e = data.engraving(s.path());
+        return e == null ? s.fatigueCost() : s.fatigueCost() * e.mana;
+    }
+
     /** A skill's cooldown for this player in ticks, engraving and skill haste (armor sets) included. */
     public static int cooldown(Player p, Skill s, int level) {
         int cd = cooldown(data(p), s, level);

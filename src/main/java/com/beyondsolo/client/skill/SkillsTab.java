@@ -16,6 +16,7 @@ import com.beyondsolo.skill.SkillActions;
 import com.beyondsolo.skill.SkillData;
 import com.beyondsolo.skill.Skills;
 import com.beyondsolo.system.SystemData;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -252,9 +253,15 @@ public class SkillsTab implements SystemTab {
             float sy = y + h - 18;
             float sx = px;
             var runes = com.beyondsolo.client.rune.RuneClient.data();
-            float mana = have ? com.beyondsolo.rune.Runes.manaCost(runes, s, level) : s.manaCost(level);
             int cooldown = have ? com.beyondsolo.rune.Runes.cooldown(runes, s, level) : s.cooldown(level);
-            sx += stat(g, sx, sy, Icons.DROP, Component.translatable("skills.beyondsolo.mana", SkillActions.f(mana)).getString(), 0xFF62D4FF) + 6;
+            if (s.martial()) {
+                // a martial skill tires instead: what it adds to this player's fatigue bar
+                float fatigue = ClientSkills.cost(Minecraft.getInstance().player, s, level);
+                sx += stat(g, sx, sy, Icons.FATIGUE, Component.translatable("skills.beyondsolo.fatigue", SkillActions.f(fatigue)).getString(), SystemTheme.FATIGUE_B) + 6;
+            } else {
+                float mana = have ? com.beyondsolo.rune.Runes.manaCost(runes, s, level) : s.manaCost(level);
+                sx += stat(g, sx, sy, Icons.DROP, Component.translatable("skills.beyondsolo.mana", SkillActions.f(mana)).getString(), 0xFF62D4FF) + 6;
+            }
             sx += stat(g, sx, sy, Icons.HOURGLASS, Component.translatable("skills.beyondsolo.cooldown", SkillActions.f(cooldown / 20f)).getString(), SystemTheme.TEXT_SOFT) + 6;
             if (have) {
                 float left = ClientSkills.cooldownSeconds(s, 0);

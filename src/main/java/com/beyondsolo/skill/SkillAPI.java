@@ -6,6 +6,7 @@ import com.beyondsolo.network.SkillFxPayload;
 import com.beyondsolo.network.SkillMomentPayload;
 import com.beyondsolo.network.SkillSyncPayload;
 import com.beyondsolo.registry.ModAttachments;
+import com.beyondsolo.system.Exhaustion;
 import com.beyondsolo.system.SystemAPI;
 import com.beyondsolo.system.SystemData;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,7 +28,7 @@ import java.util.List;
  * class changed.</p>
  */
 public final class SkillAPI {
-    /** Fatigue every cast adds (scaled by the player's exhaustion resistance like everything else). */
+    /** Fatigue a spell's cast adds (effort, so resistance and a fighter's endurance shrink it); martial skills add their own cost. */
     public static final float CAST_EXHAUSTION = 1.5f;
 
     public static SkillData get(Player player) {
@@ -216,8 +217,24 @@ public final class SkillAPI {
     }
 
     /**
-     * True if the skill could go off now: it is known and active, nothing stops the player, it is off cooldown and the
-     * mana is there. Spends nothing; says why to the player when it can't ({@link SkillWindup} asks before winding up).
+     * True if the player can pay for the skill now, and says why to the player when they can't: a spell needs its mana,
+     * a martial skill the breath (its fatigue must not make them collapse). Creative pays nothing.
+     */
+    private static boolean affords(ServerPlayer player, Skill skill, int level, SystemData sys) {
+        if (player.isCreative()) return true;
+        if (skill.martial()) {
+            if (!Exhaustion.wouldCollapse(player, sys, com.beyondsolo.rune.Runes.fatigueCost(player, skill))) return true;
+            refuse(player, skill, SkillMomentPayload.NO_BREATH);
+            return false;
+        }
+        if (sys.mana() >= com.beyondsolo.rune.Runes.manaCost(player, skill, level)) return true;
+        refuse(player, skill, SkillMomentPayload.NO_MANA);
+        return false;
+    }
+
+    /**
+     * True if the skill could go off now: it is known and active, nothing stops the player, it is off cooldown and they
+     * can pay for it. Spends nothing; says why to the player when it can't ({@link SkillWindup} asks before winding up).
      */
     static boolean ready(ServerPlayer player, Skill skill) {
         SkillData data = get(player);
@@ -232,15 +249,13 @@ public final class SkillAPI {
             refuse(player, skill, SkillMomentPayload.COOLDOWN);
             return false;
         }
-        float cost = player.isCreative() ? 0 : com.beyondsolo.rune.Runes.manaCost(player, skill, level);
-        if (sys.mana() < cost) {
-            refuse(player, skill, SkillMomentPayload.NO_MANA);
-            return false;
-        }
-        return true;
+        return affords(player, skill, level, sys);
     }
 
-    /** Casts a known active skill: checks state, cooldown and mana, runs it, then spends and starts the cooldown. */
+    /**
+     * Casts a known active skill: checks state, cooldown and cost, runs it, then pays (mana and a little fatigue for a
+     * spell, its fatigue for a martial skill) and starts the cooldown.
+     */
     public static boolean cast(ServerPlayer player, Skill skill) {
         SkillData data = get(player);
         SystemData sys = SystemAPI.get(player);
@@ -271,11 +286,10 @@ public final class SkillAPI {
             refuse(player, skill, SkillMomentPayload.COOLDOWN);
             return false;
         }
-        float cost = player.isCreative() ? 0 : com.beyondsolo.rune.Runes.manaCost(player, skill, level);
-        if (sys.mana() < cost) {
-            refuse(player, skill, SkillMomentPayload.NO_MANA);
-            return false;
-        }
+        if (!affords(player, skill, level, sys)) return false;
+        boolean pays = !player.isCreative();
+        float mana = pays ? com.beyondsolo.rune.Runes.manaCost(player, skill, level) : 0;
+        float fatigue = pays ? (skill.martial() ? com.beyondsolo.rune.Runes.fatigueCost(player, skill) : CAST_EXHAUSTION) : 0;
         if (NeoForge.EVENT_BUS.post(new SkillEvent.Cast(player, skill, level)).isCanceled()) {
             refuse(player, skill, SkillMomentPayload.BLOCKED);
             return false;
@@ -293,13 +307,17 @@ public final class SkillAPI {
             refuse(player, skill, SkillMomentPayload.NO_TARGET);
             return false;
         }
-        if (cost > 0) SystemAPI.consumeMana(player, cost);
+        if (mana > 0) SystemAPI.consumeMana(player, mana);
+        if (fatigue > 0) {
+            SystemAPI.exert(player, fatigue);
+            // the fatigue bar rises with the blow, not with the next second's update
+            if (skill.martial()) SystemAPI.sync(player);
+        }
         int cooldown = com.beyondsolo.rune.Runes.cooldown(player, skill, level);
         data.startCooldown(skill.path(), now, player.isCreative() ? Math.min(20, cooldown) : cooldown);
         player.swing(InteractionHand.MAIN_HAND, true);
         SkillFx.gesture(player, skill);
         if (skill.castCircle()) SkillFx.play(player, SkillFxPayload.Kind.CAST, skill.color(), 1.2f);
-        if (!player.isCreative()) SystemAPI.addExhaustion(player, CAST_EXHAUSTION);
         addProficiency(player, skill, 1);
         sync(player);
         SkillCombat.commit(player, skill);

@@ -19,7 +19,8 @@ import java.util.WeakHashMap;
 /**
  * Combat's share of the exhaustion meter (the meter and the collapse live in system/Exhaustion):
  * heavy weapons tire you faster per swing, light ones slower; heavy armor makes sprinting more tiring;
- * every combat roll costs a little. Exhaustion resistance (Hunter set, gear) shrinks all of it.
+ * every combat roll costs a little. It is all effort: exhaustion resistance (Hunter set, gear) shrinks it, and fighters
+ * feel half of it.
  */
 @EventBusSubscriber(modid = BeyondSolo.MOD_ID)
 public final class CombatExhaustion {
@@ -30,7 +31,7 @@ public final class CombatExhaustion {
         if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player)) return;
         if (player.getMainHandItem().getItem() instanceof SystemWeaponItem weapon && weapon.weight() != 1f) {
             // The System already charged a normal swing; add (or refund) the difference.
-            SystemAPI.addExhaustion(player, Config.EXHAUSTION_PER_ATTACK.get().floatValue() * (weapon.weight() - 1f));
+            SystemAPI.exert(player, Config.EXHAUSTION_PER_ATTACK.get().floatValue() * (weapon.weight() - 1f));
         }
     }
 
@@ -43,13 +44,13 @@ public final class CombatExhaustion {
         SPRINT_TICKS.remove(player);
         float weight = ArmorSets.weight(player);
         if (sprinted >= 10 && weight > 0) {
-            SystemAPI.addExhaustion(player, Config.EXHAUSTION_PER_SPRINT_SECOND.get().floatValue() * weight);
+            SystemAPI.exert(player, Config.EXHAUSTION_PER_SPRINT_SECOND.get().floatValue() * weight);
         }
     }
 
     /** Called by the Combat Roll hook when a player starts a roll. */
     public static void rolled(ServerPlayer player) {
-        SystemAPI.addExhaustion(player, Config.EXHAUSTION_PER_ROLL.get().floatValue());
+        SystemAPI.exert(player, Config.EXHAUSTION_PER_ROLL.get().floatValue());
         CombatFx.play(player, CombatFxPayload.Kind.ROLL, 0);
     }
 
