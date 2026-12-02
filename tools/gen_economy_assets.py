@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Generates the hunter economy's item art: the Hunter License sprite (32x32 pixel art), one per rank colour plus a
-blank card, and the item model that picks the sprite by the card's rank (item property "beyondsolo:rank",
+blank card (hunter_license_rank_<rank>.png), and the item model that picks the sprite by the card's rank (item property "beyondsolo:rank",
 0 = blank, 0.1 = E ... 0.6 = S; registered in client/economy/EconomyClientEvents).
 
 Run from the repo root:  python3 tools/gen_economy_assets.py
@@ -101,9 +101,13 @@ def main():
     overrides = []
     for i, (letter, color) in enumerate(RANKS.items()):
         name = f"hunter_license_{letter}"
-        card(color).save(f"{ITEM_TEX}/{name}.png")
+        # The texture is not called hunter_license_s: shader mods (Iris, OptiFine) take a texture named X_s or X_n
+        # next to an X for X's specular or normal map and leave it out of the atlas, so the S-rank card showed as a
+        # missing texture under a shader pack.
+        texture = f"hunter_license_rank_{letter}"
+        card(color).save(f"{ITEM_TEX}/{texture}.png")
         with open(f"{ITEM_MODEL}/{name}.json", "w") as f:
-            json.dump({"parent": "minecraft:item/generated", "textures": {"layer0": f"beyondsolo:item/{name}"}}, f, indent=2)
+            json.dump({"parent": "minecraft:item/generated", "textures": {"layer0": f"beyondsolo:item/{texture}"}}, f, indent=2)
             f.write("\n")
         overrides.append({"predicate": {"beyondsolo:rank": round((i + 1) / 10 - 0.001, 3)}, "model": f"beyondsolo:item/{name}"})
     with open(f"{ITEM_MODEL}/hunter_license.json", "w") as f:

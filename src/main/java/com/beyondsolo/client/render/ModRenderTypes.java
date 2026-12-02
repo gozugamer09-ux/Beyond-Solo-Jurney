@@ -13,7 +13,10 @@ import org.lwjgl.opengl.GL11;
 
 import java.util.function.Function;
 
-/** Render types for the mod's world effects. */
+/**
+ * Render types for the mod's world effects. Those drawn with the mod's own shaders (and the glows) come from
+ * {@link LateFx#create}: under a shader pack they are drawn after the pack's last pass, looking as they do without one.
+ */
 public final class ModRenderTypes {
     /** Flat-coloured, see-through triangles: the faces of a crystal. Draw far faces first. */
     public static final RenderType CRYSTAL = RenderType.create("beyondsolo_crystal",
@@ -24,40 +27,49 @@ public final class ModRenderTypes {
                     .setCullState(RenderStateShard.NO_CULL)
                     .createCompositeState(false));
 
+    /**
+     * {@link #CRYSTAL} for what hangs in a dimension's own sky (the Penalty Zone's black sun): under a shader pack it is
+     * drawn with the rest of the sky after the pack's last pass ({@link LateFx}), where the crystal faces of a thing
+     * standing in the world are left to the pack.
+     */
+    public static final RenderType SKY_DISC = LateFx.create("beyondsolo_sky_disc",
+            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES, 1536,
+            RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.RENDERTYPE_LIGHTNING_SHADER)
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(RenderStateShard.NO_CULL));
+
     /** Flat-coloured triangles added to the scene as light: glows and halos. */
-    public static final RenderType CRYSTAL_GLOW = RenderType.create("beyondsolo_crystal_glow",
-            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES, 1536, false, false,
+    public static final RenderType CRYSTAL_GLOW = LateFx.create("beyondsolo_crystal_glow",
+            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES, 1536,
             RenderType.CompositeState.builder()
                     .setShaderState(RenderStateShard.RENDERTYPE_LIGHTNING_SHADER)
                     .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .setCullState(RenderStateShard.NO_CULL)
-                    .createCompositeState(false));
+                    .setCullState(RenderStateShard.NO_CULL));
 
-    private static final Function<ResourceLocation, RenderType> LIGHT_TEXTURE = Util.memoize(texture -> RenderType.create("beyondsolo_light_texture",
-            DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
+    private static final Function<ResourceLocation, RenderType> LIGHT_TEXTURE = Util.memoize(texture -> LateFx.create("beyondsolo_light_texture",
+            DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536,
             RenderType.CompositeState.builder()
                     .setShaderState(new RenderStateShard.ShaderStateShard(ModShaders::light))
                     .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
                     .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .setCullState(RenderStateShard.NO_CULL)
-                    .createCompositeState(false)));
+                    .setCullState(RenderStateShard.NO_CULL)));
 
     /** A white-on-transparent texture added to the scene as light and tinted by the vertex colour: magic circles, soft glows. */
     public static RenderType lightTexture(ResourceLocation texture) {
         return LIGHT_TEXTURE.apply(texture);
     }
 
-    private static final Function<ResourceLocation, RenderType> SOFT_TEXTURE = Util.memoize(texture -> RenderType.create("beyondsolo_soft_texture",
-            DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
+    private static final Function<ResourceLocation, RenderType> SOFT_TEXTURE = Util.memoize(texture -> LateFx.create("beyondsolo_soft_texture",
+            DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536,
             RenderType.CompositeState.builder()
                     .setShaderState(new RenderStateShard.ShaderStateShard(ModShaders::light))
                     .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .setCullState(RenderStateShard.NO_CULL)
-                    .createCompositeState(false)));
+                    .setCullState(RenderStateShard.NO_CULL)));
 
     /**
      * Like {@link #lightTexture}, but blended over the scene instead of added to it: smoke and dust, which hide what
@@ -77,15 +89,14 @@ public final class ModRenderTypes {
         RenderSystem.defaultBlendFunc();
     });
 
-    private static final Function<ResourceLocation, RenderType> ENERGY = Util.memoize(texture -> RenderType.create("beyondsolo_energy",
-            DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
+    private static final Function<ResourceLocation, RenderType> ENERGY = Util.memoize(texture -> LateFx.create("beyondsolo_energy",
+            DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536,
             RenderType.CompositeState.builder()
                     .setShaderState(new RenderStateShard.ShaderStateShard(ModShaders::energy))
                     .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
                     .setTransparencyState(PREMULTIPLIED)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .setCullState(RenderStateShard.NO_CULL)
-                    .createCompositeState(false)));
+                    .setCullState(RenderStateShard.NO_CULL)));
 
     /**
      * The skin of a skill effect (a blade, a beam, an orb): the texture's red channel is heat, light that runs from the
@@ -96,15 +107,14 @@ public final class ModRenderTypes {
         return ENERGY.apply(texture);
     }
 
-    private static final Function<ResourceLocation, RenderType> FLAME = Util.memoize(texture -> RenderType.create("beyondsolo_flame",
-            DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS, 1536, false, false,
+    private static final Function<ResourceLocation, RenderType> FLAME = Util.memoize(texture -> LateFx.create("beyondsolo_flame",
+            DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS, 1536,
             RenderType.CompositeState.builder()
                     .setShaderState(new RenderStateShard.ShaderStateShard(ModShaders::flame))
                     .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
                     .setTransparencyState(PREMULTIPLIED)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .setCullState(RenderStateShard.NO_CULL)
-                    .createCompositeState(false)));
+                    .setCullState(RenderStateShard.NO_CULL)));
 
     /**
      * Flame standing on a figure's outline: a curtain whose u runs along the outline and whose v runs from its foot (0)
@@ -129,8 +139,8 @@ public final class ModRenderTypes {
     private static final RenderStateShard.LayeringStateShard PASS_DEPTH = new RenderStateShard.LayeringStateShard("beyondsolo_pass_depth",
             () -> RenderSystem.depthFunc(GL11.GL_ALWAYS), () -> RenderSystem.depthFunc(GL11.GL_LEQUAL));
 
-    private static final Function<ResourceLocation, RenderType> LIGHT_THROUGH =Util.memoize(texture -> RenderType.create("beyondsolo_light_through",
-            DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
+    private static final Function<ResourceLocation, RenderType> LIGHT_THROUGH = Util.memoize(texture -> LateFx.create("beyondsolo_light_through",
+            DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536,
             RenderType.CompositeState.builder()
                     .setShaderState(new RenderStateShard.ShaderStateShard(ModShaders::light))
                     .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
@@ -138,8 +148,7 @@ public final class ModRenderTypes {
                     .setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
                     .setLayeringState(PASS_DEPTH)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .setCullState(RenderStateShard.NO_CULL)
-                    .createCompositeState(false)));
+                    .setCullState(RenderStateShard.NO_CULL)));
 
     /** Like {@link #lightTexture}, but seen through everything: what Pulse Scan shows inside the rock. */
     public static RenderType lightThroughWalls(ResourceLocation texture) {

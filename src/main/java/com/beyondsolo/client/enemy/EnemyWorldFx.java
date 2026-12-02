@@ -7,6 +7,7 @@ import com.beyondsolo.enemy.Affinity;
 import com.beyondsolo.enemy.EnemyTraits;
 import com.beyondsolo.enemy.Variant;
 import com.beyondsolo.network.EnemyFxPayload;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
@@ -63,7 +64,7 @@ public final class EnemyWorldFx {
     public static void render(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = now(partial);
         boolean any = false;

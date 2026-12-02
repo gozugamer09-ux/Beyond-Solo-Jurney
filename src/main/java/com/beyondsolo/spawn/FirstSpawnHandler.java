@@ -114,7 +114,17 @@ public final class FirstSpawnHandler {
         return spot;
     }
 
-    /** Picks a random dry surface spot between the configured min and max distance from world spawn. */
+    /** How many tries {@link #findRandomSpawn} gives to lowland before it takes any dry spot. */
+    static final int LOWLAND_TRIES = 16;
+    /** Higher than this over sea level is the mountains, not a first landing (while lowland is still being tried). */
+    static final int LOWLAND_HEIGHT = 64;
+
+    /**
+     * Picks a random dry surface spot between the configured min and max distance from world spawn. Lowland first: a
+     * bare peak far above the trees is a cruel start (terrain mods like Tectonic make the mountains much higher and
+     * commoner), so the first {@value #LOWLAND_TRIES} tries pass over mountain biomes and anything more than
+     * {@value #LOWLAND_HEIGHT} blocks over the sea; after that any dry spot will do.
+     */
     public static BlockPos findRandomSpawn(ServerLevel level, RandomSource random) {
         BlockPos center = level.getSharedSpawnPos();
         int min = Config.RANDOM_SPAWN_MIN.get();
@@ -129,6 +139,8 @@ public final class FirstSpawnHandler {
             // Biome check is cheap (no chunk generation), so filter out water first.
             Holder<Biome> biome = level.getBiome(new BlockPos(x, level.getSeaLevel(), z));
             if (biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_DEEP_OCEAN) || biome.is(BiomeTags.IS_RIVER)) continue;
+            // so is the height the terrain noise gives, and the biome up there: no chunk made for a peak passed over
+            if (attempt < LOWLAND_TRIES && !lowland(level, x, z)) continue;
 
             level.getChunk(x >> 4, z >> 4); // generate it
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
@@ -141,6 +153,13 @@ public final class FirstSpawnHandler {
         }
         BeyondSolo.LOGGER.warn("Could not find a random spawn spot, using world spawn");
         return null;
+    }
+
+    /** Whether the land at x, z is low enough for a first landing, judged from the terrain noise alone. */
+    static boolean lowland(ServerLevel level, int x, int z) {
+        int y = level.getChunkSource().getGenerator().getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level,
+                level.getChunkSource().randomState());
+        return y <= level.getSeaLevel() + LOWLAND_HEIGHT && !level.getBiome(new BlockPos(x, y, z)).is(BiomeTags.IS_MOUNTAIN);
     }
 
     @SubscribeEvent

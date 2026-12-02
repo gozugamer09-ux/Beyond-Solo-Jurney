@@ -9,6 +9,7 @@ import com.beyondsolo.client.render.ModRenderTypes;
 import com.beyondsolo.gate.GateBlockEntity;
 import com.beyondsolo.network.GateSensePayload;
 import com.beyondsolo.system.PlayerRank;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -187,7 +188,7 @@ public final class BreakWorldFx {
         if (mc.level == null) return;
         BreakClient.Sensed sensed = BreakClient.sensed();
         if (MOMENTS.isEmpty() && sensed == null) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float t = now(partial);
         Iterator<Moment> it = MOMENTS.iterator();
@@ -276,7 +277,8 @@ public final class BreakWorldFx {
         float age = s.age();
         float out = Mth.clamp((s.seconds() - age) / 2f, 0, 1);
         if (out <= 0.01f) return;
-        double far = Math.max(48, RenderSystem.getShaderFogEnd() * 0.7);
+        // (Distant Horizons turns the fog off by pushing it out to 10^19 blocks: the view distance still holds)
+        double far = Math.max(48, Math.min(RenderSystem.getShaderFogEnd(), Minecraft.getInstance().gameRenderer.getRenderDistance()) * 0.7);
         for (GateSensePayload.Entry e : s.gates()) {
             Vec3 base = Vec3.atBottomCenterOf(e.pos());
             Vec3 rel = base.subtract(cam);

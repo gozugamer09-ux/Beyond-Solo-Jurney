@@ -2,6 +2,7 @@ package com.beyondsolo.client.skill;
 
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.client.render.ModRenderTypes;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
@@ -461,7 +462,7 @@ public final class FxParticles {
     public static void render(PoseStack pose, Camera camera, float partial) {
         if (ALIVE.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         Vector3f left = camera.getLeftVector(), up = camera.getUpVector();
         Matrix4f m = pose.last().pose();

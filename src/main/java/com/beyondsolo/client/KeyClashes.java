@@ -27,9 +27,12 @@ import java.util.Set;
  * key that still sits on its own default, fires in game and shares a System key moves to a free one, and the player is
  * told where it went.
  *
- * <p>Minecraft's own keys and the System's never move. A key moves only once ({@link ClientConfig#KEYS_MOVED}), so one
- * the player binds back stays where they put it, and a key the player chose themselves (not its default) is left
- * alone; a mod added to the pack later is sorted out the first game it is there.</p>
+ * <p>Minecraft's own keys and the System's never move. Nor does the roll (Combat Roll, the hunter's dodge): Iris puts
+ * "reload shaders" on R too, and a stall to reload the shader pack on every dodge is no way to fight. Nor do the keys
+ * moved before: a mod added later (Iris, "toggle shaders" on K) moves off the key the player was told Curios went to,
+ * not the other way round. A key moves only once ({@link ClientConfig#KEYS_MOVED}), so one the player binds back stays
+ * where they put it, and a key the player chose themselves (not its default) is left alone; a mod added to the pack
+ * later is sorted out the first game it is there.</p>
  */
 public final class KeyClashes {
     /** Free keys to move a clashing key to, in order (each is used only if no key at all is on it). */
@@ -38,6 +41,8 @@ public final class KeyClashes {
             GLFW.GLFW_KEY_BACKSLASH, GLFW.GLFW_KEY_HOME, GLFW.GLFW_KEY_END, GLFW.GLFW_KEY_PAGE_UP, GLFW.GLFW_KEY_PAGE_DOWN,
             GLFW.GLFW_KEY_INSERT};
     private static final String MINE = "key.beyondsolo.";
+    /** Other mods' keys that are as much the game's own as the System's: the roll is the hunter's dodge. */
+    private static final Set<String> PLAY = Set.of("keybinds.combat_roll.roll");
 
     private static boolean checked;
 
@@ -49,8 +54,8 @@ public final class KeyClashes {
         List<String> done = new ArrayList<>(ClientConfig.KEYS_MOVED.get());
         List<Component> lines = new ArrayList<>();
         for (KeyMapping other : mc.options.keyMappings) {
-            if (minecrafts.contains(other) || other.getName().startsWith(MINE) || other.isUnbound() || !other.isDefault()
-                    || done.contains(other.getName()) || !firesInGame(other) || !clashes(mc, other)) {
+            if (minecrafts.contains(other) || other.getName().startsWith(MINE) || PLAY.contains(other.getName()) || other.isUnbound()
+                    || !other.isDefault() || done.contains(other.getName()) || !firesInGame(other) || !clashes(mc, other, done)) {
                 continue;
             }
             InputConstants.Key to = free(mc);
@@ -60,7 +65,7 @@ public final class KeyClashes {
             done.add(other.getName());
             lines.add(Component.translatable("message.beyondsolo.key_moved", Component.translatable(other.getName()),
                     was.copy().withStyle(ChatFormatting.GRAY), other.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.AQUA)));
-            BeyondSolo.LOGGER.info("Moved {} off a key the System uses: {} -> {}", other.getName(), was.getString(), to.getName());
+            BeyondSolo.LOGGER.info("Moved {} off a key that stays (the System's, the roll or one moved before): {} -> {}", other.getName(), was.getString(), to.getName());
         }
         if (lines.isEmpty()) return;
         ClientConfig.KEYS_MOVED.set(List.copyOf(done));
@@ -95,11 +100,14 @@ public final class KeyClashes {
         return key.getKeyConflictContext().isActive();
     }
 
-    /** Whether one of the System's keys is on the same key, with the same modifier, as this one. */
-    private static boolean clashes(Minecraft mc, KeyMapping other) {
-        for (KeyMapping mine : mc.options.keyMappings) {
-            if (mine.getName().startsWith(MINE) && !mine.isUnbound() && mine.getKey().equals(other.getKey())
-                    && mine.getKeyModifier() == other.getKeyModifier()) {
+    /**
+     * Whether a key that stays (the System's, the roll, or one moved before: {@code done}) is on the same key, with the
+     * same modifier, as this one.
+     */
+    private static boolean clashes(Minecraft mc, KeyMapping other, List<String> done) {
+        for (KeyMapping stays : mc.options.keyMappings) {
+            if (stays != other && (stays.getName().startsWith(MINE) || PLAY.contains(stays.getName()) || done.contains(stays.getName()))
+                    && !stays.isUnbound() && stays.getKey().equals(other.getKey()) && stays.getKeyModifier() == other.getKeyModifier()) {
                 return true;
             }
         }

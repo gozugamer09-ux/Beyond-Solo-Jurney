@@ -10,6 +10,7 @@ import com.beyondsolo.shadow.ShadowForm;
 import com.beyondsolo.shadow.ShadowLook;
 import com.beyondsolo.shadow.ShadowService;
 import com.beyondsolo.shadow.SoulAim;
+import com.beyondsolo.client.render.LateFx;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
@@ -307,7 +308,7 @@ public final class ShadowWorldFx {
     public static void render(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || (SOULS.isEmpty() && ACTIVE.isEmpty())) return;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = now(partial);
 
