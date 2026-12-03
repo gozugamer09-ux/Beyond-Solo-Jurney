@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
@@ -85,6 +86,27 @@ public final class SkillClientEvents {
         @SubscribeEvent
         static void hideModelUnderBell(GeoRenderEvent.Entity.Pre event) {
             if (event.getEntity() instanceof LivingEntity e && SkillWorldFx.hidden(e, event.getPartialTick())) event.setCanceled(true);
+        }
+
+        /** A creature swung round by a juggernaut is drawn lying along its circle; last, so that nothing cancels its drawing after it is turned. */
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        static void tiltSwung(RenderLivingEvent.Pre<?, ?> event) {
+            WarriorPathFx.tilt(event.getEntity(), event.getPoseStack(), event.getPartialTick());
+        }
+
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        static void untiltSwung(RenderLivingEvent.Post<?, ?> event) {
+            WarriorPathFx.untilt(event.getEntity(), event.getPoseStack());
+        }
+
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        static void tiltSwungModel(GeoRenderEvent.Entity.Pre event) {
+            WarriorPathFx.tilt(event.getEntity(), event.getPoseStack(), event.getPartialTick());
+        }
+
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        static void untiltSwungModel(GeoRenderEvent.Entity.Post event) {
+            WarriorPathFx.untilt(event.getEntity(), event.getPoseStack());
         }
 
         @SubscribeEvent

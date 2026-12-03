@@ -136,7 +136,7 @@ public final class WarriorPathGameTests {
     public static void warriorSubclassSkillsCastAndHit(GameTestHelper helper) {
         List<Skill> queue = new ArrayList<>();
         for (Subclass sub : WARRIORS) for (Skill s : Skills.forSubclass(sub)) if (s.isActive() && !s.advanced()) queue.add(s);
-        helper.assertTrue(queue.size() == 35, "35 new warrior subclass actives, found " + queue.size());
+        helper.assertTrue(queue.size() == 40, "40 new warrior subclass actives, found " + queue.size());
         castNext(helper, queue, 0, new ArrayList<>());
     }
 
@@ -157,7 +157,11 @@ public final class WarriorPathGameTests {
                 || s == WarriorPath.STONE_SKIN || s == WarriorPath.BULWARK_TAUNT;
         // leaps land late for a player that never moves, and End of Ages gathers for a while
         boolean slow = s == WarriorPath.FALLING_PETAL || s == WarriorPath.MOUNTAINFALL || s == WarriorPath.END_OF_AGES;
-        helper.runAfterDelay(slow ? 75 : 24, () -> {
+        // Blood Mail bursts once blows have broken its plates: break them now, or it would burst on a later creature
+        if (s == WarriorPath.BLOOD_MAIL) helper.runAfterDelay(6, () -> p.setAbsorptionAmount(0));
+        // the Circle of Swords' blades only tear out and fly into the creature when its time is up
+        int wait = s == WarriorPath.CIRCLE_OF_SWORDS ? 135 : slow ? 75 : 24;
+        helper.runAfterDelay(wait, () -> {
             if (cast && !harmless && z.getHealth() >= 2000) failed.add(s.path() + " did no damage");
             z.discard();
             JobAPI.reset(p);

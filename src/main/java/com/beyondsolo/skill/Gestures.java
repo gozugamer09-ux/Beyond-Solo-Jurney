@@ -130,6 +130,19 @@ public final class Gestures {
             case VOW -> "point";
             case STANDARD -> "slam";
             case MILLSTONE -> "stomp";
+            // blood hardening over a braced body, the word given for a volley, swords called down out of the sky, a body
+            // swung round (one too heavy to lift heaved at where it stands), the ground torn up overhead; a wire pulled
+            // tight, a tail called up at a pointed finger, fans thrown out to the side, irons thrown, shadows called up
+            case MAIL -> "power";
+            case JAVELIN -> "point";
+            case SWORDS -> "raise";
+            case SWING -> variant > 0 ? "spin" : "slam";
+            case HEAVE -> "raise";
+            case GARROTE -> "claw";
+            case STING -> "point";
+            case TESSEN -> "throw_side";
+            case SHACKLE -> "throw";
+            case IMPALE -> "ground";
             // the casting circle and element marks say nothing about the body; a kind added later falls back the same way
             default -> byClass(owner);
         };

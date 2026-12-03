@@ -893,6 +893,27 @@ snapping, `STANDARD`, `MILLSTONE`, `ANCHOR` with size -1 its chain to the moored
 taken by a weapon trait (`trait.beyondsolo.*`) either: Backstab and Split Shot were, so the skills are Blindside and
 Forked Shot. Tests: `test/SkillSetGameTests`.
 
+**One more for each subclass** (in the class path files, unlocked at level 40). Warrior: Blood Mail (bloodrager: a
+tenth of their health hardened into plates, absorption, that burst into what is close once blows break them, harder,
+or when their time is up), Javelin Volley (warlord: javelins thrown one after another down on and round the creature
+in your sights), Circle of Swords (blademaster: swords come down in a ring round it; at the ring it is cut and thrown
+back in, the blademaster's blows on it land harder through `strikeBonus`, and at the end every sword flies into it),
+Giant Swing (juggernaut: the creature in front swung round by its feet on the path both sides take from
+`WarriorPath.swingAngle`, striking what it passes, then let go to fly the way they face and crash; what is too heavy
+takes the crash where it stands) and Upheaval (worldbreaker: a slab of ground torn up, turned over and slammed down
+ahead). Assassin: Garrote (nightblade: a wire round the throat from behind, held, twice as hard unseen, slipping when
+they are pulled apart), Scorpion Sting (toxin weaver: a tail out of the ground), Twin Fans (mirage dancer: two war fans
+on curves both sides take from `AssassinPath.fanAt`), Chain Gang (bounty reaper: the creature in your sights chained to
+the nearest other, a share of every blow on one falling on the other from the same hand, `AssassinPath.shackleBlow`,
+which `AssassinPath.sharing()` keeps from counting as a new blow; pulled too far apart they are dragged back; alone, an
+iron ball) and Shadow Impale (eclipse sovereign: a black glass spike out of every near creature's shadow, the nearest
+first, lifting all but bosses and elites). Looks: `client.skill.WarriorPathFx` (`MAIL` with size below 0 its burst,
+`JAVELIN`, `SWORDS`, `SWING` with duration 0 its crash, `HEAVE`) and `client.skill.AssassinPathFx` (`GARROTE` with size
+-1 its slipping, `STING`, `TESSEN`, `SHACKLE`, `IMPALE`). The swung creature is set on its path on the client every tick
+and tilted in the render events (`WarriorPathFx.tilt`, living and GeckoLib, at the lowest priority so a cancelled
+render never unbalances the pose stack); the heaved slab is a `SkillMatter` `HEAVE` piece and the spikes
+`SkillMatter.spike`. Tests: each class's `*PathGameTests` cast-and-hit test and `SkillSetGameTests`.
+
 Skill tomes (`SkillTomeItem`): an unread one teaches a random fitting skill the player lacks, or raises one they
 have; a named one (`ModComponents.SKILL`) teaches that skill. Gate caches drop them (`GateLoot`), two System quests
 reward them. Events for other modules: `SkillEvent.Learned` (with its source), `LevelUp`, `Cast`.

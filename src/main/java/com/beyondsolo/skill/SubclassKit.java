@@ -123,6 +123,11 @@ final class SubclassKit {
         SubclassActions.fxAt(level, kind, color, at, size, duration);
     }
 
+    /** A second body an effect needs: its entity id, split so a float carries it exactly (as {@code SkillWorldFx.holderId} reads it). */
+    static Vec3 idOf(Entity e, double z) {
+        return new Vec3(e.getId() >>> 12, e.getId() & 0xFFF, z);
+    }
+
     /**
      * A tile of a block's texture standing on {@code at} for four seconds (a block marker particle): walls, pillars,
      * flowers and trees that are seen but never built, so nothing is left behind in the world.

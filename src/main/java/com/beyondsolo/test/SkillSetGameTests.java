@@ -7,6 +7,7 @@ import com.beyondsolo.combat.ModAttributes;
 import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.quest.QuestEngine;
 import com.beyondsolo.quest.QuestTestAccess;
+import com.beyondsolo.skill.AssassinPath;
 import com.beyondsolo.skill.AssassinSkills;
 import com.beyondsolo.skill.GuardianSkills;
 import com.beyondsolo.skill.HealerSkills;
@@ -16,6 +17,7 @@ import com.beyondsolo.skill.SharedSkills;
 import com.beyondsolo.skill.Skill;
 import com.beyondsolo.skill.SkillAPI;
 import com.beyondsolo.skill.SkillEvent;
+import com.beyondsolo.skill.WarriorPath;
 import com.beyondsolo.skill.WarriorSkills;
 import com.beyondsolo.system.Balance;
 import com.beyondsolo.system.PlayerClass;
@@ -1082,6 +1084,89 @@ public final class SkillSetGameTests {
                 helper.assertTrue(flat <= GuardianSkills.MOOR_REACH + 0.3, "hauled back within reach of the anchor: " + flat);
                 helper.succeed();
             });
+        });
+    }
+
+    // ================================================================ one more for each subclass
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void bloodMailBurstsIntoWhatIsCloseOnceItsPlatesBreak(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, WarriorPath.BLOOD_MAIL);
+        Zombie close = zombie(helper, new BlockPos(3, 2, 1), 400), far = zombie(helper, new BlockPos(5, 2, 5), 400);
+        Tally a = tally(helper, close, p), b = tally(helper, far, p);
+        float health = p.getHealth();
+        helper.assertTrue(SkillAPI.cast(p, WarriorPath.BLOOD_MAIL), "the mail hardens");
+        helper.assertTrue(Math.abs(p.getHealth() - health * 0.9f) < 0.01f, "a tenth of their health went into it: " + health + " -> " + p.getHealth());
+        helper.assertTrue(p.getAbsorptionAmount() > 0, "and it guards them");
+        helper.runAfterDelay(8, () -> {
+            helper.assertTrue(a.blows == 0, "no burst while the plates hold: " + a.blows);
+            // blows broke the plates
+            p.setAbsorptionAmount(0);
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(a.blows == 1 && b.blows == 0, "they burst into what was close, and only that: " + a.blows + ", " + b.blows
+                        + " (and " + a.others + ", " + b.others + " from elsewhere)");
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 200)
+    public static void circleOfSwordsThrowsItBackInAndFliesIntoItAtTheEnd(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, WarriorPath.CIRCLE_OF_SWORDS);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 4), 400);
+        Tally t = tally(helper, z, p);
+        face(p, z.getEyePosition());
+        Vec3 centre = z.position();
+        helper.assertTrue(SkillAPI.cast(p, WarriorPath.CIRCLE_OF_SWORDS), "the swords come down");
+        int end = WarriorPath.CIRCLE_DROP + WarriorPath.circleTicks(5);
+        helper.runAfterDelay(WarriorPath.CIRCLE_DROP + 2, () -> {
+            helper.assertTrue(t.blows == 0, "standing inside the ring is no harm: " + t.blows);
+            // it makes for the way out, past the swords
+            z.teleportTo(centre.x + WarriorPath.CIRCLE_RADIUS, centre.y, centre.z);
+            helper.runAfterDelay(8, () -> {
+                double d = Math.hypot(z.getX() - centre.x, z.getZ() - centre.z);
+                helper.assertTrue(t.blows == 1, "it was cut once at the ring: " + t.blows + " (and " + t.others + " from elsewhere)");
+                helper.assertTrue(d < WarriorPath.CIRCLE_RADIUS - 0.5, "and thrown back in: " + d);
+            });
+        });
+        helper.runAfterDelay(end + WarriorPath.CIRCLE_TEAR + WarriorPath.CIRCLE_SWORDS * WarriorPath.CIRCLE_GAP + 2, () -> {
+            helper.assertTrue(t.blows == 1 + WarriorPath.CIRCLE_SWORDS, "then every sword flew into it: " + t.blows
+                    + " (and " + t.others + " from elsewhere)");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void chainGangSharesEachBlowWithTheOtherInIrons(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.ASSASSIN, AssassinPath.CHAIN_GANG);
+        Zombie a = zombie(helper, new BlockPos(1, 2, 4), 400), b = zombie(helper, new BlockPos(4, 2, 5), 400);
+        face(p, a.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, AssassinPath.CHAIN_GANG), "the irons close");
+        helper.assertTrue(AssassinPath.chainedTo(a) == b && AssassinPath.chainedTo(b) == a, "the one in the sights is chained to the one nearest it");
+        helper.assertTrue(a.getHealth() < 400 && b.getHealth() < 400, "both were struck as the irons closed");
+        // another hunter's blow on one: the other takes a share of it, from that hunter, and nothing comes back
+        ServerPlayer other = hunter(helper);
+        Zombie plain = zombie(helper, new BlockPos(5, 2, 1), 400);
+        plain.hurt(other.damageSources().playerAttack(other), 20);
+        float alone = 400 - plain.getHealth();
+        float aWas = a.getHealth(), bWas = b.getHealth();
+        a.invulnerableTime = 0;
+        a.hurt(other.damageSources().playerAttack(other), 20);
+        float dealt = aWas - a.getHealth(), shared = bWas - b.getHealth();
+        helper.assertTrue(Math.abs(dealt - alone) < 0.05f, "the blow itself is as it was: " + dealt + " vs " + alone);
+        float share = AssassinPath.gangShare(5) / 100f;
+        helper.assertTrue(Math.abs(shared - dealt * share) < 0.05f * dealt, "the other took its share: " + shared + " of " + dealt);
+        helper.assertTrue(b.getLastDamageSource() != null && b.getLastDamageSource().getEntity() == other, "from the same hand");
+        // pulled too far apart, they are dragged back together, and the chain jerks at both
+        Tally ta = tally(helper, a, p), tb = tally(helper, b, p);
+        Vec3 off = helper.absoluteVec(new Vec3(5.5, 2, 1.5));
+        b.teleportTo(off.x, off.y, off.z);
+        float apart = a.distanceTo(b);
+        helper.runAfterDelay(6, () -> {
+            helper.assertTrue(a.distanceTo(b) < apart - 0.5, "dragged back together: " + a.distanceTo(b) + " from " + apart);
+            helper.assertTrue(ta.blows == 1 && tb.blows == 1, "the chain jerked at both once: " + ta.blows + ", " + tb.blows
+                    + " (and " + ta.others + ", " + tb.others + " from elsewhere)");
+            helper.succeed();
         });
     }
 }

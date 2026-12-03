@@ -158,6 +158,8 @@ public final class SkillWorldFx {
                 case ICICLE, BOULDER, COFFIN, PYLON, FROST -> MageFx.life(p);
                 case FLASK, BANDAGE, BELL, SEED, CENSER -> HealerFx.life(p);
                 case GAUNTLET, VOW, STANDARD, MILLSTONE, ANCHOR -> GuardianFx.life(p);
+                case MAIL, JAVELIN, SWORDS, SWING, HEAVE -> WarriorPathFx.life(p);
+                case GARROTE, STING, TESSEN, SHACKLE, IMPALE -> AssassinPathFx.life(p);
             };
         }
     }
@@ -269,6 +271,27 @@ public final class SkillWorldFx {
             }
             // sworn again to the same hunter: the new chain takes the old one's place
             ACTIVE.removeIf(f -> f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f && holderId(f.p) == ally);
+        }
+        if (p.kind() == SkillFxPayload.Kind.MAIL && p.size() > 0.5f) {
+            // put on again before it burst: the new plates take the old ones' place
+            ACTIVE.removeIf(f -> f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f);
+        }
+        if (p.kind() == SkillFxPayload.Kind.MAIL && p.size() < 0 || p.kind() == SkillFxPayload.Kind.SWING && p.duration() == 0) {
+            // the plates burst off, the creature swung round crashes: what was on it is over, and this shows the end
+            float t = now(0);
+            for (Fx f : ACTIVE) {
+                boolean lasting = p.kind() == SkillFxPayload.Kind.MAIL ? f.p.size() > 0.5f : f.p.duration() > 0;
+                if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && lasting) f.endBy = Math.min(f.endBy, (t - f.start) / 20f);
+            }
+        }
+        if (p.kind() == SkillFxPayload.Kind.GARROTE && p.size() < 0 || p.kind() == SkillFxPayload.Kind.SHACKLE && Math.abs(p.size()) < 0.5f) {
+            // a wire slipping off, irons taken off: size -1 and 0 only end what is on it
+            float t = now(0);
+            float left = p.kind() == SkillFxPayload.Kind.GARROTE ? AssassinPathFx.LET_GO : 0.2f;
+            for (Fx f : ACTIVE) {
+                if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f) f.endBy = Math.min(f.endBy, (t - f.start) / 20f + left);
+            }
+            return;
         }
         boolean settled = false;
         if (p.kind() == SkillFxPayload.Kind.QUIVER) {
@@ -629,6 +652,8 @@ public final class SkillWorldFx {
             case ICICLE, BOULDER, COFFIN, PYLON, FROST -> MageFx.start(level, p, e, o);
             case FLASK, BANDAGE, BELL, SEED, CENSER -> HealerFx.start(level, p, e, o);
             case VOW, MILLSTONE -> GuardianFx.start(level, p, e, o);
+            case MAIL, SWING, HEAVE -> WarriorPathFx.start(level, p, e, o, fx.seed);
+            case STING, SHACKLE, IMPALE -> AssassinPathFx.start(level, p, e, o, fx.seed);
             default -> {}
         }
     }
@@ -1029,6 +1054,8 @@ public final class SkillWorldFx {
                 case ICICLE, BOULDER, COFFIN, PYLON, FROST -> MageFx.tick(level, p, e, fx.origin, fx.yaw, age);
                 case FLASK, BELL, SEED, CENSER -> HealerFx.tick(level, p, e, fx.origin, fx.yaw, age);
                 case GAUNTLET, STANDARD, MILLSTONE, ANCHOR -> GuardianFx.tick(level, p, e, fx.origin, fx.yaw, age);
+                case MAIL, JAVELIN, SWORDS, SWING, HEAVE -> WarriorPathFx.tick(level, p, e, fx.origin, fx.yaw, fx.seed, age);
+                case GARROTE, STING, TESSEN, IMPALE -> AssassinPathFx.tick(level, p, e, fx.origin, fx.seed, age);
                 default -> {}
             }
         }
@@ -2915,6 +2942,10 @@ public final class SkillWorldFx {
                         HealerFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
                 case GAUNTLET, VOW, STANDARD, MILLSTONE, ANCHOR ->
                         GuardianFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
+                case MAIL, JAVELIN, SWORDS, SWING, HEAVE ->
+                        WarriorPathFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
+                case GARROTE, STING, TESSEN, SHACKLE, IMPALE ->
+                        AssassinPathFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
             }
             pose.popPose();
         }
@@ -3507,6 +3538,7 @@ public final class SkillWorldFx {
 
     public static void clear() {
         ACTIVE.clear();
+        WarriorPathFx.clear();
     }
 
     private SkillWorldFx() {}

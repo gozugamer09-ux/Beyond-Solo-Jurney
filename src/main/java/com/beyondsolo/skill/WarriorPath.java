@@ -47,6 +47,11 @@ public final class WarriorPath {
 
     /** Execution Order marks: creature -> {end game time, bonus percent}. Everyone's hits count. Server thread only. */
     static final Map<LivingEntity, long[]> ORDERS = new WeakHashMap<>();
+    /** Circle of Swords: creature -> {end game time, bonus percent, caster entity id}. Only the caster's blows count. Server thread only. */
+    static final Map<LivingEntity, long[]> CIRCLED = new WeakHashMap<>();
+    /** Blood Mail: each bloodrager's mail now, by its number (a new one takes the place of the old). Server thread only. */
+    private static final Map<ServerPlayer, Integer> MAILS = new WeakHashMap<>();
+    private static int mailCount;
     /** Aftershock: player -> game time of the last splash. */
     private static final Map<ServerPlayer, Long> SPLASHED = new WeakHashMap<>();
     private static boolean splashing;
@@ -58,6 +63,11 @@ public final class WarriorPath {
     // ================================================================ bloodrager
 
     static float lastStandSeconds(int l) { return 5 + l / 2f; }
+    /** Blood Mail: how long its plates hold, and how far their shards fly when they burst. */
+    public static final int MAIL_TICKS = 160;
+    static final double MAIL_BURST = 4.5;
+    static int mailAmp(int l) { return 1 + l / 3; }
+    static float mailBurst(int l, int t) { return 9 * m(l, t); }
 
     public static final Skill CRIMSON_CLEAVE = active("crimson_cleave", BR, A, 22, 0xE0393E, 14, 140, 80,
             WarriorPath::crimsonCleave, (l, t) -> a(f(9 * m(l, t))));
@@ -71,6 +81,8 @@ public final class WarriorPath {
     public static final Skill BLOODSCENT = passive("bloodscent", BR, A, 35, 0xE06070, (l, t) -> a(f(2 * l)));
     public static final Skill RECKLESS_SLAM = active("reckless_slam", BR, A, 38, 0xF04830, 22, 280, 170,
             WarriorPath::recklessSlam, (l, t) -> a(f(15 * m(l, t))));
+    public static final Skill BLOOD_MAIL = active("blood_mail", BR, A, 40, 0xC81830, 20, 360, 220,
+            WarriorPath::bloodMail, (l, t) -> a(f(2 * (1 + mailAmp(l))), f(mailBurst(l, t))));
     public static final Skill BLOOD_NOVA = active("blood_nova", BR, A, 42, 0xFF3048, 26, 400, 260,
             WarriorPath::bloodNova, (l, t) -> a(f(12 * m(l, t))));
     public static final Skill PAIN_TOLERANCE = passive("pain_tolerance", BR, A, 46, 0xA04050, (l, t) -> a(f(1.5f * l)));
@@ -163,6 +175,49 @@ public final class WarriorPath {
         return true;
     }
 
+    /**
+     * Blood Mail: a tenth of the bloodrager's health spilled and hardened into crimson plates over them (absorption). When
+     * blows have broken the plates, or their time is up, they burst off as shards into everything round them.
+     */
+    static boolean bloodMail(ServerPlayer p, Skill s, int l) {
+        if (!p.isCreative()) p.setHealth(Math.max(1, p.getHealth() * 0.9f));
+        int serial = ++mailCount;
+        MAILS.put(p, serial);
+        p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, MAIL_TICKS, mailAmp(l), false, false, true));
+        fx(p, Kind.MAIL, s.color(), p.position(), 1, MAIL_TICKS);
+        sound(p, SoundEvents.HONEY_BLOCK_BREAK, 1f, 0.5f);
+        sound(p, SoundEvents.AMETHYST_CLUSTER_PLACE, 1.2f, 0.6f);
+        sound(p, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 0.8f, 0.7f);
+        watchMail(p, s, l, serial, 1);
+        return true;
+    }
+
+    /** Each tick of a mail: once blows have taken its plates, or its time is up, it bursts. */
+    private static void watchMail(ServerPlayer p, Skill s, int l, int serial, int age) {
+        later(p, 1, () -> {
+            Integer now = MAILS.get(p);
+            if (now == null || now != serial) return;
+            boolean broken = age > 4 && age < MAIL_TICKS - 4 && p.getAbsorptionAmount() <= 0.01f;
+            if (!broken && age < MAIL_TICKS) {
+                watchMail(p, s, l, serial, age + 1);
+                return;
+            }
+            MAILS.remove(p);
+            Vec3 at = p.position();
+            float dmg = (mailBurst(l, tier(p)) + stat(p, Stat.STR, 0.2f)) * (broken ? 1.5f : 1);
+            for (LivingEntity e : foes(p, at, MAIL_BURST)) {
+                hit(p, s, e, dmg);
+                Buildups.add(e, Buildups.BLOOD, 12 + 2 * l, p);
+                if (!Statuses.tough(e)) push(e, at, 0.5, 0.3);
+            }
+            // not the cast's look: it goes off whatever the bloodrager is doing by then
+            SkillFx.play(p, Kind.MAIL, s.color(), at, broken ? -2 : -1, 0, s.element());
+            sound(p, SoundEvents.GLASS_BREAK, 1.2f, 0.6f);
+            sound(p, SoundEvents.AMETHYST_BLOCK_BREAK, 1.4f, 0.5f);
+            sound(p, SoundEvents.SLIME_SQUISH, 1f, 0.5f);
+        });
+    }
+
     static boolean bloodNova(ServerPlayer p, Skill s, int l) {
         float missing = 1 - p.getHealth() / p.getMaxHealth();
         if (!p.isCreative()) p.setHealth(Math.max(1, p.getHealth() * 0.85f));
@@ -207,6 +262,11 @@ public final class WarriorPath {
     static float orderBonus(int l) { return 15 + 2 * l; }
     /** Fatigue (percent) a kill takes off: the warlord fights on the spoils. */
     static float spoilsRelief(int l) { return 0.4f + 0.1f * l; }
+    /** Javelin Volley: ticks a javelin is in the air and between two, how wide they fall, and how close one must land to strike. */
+    public static final int VOLLEY_FLIGHT = 18, VOLLEY_GAP = 2;
+    static final double VOLLEY_SPREAD = 4, JAVELIN_REACH = 1.3;
+    static int volleyJavelins(int l) { return 8 + l / 3; }
+    static float javelinDamage(int l, int t) { return 4.5f * m(l, t); }
 
     public static final Skill RALLYING_CRY = active("rallying_cry", WL, A, 22, 0xFFC860, 18, 400, 260,
             WarriorPath::rallyingCry, (l, t) -> a(f(4 * m(l, t))));
@@ -220,6 +280,8 @@ public final class WarriorPath {
     public static final Skill WAR_DRUMS = passive("war_drums", WL, A, 35, 0xE8A860, (l, t) -> a(l >= 6 ? "II" : "I"));
     public static final Skill SHIELD_WALL = active("shield_wall", WL, A, 38, 0xFFE0A0, 22, 600, 400,
             WarriorPath::shieldWall, (l, t) -> a(f(wallSeconds(l)), f(2 + 2 * (l / 4))));
+    public static final Skill JAVELIN_VOLLEY = active("javelin_volley", WL, A, 40, 0xE8A050, 22, 300, 180,
+            WarriorPath::javelinVolley, (l, t) -> a(f(volleyJavelins(l)), f(javelinDamage(l, t))));
     public static final Skill EXECUTION_ORDER = active("execution_order", WL, A, 42, 0xFF7030, 18, 400, 260,
             WarriorPath::executionOrder, (l, t) -> a(f(6 * m(l, t)), f(orderBonus(l))));
     public static final Skill SPOILS_OF_WAR = passive("spoils_of_war", WL, A, 46, 0xF0D060, (l, t) -> a(f(spoilsRelief(l)), f(0.5f + 0.1f * l)));
@@ -309,6 +371,46 @@ public final class WarriorPath {
         return true;
     }
 
+    /**
+     * Javelin Volley: at the warlord's word, javelins thrown from the ranks behind them come down over their head, the
+     * first on the foe in their sights and the rest round it, and stand in the ground where they fell.
+     */
+    static boolean javelinVolley(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        Vec3 centre = aimGround(p, 18);
+        int n = volleyJavelins(l);
+        float dmg = javelinDamage(l, tier(p)) + stat(p, Stat.STR, 0.1f);
+        sound(p, SoundEvents.RAID_HORN.value(), 0.6f, 1.5f);
+        sound(p, SoundEvents.VINDICATOR_CELEBRATE, 1f, 0.8f);
+        var r = p.getRandom();
+        double turn = r.nextDouble() * Math.PI * 2;
+        for (int i = 0; i < n; i++) {
+            // the first on the foe itself, the rest round it, thicker towards the middle
+            double rad = i == 0 ? 0 : VOLLEY_SPREAD * Math.sqrt((i - 0.5 + r.nextDouble() * 0.5) / n);
+            double ang = turn + i * 2.39996;
+            Vec3 pt = ground(level, centre.add(Math.cos(ang) * rad, 0, Math.sin(ang) * rad));
+            int thrown = i * VOLLEY_GAP;
+            float pitch = 0.7f + 0.04f * i;
+            Runnable loose = () -> {
+                fx(p, Kind.JAVELIN, s.color(), pt, 1, VOLLEY_FLIGHT);
+                sound(p, SoundEvents.TRIDENT_THROW.value(), 0.45f, pitch);
+            };
+            if (thrown == 0) loose.run();
+            else later(p, thrown, loose);
+            later(p, thrown + VOLLEY_FLIGHT, () -> {
+                for (LivingEntity e : foes(p, pt, JAVELIN_REACH + 1.5)) {
+                    double dx = e.getX() - pt.x, dz = e.getZ() - pt.z;
+                    if (Math.sqrt(dx * dx + dz * dz) > JAVELIN_REACH + e.getBbWidth() / 2 || e.getY() > pt.y + 2.5
+                            || e.getY() + e.getBbHeight() < pt.y - 0.5) continue;
+                    RangerPath.unmoved(e, () -> hit(p, s, e, dmg));
+                    e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
+                }
+                sound(level, pt, SoundEvents.TRIDENT_HIT_GROUND, 0.9f, 0.8f);
+            });
+        }
+        return true;
+    }
+
     static boolean executionOrder(ServerPlayer p, Skill s, int l) {
         LivingEntity target = aim(p, 24, x -> canHit(p, x));
         if (target == null) return false;
@@ -354,6 +456,13 @@ public final class WarriorPath {
     static float wardSeconds(int l) { return 5 + l / 2f; }
     static int rainSwords(int l) { return 6 + l / 2; }
     static float riposteChance(int l) { return 2 * l; }
+    /** Circle of Swords: how many swords, the ticks they take to come down and between two flying in, how far out they stand. */
+    public static final int CIRCLE_SWORDS = 8, CIRCLE_DROP = 10, CIRCLE_GAP = 2, CIRCLE_TEAR = 4;
+    public static final double CIRCLE_RADIUS = 3;
+    public static int circleTicks(int l) { return 100 + 4 * l; }
+    static float circleBonus(int l) { return 15 + 2 * l; }
+    static float circleCut(int l, int t) { return 2 * m(l, t); }
+    static float circleStrike(int l, int t) { return 1.75f * m(l, t); }
 
     public static final Skill IAIDO = active("iaido", BM, A, 22, 0xFFE0D0, 16, 180, 100,
             WarriorPath::iaido, (l, t) -> a(f(11 * m(l, t))));
@@ -367,6 +476,8 @@ public final class WarriorPath {
     public static final Skill RIPOSTE = passive("riposte", BM, A, 35, 0xFFB0A0, (l, t) -> a(f(riposteChance(l)), f(3 + l)));
     public static final Skill FALLING_PETAL = active("falling_petal", BM, A, 38, 0xFFB8C8, 20, 260, 160,
             WarriorPath::fallingPetal, (l, t) -> a(f(12 * m(l, t))));
+    public static final Skill CIRCLE_OF_SWORDS = active("circle_of_swords", BM, A, 40, 0xD8E8FF, 24, 360, 220,
+            WarriorPath::circleOfSwords, (l, t) -> a(f(circleTicks(l) / 20f), f(circleBonus(l)), f(CIRCLE_SWORDS * circleStrike(l, t))));
     public static final Skill SWORD_RAIN = active("sword_rain", BM, A, 42, 0xA8D8FF, 26, 400, 250,
             WarriorPath::swordRain, (l, t) -> a(f(rainSwords(l)), f(6 * m(l, t))));
     public static final Skill WIND_STEP = passive("wind_step", BM, A, 46, 0xC0FFF0, (l, t) -> a(f(1.5f * l)));
@@ -462,6 +573,60 @@ public final class WarriorPath {
         return true;
     }
 
+    /**
+     * Circle of Swords: swords come down point first in a ring round the foe and stand there. It cannot get out of the
+     * ring without being cut and thrown back in (bosses and elites are only cut), and the blademaster's blows on it land
+     * harder; when the time is up every sword tears out of the ground and flies into it.
+     */
+    static boolean circleOfSwords(ServerPlayer p, Skill s, int l) {
+        LivingEntity target = aim(p, 14, x -> canHit(p, x));
+        if (target == null) return false;
+        ServerLevel level = p.serverLevel();
+        Vec3 centre = ground(level, target.position());
+        int hold = circleTicks(l), end = CIRCLE_DROP + hold;
+        boolean tough = Statuses.tough(target);
+        fx(target, Kind.SWORDS, s.color(), centre, (float) CIRCLE_RADIUS, end);
+        sound(p, SoundEvents.ARMOR_EQUIP_NETHERITE.value(), 1f, 1.4f);
+        sound(p, SoundEvents.BEACON_POWER_SELECT, 0.5f, 1.9f);
+        later(p, CIRCLE_DROP, () -> {
+            CIRCLED.put(target, new long[]{level.getGameTime() + hold, (long) circleBonus(l), p.getId()});
+            sound(level, centre, SoundEvents.TRIDENT_HIT_GROUND, 1.5f, 0.6f);
+            sound(level, centre, SoundEvents.ANVIL_LAND, 0.5f, 1.6f);
+        });
+        float cut = circleCut(l, tier(p)) + stat(p, Stat.AGI, 0.04f);
+        // game time of its last cut: never yet
+        long[] cutAt = {-100};
+        for (int k = CIRCLE_DROP + 1; k < end; k++) {
+            later(p, k, () -> {
+                if (!target.isAlive() || target.level() != level) return;
+                double dx = target.getX() - centre.x, dz = target.getZ() - centre.z;
+                double d = Math.sqrt(dx * dx + dz * dz);
+                // at the ring, not inside it (and one thrown far off by something else has got away)
+                if (d < CIRCLE_RADIUS - 0.35 - target.getBbWidth() / 2 || d > CIRCLE_RADIUS + 2.5) return;
+                long now = level.getGameTime();
+                if (now - cutAt[0] >= 10) {
+                    cutAt[0] = now;
+                    RangerPath.unmoved(target, () -> hit(p, s, target, cut));
+                    sound(target, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, 1.6f);
+                }
+                if (!tough && d > 1.0e-3) {
+                    target.setDeltaMovement(-dx / d * 0.45, 0.15, -dz / d * 0.45);
+                    target.hurtMarked = true;
+                }
+            });
+        }
+        float strike = circleStrike(l, tier(p)) + stat(p, Stat.AGI, 0.03f);
+        for (int i = 0; i < CIRCLE_SWORDS; i++) {
+            float pitch = 1.1f + 0.06f * i;
+            later(p, end + CIRCLE_TEAR + i * CIRCLE_GAP, () -> {
+                if (!target.isAlive() || !canHit(p, target)) return;
+                RangerPath.unmoved(target, () -> hit(p, s, target, strike));
+                sound(target, SoundEvents.TRIDENT_HIT, 0.8f, pitch);
+            });
+        }
+        return true;
+    }
+
     static boolean swordRain(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         Vec3 center = aimGround(p, 18);
@@ -521,6 +686,37 @@ public final class WarriorPath {
 
     static float skinSeconds(int l) { return 6 + l / 2f; }
     static float windRegen(int l) { return 0.2f * l; }
+    /** Giant Swing: how long the swing lasts and how far off the creature it seizes may be. */
+    public static final int SWING_TICKS = 26;
+    static final double SWING_REACH = 4.5;
+    static float grabDamage(int l, int t) { return 4 * m(l, t); }
+    static float swingDamage(int l, int t) { return 5 * m(l, t); }
+    static float crashDamage(int l, int t) { return 14 * m(l, t); }
+
+    /** How far out round the juggernaut a swung creature's middle goes: its feet in their hands. Shared with the client. */
+    public static double swingRadius(LivingEntity e) {
+        return 0.9 + e.getBbHeight() / 2;
+    }
+
+    /** How far over the juggernaut's feet a swung creature's feet are: its middle at their hands, never in the ground. */
+    public static double swingLift(LivingEntity e) {
+        return Math.max(0.05, 1.0 - e.getBbHeight() / 2);
+    }
+
+    /**
+     * The angle round the juggernaut (as {@code Math.atan2(z, x)}) a creature seized at {@code from} has come to {@code k}
+     * ticks into the swing: more than once round and faster and faster, let go at {@code to}. Shared with the client.
+     */
+    public static double swingAngle(double from, double to, double k) {
+        double turn = net.minecraft.util.Mth.positiveModulo(to - from, Math.PI * 2) + Math.PI * 2;
+        double q = Math.min(1, Math.max(0, k / SWING_TICKS));
+        return from + turn * q * q;
+    }
+
+    /** Where round the juggernaut a swing lets go for the creature to fly off along {@code facing}. */
+    public static double swingRelease(Vec3 facing) {
+        return Math.atan2(-facing.x, facing.z);
+    }
 
     public static final Skill SEISMIC_STOMP = active("seismic_stomp", JG, A, 22, 0xC89060, 16, 200, 120,
             WarriorPath::seismicStomp, (l, t) -> a(f(9 * m(l, t))));
@@ -534,6 +730,8 @@ public final class WarriorPath {
     public static final Skill MOMENTUM = passive("momentum", JG, A, 35, 0xE0B080, (l, t) -> a(f(2 * l)));
     public static final Skill LIVING_AVALANCHE = active("living_avalanche", JG, A, 38, 0xB89878, 24, 400, 260,
             WarriorPath::livingAvalanche, (l, t) -> a(f(4 * m(l, t))));
+    public static final Skill GIANT_SWING = active("giant_swing", JG, A, 40, 0xC89868, 22, 320, 200,
+            WarriorPath::giantSwing, (l, t) -> a(f(grabDamage(l, t)), f(swingDamage(l, t)), f(crashDamage(l, t))));
     public static final Skill BULWARK_TAUNT = active("bulwark_taunt", JG, A, 42, 0xE0C8A0, 18, 500, 320,
             WarriorPath::bulwarkTaunt, (l, t) -> a(f(2 + 2 * (l / 3))));
     public static final Skill SECOND_WIND = passive("second_wind", JG, A, 46, 0xA8D090, (l, t) -> a(f(windRegen(l))));
@@ -642,6 +840,107 @@ public final class WarriorPath {
         return true;
     }
 
+    /**
+     * Giant Swing: the juggernaut seizes the creature in front of them and swings it round, faster and faster, so it
+     * strikes everything it passes, then lets go: it flies off the way they face and crashes down. What is too heavy to
+     * lift (bosses, elites, giants, hunters) takes the crash where it stands.
+     */
+    static boolean giantSwing(ServerPlayer p, Skill s, int l) {
+        LivingEntity target = aim(p, SWING_REACH, x -> canHit(p, x));
+        if (target == null) return false;
+        ServerLevel level = p.serverLevel();
+        float crash = crashDamage(l, tier(p)) + stat(p, Stat.STR, 0.3f);
+        if (Statuses.tough(target) || target instanceof Player || target.getBbWidth() > 1.6f || target.getBbHeight() > 3.2f) {
+            // too heavy to lift: the heave comes down on it where it stands
+            fx(target, Kind.SWING, s.color(), target.position(), -1, 0);
+            RangerPath.unmoved(target, () -> hit(p, s, target, crash));
+            stun(target, 20);
+            sound(target, SoundEvents.ANVIL_LAND, 0.7f, 0.5f);
+            sound(target, SoundEvents.RAVAGER_STUNNED, 0.8f, 0.8f);
+            return true;
+        }
+        Vec3 c = p.position();
+        double from = Math.atan2(target.getZ() - c.z, target.getX() - c.x);
+        double to = swingRelease(facing(p));
+        double radius = swingRadius(target), lift = swingLift(target);
+        fx(target, Kind.SWING, s.color(), idOf(p, to), (float) from, SWING_TICKS);
+        RangerPath.unmoved(target, () -> hit(p, s, target, grabDamage(l, tier(p)) + stat(p, Stat.STR, 0.1f)));
+        stun(target, SWING_TICKS + 30);
+        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SWING_TICKS, 2, false, false, true));
+        sound(p, SoundEvents.RAVAGER_ATTACK, 1f, 0.7f);
+        sound(target, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 0.6f);
+        float bump = swingDamage(l, tier(p)) + stat(p, Stat.STR, 0.1f);
+        Set<Integer> struck = new HashSet<>();
+        boolean[] done = {false};
+        for (int k = 1; k <= SWING_TICKS; k++) {
+            final int tick = k;
+            later(p, k, () -> {
+                if (done[0]) return;
+                if (!target.isAlive() || target.level() != level) {
+                    done[0] = true;
+                    return;
+                }
+                Vec3 centre = p.position();
+                double ang = swingAngle(from, to, tick);
+                Vec3 spot = centre.add(Math.cos(ang) * radius, lift, Math.sin(ang) * radius);
+                if (!level.noCollision(target, target.getBoundingBox().move(spot.subtract(target.position())))) {
+                    // it strikes a wall: the swing ends there, on the wall
+                    done[0] = true;
+                    crashSwing(p, s, target, crash);
+                    return;
+                }
+                target.moveTo(spot.x, spot.y, spot.z, target.getYRot(), target.getXRot());
+                target.setDeltaMovement(Vec3.ZERO);
+                target.fallDistance = 0;
+                // what it passes is struck by it
+                Vec3 body = spot.add(0, target.getBbHeight() / 2, 0);
+                for (LivingEntity e : foes(p, body, target.getBbHeight() / 2 + 0.7)) {
+                    if (e == target || !struck.add(e.getId())) continue;
+                    hit(p, s, e, bump);
+                    if (!Statuses.tough(e)) push(e, centre, 0.9, 0.4);
+                    sound(e, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 0.7f);
+                }
+                if (tick % 7 == 0) sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f, 0.5f + tick * 0.02f);
+                if (tick == SWING_TICKS) {
+                    // let go: it flies off the way the juggernaut faced
+                    target.setDeltaMovement(-Math.sin(ang) * 1.6, 0.35, Math.cos(ang) * 1.6);
+                    target.hurtMarked = true;
+                    sound(p, SoundEvents.PLAYER_ATTACK_STRONG, 1f, 0.6f);
+                    flying(p, s, target, crash, 1);
+                }
+            });
+        }
+        return true;
+    }
+
+    /** A creature thrown from a swing: once it comes down or strikes something, it crashes. */
+    private static void flying(ServerPlayer p, Skill s, LivingEntity target, float crash, int ticks) {
+        later(p, 1, () -> {
+            if (!target.isAlive()) return;
+            target.fallDistance = 0;
+            if (ticks > 2 && (target.onGround() || target.horizontalCollision || target.verticalCollision) || ticks > 40) {
+                crashSwing(p, s, target, crash);
+                return;
+            }
+            flying(p, s, target, crash, ticks + 1);
+        });
+    }
+
+    private static void crashSwing(ServerPlayer p, Skill s, LivingEntity target, float crash) {
+        Vec3 at = target.position();
+        // the swing is over wherever it is: the crash ends its look, and craters the ground
+        SkillFx.play(target, Kind.SWING, s.color(), at, -1, 0, s.element());
+        RangerPath.unmoved(target, () -> hit(p, s, target, crash));
+        stun(target, 30);
+        for (LivingEntity e : foes(p, at, 3)) {
+            if (e == target) continue;
+            hit(p, s, e, crash * 0.5f);
+            if (!Statuses.tough(e)) push(e, at, 0.6, 0.35);
+        }
+        sound(target, SoundEvents.GENERIC_EXPLODE.value(), 0.7f, 0.8f);
+        sound(target, SoundEvents.ANVIL_LAND, 0.6f, 0.6f);
+    }
+
     static boolean bulwarkTaunt(ServerPlayer p, Skill s, int l) {
         for (LivingEntity e : foes(p, p.position(), 10)) {
             if (e instanceof Mob mob) mob.setTarget(p);
@@ -689,6 +988,10 @@ public final class WarriorPath {
 
     static float strideSeconds(int l) { return 8 + l / 2f; }
     static float aftershockDamage(int l) { return 2 + l; }
+    /** Upheaval: ticks the torn-up ground takes to rise and turn over, then to come down; how far its fall reaches; where it is torn up. */
+    public static final int HEAVE_LIFT = 10, HEAVE_FALL = 6;
+    public static final double HEAVE_RADIUS = 3.5, HEAVE_TEAR = 1.8;
+    static float heaveDamage(int l, int t) { return 22 * m(l, t); }
 
     public static final Skill TECTONIC_UPPERCUT = active("tectonic_uppercut", WB, S, 22, 0xFF7A30, 22, 200, 120,
             WarriorPath::tectonicUppercut, (l, t) -> a(f(18 * m(l, t))));
@@ -702,6 +1005,8 @@ public final class WarriorPath {
     public static final Skill AFTERSHOCK = passive("aftershock", WB, S, 35, 0xFFB060, (l, t) -> a(f(aftershockDamage(l))));
     public static final Skill CONTINENTAL_SPLIT = active("continental_split", WB, S, 38, 0xFF8020, 34, 360, 220,
             WarriorPath::continentalSplit, (l, t) -> a(f(16 * m(l, t))));
+    public static final Skill UPHEAVAL = active("upheaval", WB, S, 40, 0xFF8A3A, 32, 360, 220,
+            WarriorPath::upheaval, (l, t) -> a(f(heaveDamage(l, t))));
     public static final Skill WORLDSHAKER_ROAR = active("worldshaker_roar", WB, S, 42, 0xFFC070, 30, 600, 380,
             WarriorPath::worldshakerRoar, (l, t) -> a(f(10 * m(l, t))));
     public static final Skill UNBROKEN = passive("unbroken", WB, S, 46, 0xB0B0C0, (l, t) -> a(f(2 * l)));
@@ -818,6 +1123,35 @@ public final class WarriorPath {
         return true;
     }
 
+    /**
+     * Upheaval: the worldbreaker tears a slab of the ground up out of it before their feet, turns it over in the air and
+     * brings it down on what is ahead of them.
+     */
+    static boolean upheaval(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        Vec3 f = facing(p);
+        Vec3 at = aimGround(p, 10);
+        double dx = at.x - p.getX(), dz = at.z - p.getZ();
+        // never on the worldbreaker's own head
+        if (dx * f.x + dz * f.z < 3.5 || Math.sqrt(dx * dx + dz * dz) < 3.5) at = ground(level, p.position().add(f.scale(3.5)));
+        Vec3 slam = at;
+        fx(p, Kind.HEAVE, s.color(), slam, (float) HEAVE_TEAR, HEAVE_LIFT + HEAVE_FALL);
+        sound(p, SoundEvents.WARDEN_DIG, 1.2f, 0.8f);
+        sound(p, SoundEvents.ROOTED_DIRT_BREAK, 1.5f, 0.5f);
+        sound(p, SoundEvents.GRAVEL_BREAK, 1.5f, 0.6f);
+        later(p, HEAVE_LIFT + HEAVE_FALL, () -> {
+            for (LivingEntity e : foes(p, slam, HEAVE_RADIUS)) {
+                hit(p, s, e, heaveDamage(l, tier(p)) + stat(p, Stat.STR, 0.3f));
+                if (!Statuses.tough(e)) launch(e, 0.55);
+                stun(e, 40);
+            }
+            sound(level, slam, SoundEvents.GENERIC_EXPLODE.value(), 1f, 0.6f);
+            sound(level, slam, SoundEvents.ANVIL_LAND, 0.8f, 0.5f);
+            sound(level, slam, SoundEvents.STONE_BREAK, 1.5f, 0.5f);
+        });
+        return true;
+    }
+
     static boolean worldshakerRoar(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         Vec3 at = p.position();
@@ -904,6 +1238,13 @@ public final class WarriorPath {
         if (scent > 0 && target.getHealth() < target.getMaxHealth() * 0.5f) bonus += 2 * scent;
         int momentum = data.level(MOMENTUM.path());
         if (momentum > 0 && p.isSprinting()) bonus += 2 * momentum;
+        if (!CIRCLED.isEmpty()) {
+            long[] circle = CIRCLED.get(target);
+            if (circle != null) {
+                if (circle[0] <= now) CIRCLED.remove(target);
+                else if (circle[2] == p.getId()) bonus += circle[1];
+            }
+        }
         return bonus;
     }
 

@@ -116,7 +116,9 @@ public final class TranslationGameTests {
         helper.assertTrue(argProblem("%s damage", "%s de daño") == null, "same argument");
         helper.assertTrue(argProblem("%s at %s", "%2$s con %1$s") == null, "reordered arguments");
         helper.assertTrue(argProblem("+%s%% speed", "+%s%% de velocidad") == null, "a literal percent");
-        helper.assertTrue(argProblem("heals 40% of it", "cura un 40% de ella") == null, "a percent before a space is plain text");
+        helper.assertTrue(argProblem("heals 40% of it", "cura un 40% de ella") == null, "a percent in a line with no arguments is shown as it is");
+        helper.assertTrue(argProblem("%s heals 40% of it", "%s cura un 40%% de ella") != null, "a lone percent breaks an English line with arguments");
+        helper.assertTrue(argProblem("%s heals 40%% of it", "%s cura un 40% de ella") != null, "a lone percent breaks a Spanish line with arguments");
         helper.assertTrue(argProblem("%s damage", "de daño") != null, "a lost argument");
         helper.assertTrue(argProblem("%s damage", "%s de daño %s") != null, "an extra argument");
         helper.assertTrue(argProblem("50%% more", "un 50%más") != null, "a percent glued to a word breaks the line");
@@ -126,7 +128,8 @@ public final class TranslationGameTests {
     /** Why a translation would break where the English works, or null if its arguments match. */
     static @Nullable String argProblem(String en, String tr) {
         Args a = args(en), b = args(tr);
-        if (b.bad != null && a.bad == null) return b.bad;
+        if (a.bad != null) return "the English line: " + a.bad;
+        if (b.bad != null) return b.bad;
         if (!a.used.equals(b.used)) return "arguments " + b.used + " where the English has " + a.used;
         return null;
     }
@@ -136,9 +139,13 @@ public final class TranslationGameTests {
     private static Args args(String s) {
         Set<Integer> used = new TreeSet<>();
         String bad = null;
-        int next = 0;
+        int next = 0, from = 0;
+        boolean lone = false;
         Matcher m = ARG.matcher(s);
         while (m.find()) {
+            // a percent sign between the arguments that is neither one nor %%: Minecraft cannot take the line apart
+            if (s.indexOf('%', from) >= 0 && s.indexOf('%', from) < m.start()) lone = true;
+            from = m.end();
             String type = m.group(2);
             if (type.equals("%")) continue;
             if (!type.equals("s")) {
@@ -147,6 +154,9 @@ public final class TranslationGameTests {
             }
             used.add(m.group(1) != null ? Integer.parseInt(m.group(1)) : ++next);
         }
+        if (s.indexOf('%', from) >= 0) lone = true;
+        // with no arguments it is shown as it is; with them, raw, its %s and all
+        if (lone && !used.isEmpty() && bad == null) bad = "a lone % in a line with arguments makes Minecraft show it raw (write %% for a percent sign)";
         return new Args(used, bad);
     }
 

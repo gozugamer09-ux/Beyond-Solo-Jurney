@@ -53,7 +53,7 @@ public final class SkillMatter {
     /** What a piece is made of: the pictures of the block it came out of and their colours. */
     record Stuff(TextureAtlasSprite top, int topTint, TextureAtlasSprite side, int sideTint, TextureAtlasSprite bottom, int bottomTint) {}
 
-    private enum Shape { CHUNK, SLAB, SPIKE }
+    private enum Shape { CHUNK, SLAB, SPIKE, HEAVE }
 
     private static final class Piece {
         final Shape shape;
@@ -74,6 +74,10 @@ public final class SkillMatter {
         Quaternionf lean;
         int rise, stand, sink;
         float shrink = 1, prevShrink = 1;
+        // a slab torn up and brought down: where it comes down (its middle), which way it is thrown, the ticks it falls
+        Vec3 land;
+        float phi;
+        int fall;
 
         Piece(Shape shape, Stuff stuff, long seed, float sx, float sy, float sz, int life) {
             this.shape = shape;
@@ -233,6 +237,17 @@ public final class SkillMatter {
         }
     }
 
+    /**
+     * One spike of the element bursting up out of the ground at {@code at} in {@code delay} ticks: {@code tall} high,
+     * {@code wide} at its foot, upright; it stands {@code stand} ticks and sinks back.
+     */
+    public static void spike(ClientLevel level, Vec3 at, float tall, float wide, int delay, int stand, Skins.Look look, long seed) {
+        BlockPos g = ground(level, at);
+        if (g == null) return;
+        rise(Shape.SPIKE, rock(level, g, look), seed, new Vec3(at.x, g.getY() + 1, at.z), new Quaternionf(), wide, tall, 0, delay, 2, stand, 8, 0.15f);
+        fling(level, at, 2, 0.24f, null, 0.13f, groundStuff(level, g), seed + 1, delay);
+    }
+
     /** A spire of the element breaking out of the ground at {@code at}: a cluster of spikes, the middle one tallest. */
     public static void spire(ClientLevel level, Vec3 at, float tall, Skins.Look look, long seed) {
         BlockPos g = ground(level, at);
@@ -277,6 +292,59 @@ public final class SkillMatter {
                         (int) (k * ticks), 3, 30 + r.nextInt(12), 12, 0.1f);
             }
         }
+    }
+
+    /**
+     * A slab of the ground torn up whole at {@code from}: it heaves loose, is lifted high and turned over for {@code lift}
+     * ticks, brought down on {@code to} upside down in {@code fall} more, and lies there a while before it sinks away.
+     */
+    public static void heave(ClientLevel level, Vec3 from, Vec3 to, int lift, int fall, long seed) {
+        BlockPos g = ground(level, from);
+        if (g == null) return;
+        BlockPos land = ground(level, to);
+        float sx = 1.25f, sy = 0.42f, sz = 0.95f;
+        Piece p = new Piece(Shape.HEAVE, groundStuff(level, g), seed, sx, sy, sz, lift + fall + HEAVE_LIES + HEAVE_SINKS);
+        // flush with the ground it is cut from (a hair over it), and lying on the ground where it lands
+        p.foot = new Vec3(from.x, g.getY() + 1 - sy + 0.02, from.z);
+        p.land = new Vec3(to.x, (land != null ? land.getY() + 1 : to.y) + sy, to.z);
+        p.phi = (float) Math.atan2(to.x - from.x, to.z - from.z);
+        p.rise = lift;
+        p.fall = fall;
+        p.stand = HEAVE_LIES;
+        p.sink = HEAVE_SINKS;
+        add(p);
+    }
+
+    /** Ticks a slab brought down lies on the ground, then takes to sink into it. */
+    private static final int HEAVE_LIES = 40, HEAVE_SINKS = 16;
+
+    /** Where the middle of a slab torn up at {@code foot} and brought down on {@code land} is, {@code t} ticks in. */
+    static Vec3 heaveCentre(Vec3 foot, Vec3 land, int lift, int fall, float t) {
+        double span = Math.sqrt((land.x - foot.x) * (land.x - foot.x) + (land.z - foot.z) * (land.z - foot.z));
+        Vec3 apex = foot.lerp(land, 0.4);
+        apex = new Vec3(apex.x, Math.max(foot.y, land.y) + 3.2 + span * 0.12, apex.z);
+        if (t < lift) {
+            // it breaks loose, heaving a little, then is torn up and away, slowing as it comes over the top
+            float k = t / lift;
+            return foot.lerp(apex, k < 0.25f ? 0.05f * k / 0.25f : 0.05f + 0.95f * ease((k - 0.25f) / 0.75f));
+        }
+        if (t < lift + fall) {
+            float k = (t - lift) / fall;
+            return apex.lerp(land, k * k);
+        }
+        return land;
+    }
+
+    /** How far over a heaved slab has turned {@code t} ticks in (radians): a little past upright as it comes over the top, upside down as it lands. */
+    static float heaveFlip(int lift, int fall, float t) {
+        float deg;
+        if (t < lift) {
+            float k = Mth.clamp((t / lift - 0.25f) / 0.75f, 0, 1);
+            deg = 115 * k * k * (3 - 2 * k);
+        } else {
+            deg = 115 + 65 * Mth.clamp((t - lift) / fall, 0, 1);
+        }
+        return deg * Mth.DEG_TO_RAD;
     }
 
     private static void rise(Shape shape, Stuff stuff, long seed, Vec3 foot, Quaternionf lean, float sx, float sy, float sz, int delay, int rise,
@@ -329,6 +397,8 @@ public final class SkillMatter {
         for (Piece p : PIECES) {
             Vec3 c = p.shape == Shape.CHUNK ? p.pos : p.foot;
             AABB b = new AABB(c, c).inflate(Math.max(p.sx, Math.max(p.sy, p.sz)) * 2 + 0.5);
+            // a heaved slab goes high over the way from where it was torn up to where it comes down
+            if (p.shape == Shape.HEAVE) b = b.minmax(new AABB(p.foot, p.land).expandTowards(0, 6, 0).inflate(2));
             box = box == null ? b : box.minmax(b);
         }
         anchor.reach(box);
@@ -406,6 +476,13 @@ public final class SkillMatter {
                 rot = new Quaternionf(p.prevRot).slerp(p.rot, partial);
                 sink = (1 - scale) * p.sy * 2;
                 scale = Math.max(scale, 0.4f);
+            } else if (p.shape == Shape.HEAVE) {
+                float t = p.age + partial;
+                at = heaveCentre(p.foot, p.land, p.rise, p.fall, t);
+                float down = t - p.rise - p.fall - p.stand;
+                if (down > 0) at = at.subtract(0, (p.sy * 2 + 0.3f) * ease(down / p.sink), 0);
+                rot = new Quaternionf().rotateY(p.phi).rotateX(heaveFlip(p.rise, p.fall, t));
+                scale = 1;
             } else {
                 float t = p.age + partial;
                 float up = t < p.rise ? ease(t / p.rise) : t < p.rise + p.stand ? 1 : 1 - ease((t - p.rise - p.stand) / p.sink);
@@ -417,12 +494,13 @@ public final class SkillMatter {
                 scale = 1;
             }
             at = at.subtract(0, sink, 0);
-            int light = light(lvl, at.add(0, p.shape == Shape.CHUNK ? 0 : 0.6, 0));
+            int light = light(lvl, at.add(0, p.shape == Shape.CHUNK || p.shape == Shape.HEAVE ? 0 : 0.6, 0));
             pose.pushPose();
             pose.translate(at.x - origin.x, at.y - origin.y, at.z - origin.z);
             pose.mulPose(rot);
             if (scale != 1) pose.scale(scale, scale, scale);
             if (p.shape == Shape.SPIKE) spike(out, pose, p, light);
+            else if (p.shape == Shape.HEAVE) slab(out, pose, p, light);
             else lump(out, pose, p, light);
             pose.popPose();
         }
@@ -460,6 +538,47 @@ public final class SkillMatter {
         face(out, pose, c[4], c[5], c[7], c[6], new Vec3(0, 0, 1), p.stuff.side, p.stuff.sideTint, p.sx * 2, p.sy * 2, v0, 0, light);
         face(out, pose, c[0], c[4], c[6], c[2], new Vec3(-1, 0, 0), p.stuff.side, p.stuff.sideTint, p.sz * 2, p.sy * 2, u0, 0, light);
         face(out, pose, c[1], c[5], c[7], c[3], new Vec3(1, 0, 0), p.stuff.side, p.stuff.sideTint, p.sz * 2, p.sy * 2, v0, 0, light);
+    }
+
+    /**
+     * A slab of ground torn up whole: a box round its middle, its corners a little broken, each face laid in squares at
+     * most a block across so its pictures keep the block's scale (grass on top, the ground's side round it, under it
+     * what lay beneath).
+     */
+    private static void slab(VertexConsumer out, PoseStack pose, Piece p, int light) {
+        RandomSource r = RandomSource.create(p.seed);
+        Vec3[] c = new Vec3[8];
+        for (int i = 0; i < 8; i++) {
+            float x = ((i & 1) == 0 ? -1 : 1) * p.sx * (1 - 0.08f * r.nextFloat());
+            float y = ((i & 2) == 0 ? -1 : 1) * p.sy * (1 - 0.12f * r.nextFloat());
+            float z = ((i & 4) == 0 ? -1 : 1) * p.sz * (1 - 0.08f * r.nextFloat());
+            c[i] = new Vec3(x, y, z);
+        }
+        tiled(out, pose, c[2], c[3], c[7], c[6], new Vec3(0, 1, 0), p.stuff.top, p.stuff.topTint, light);
+        tiled(out, pose, c[0], c[1], c[5], c[4], new Vec3(0, -1, 0), p.stuff.bottom, p.stuff.bottomTint, light);
+        tiled(out, pose, c[0], c[1], c[3], c[2], new Vec3(0, 0, -1), p.stuff.side, p.stuff.sideTint, light);
+        tiled(out, pose, c[4], c[5], c[7], c[6], new Vec3(0, 0, 1), p.stuff.side, p.stuff.sideTint, light);
+        tiled(out, pose, c[0], c[4], c[6], c[2], new Vec3(-1, 0, 0), p.stuff.side, p.stuff.sideTint, light);
+        tiled(out, pose, c[1], c[5], c[7], c[3], new Vec3(1, 0, 0), p.stuff.side, p.stuff.sideTint, light);
+    }
+
+    /** A face with corners in order round it (p0 to p1 across, p1 to p2 up), cut into squares at most a block across, each showing the picture from its top. */
+    private static void tiled(VertexConsumer out, PoseStack pose, Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, Vec3 outward, TextureAtlasSprite sprite,
+                              int tint, int light) {
+        double w = (p0.distanceTo(p1) + p3.distanceTo(p2)) / 2, h = (p1.distanceTo(p2) + p0.distanceTo(p3)) / 2;
+        int nu = Math.max(1, (int) Math.ceil(w - 0.05)), nv = Math.max(1, (int) Math.ceil(h - 0.05));
+        for (int i = 0; i < nu; i++) {
+            for (int j = 0; j < nv; j++) {
+                float u0 = i / (float) nu, u1 = (i + 1) / (float) nu, v0 = j / (float) nv, v1 = (j + 1) / (float) nv;
+                face(out, pose, at(p0, p1, p2, p3, u0, v0), at(p0, p1, p2, p3, u1, v0), at(p0, p1, p2, p3, u1, v1), at(p0, p1, p2, p3, u0, v1), outward,
+                        sprite, tint, (float) (w / nu), (float) (h / nv), 0, 0, light);
+            }
+        }
+    }
+
+    /** The point {@code u} across and {@code v} up a four-cornered face. */
+    private static Vec3 at(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, float u, float v) {
+        return p0.lerp(p1, u).lerp(p3.lerp(p2, u), v);
     }
 
     /**

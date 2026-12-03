@@ -111,7 +111,7 @@ public final class AssassinPathGameTests {
     public static void assassinSubclassSkillsCastAndHit(GameTestHelper helper) {
         List<Skill> queue = new ArrayList<>();
         for (Subclass sub : ASSASSINS) for (Skill s : Skills.forSubclass(sub)) if (s.isActive() && !s.advanced()) queue.add(s);
-        helper.assertTrue(queue.size() == 35, "35 new assassin subclass actives, found " + queue.size());
+        helper.assertTrue(queue.size() == 40, "40 new assassin subclass actives, found " + queue.size());
         castNext(helper, queue, 0, new ArrayList<>());
     }
 
