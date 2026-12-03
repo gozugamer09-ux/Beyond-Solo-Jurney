@@ -488,7 +488,7 @@
   "gate.beyondsolo.overlay.xp": "+%s XP",
   "gate.beyondsolo.overlay.exit_hint": "Se abrió la salida",
   "notify.beyondsolo.gate.detected.title": "Portal de Rango %s detectado",
-  "notify.beyondsolo.gate.detected.body": "Hay una grieta al %s. Peligro: %s. Entra en ella para cruzar.",
+  "notify.beyondsolo.gate.detected.body": "Se ha abierto una grieta. Destino: %s. Peligro: %s. Entra en ella para cruzar.",
   "notify.beyondsolo.gate.danger.title": "Advertencia",
   "notify.beyondsolo.gate.danger.body": "Este Portal de Rango %s está muy por encima de tu rango. No se espera que sobrevivas.",
   "notify.beyondsolo.gate.opened.title": "Se abrió un Portal de Rango %s",
