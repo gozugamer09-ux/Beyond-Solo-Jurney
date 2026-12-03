@@ -71,6 +71,7 @@ public final class EconomyModule {
                         case EconomyActionPayload.BUY -> ShopService.buy(player, p.entry(), p.amount());
                         case EconomyActionPayload.SELL -> ShopService.sell(player, p.amount(), false);
                         case EconomyActionPayload.SELL_ALL -> ShopService.sell(player, p.amount(), true);
+                        case EconomyActionPayload.SELL_SLOTS -> ShopService.sellSlots(player, p.entry());
                         default -> {}
                     }
                 }));

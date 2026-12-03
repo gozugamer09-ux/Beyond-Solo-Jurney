@@ -5,6 +5,7 @@ import com.beyondsolo.job.JobAPI;
 import com.beyondsolo.job.Subclass;
 import com.beyondsolo.quest.QuestEngine;
 import com.beyondsolo.quest.QuestTestAccess;
+import com.beyondsolo.skill.PackWolf;
 import com.beyondsolo.skill.RangerPath;
 import com.beyondsolo.skill.Skill;
 import com.beyondsolo.skill.SkillAPI;
@@ -31,7 +32,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
@@ -327,10 +327,26 @@ public final class RangerPathGameTests {
         float normal = strike(p, z, 2000);
         refill(p);
         helper.assertTrue(SkillAPI.cast(p, SubclassSkills.CALL_OF_THE_PACK), "Call of the Pack casts");
-        List<Wolf> pack = level.getEntitiesOfClass(Wolf.class, p.getBoundingBox().inflate(4),
+        List<PackWolf> pack = level.getEntitiesOfClass(PackWolf.class, p.getBoundingBox().inflate(4),
                 w -> p.getUUID().equals(w.getOwnerUUID()) && w.getTags().contains(SubclassActions.SUMMON_TAG));
-        helper.assertTrue(pack.size() == 2, "two wolves answer at level 1, found " + pack.size());
-        Wolf wolf = pack.get(0);
+        helper.assertTrue(pack.size() == 2, "two of the System's own wolves answer at level 1, found " + pack.size());
+        PackWolf wolf = pack.get(0);
+        // they bite hard: twice a gate hound's bite and more, at the pace of their master's level
+        double hound = com.beyondsolo.enemy.MonsterKind.GLOOMFANG.damage;
+        helper.assertTrue(wolf.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) >= 2 * hound,
+                "a pack wolf bites hard: " + wolf.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE));
+        // they go for what the hunter strikes (a blow, an arrow, a skill: any of the hunter's damage), and turn with them
+        // (the hunter's measuring blow on z, before the call, already marked it)
+        helper.assertTrue(wolf.prey() == z, "the pack goes for what the hunter struck last");
+        Zombie next = sturdy(helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(1, 2, 3)));
+        net.minecraft.world.entity.projectile.Arrow arrow = new net.minecraft.world.entity.projectile.Arrow(level, p,
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+        next.hurt(p.damageSources().arrow(arrow, p), 4);
+        helper.assertTrue(wolf.prey() == next, "and turns to what the hunter's arrow struck next");
+        strike(p, z, 2000);
+        helper.assertTrue(wolf.prey() == z, "and back to what the hunter's blade struck after");
+        helper.assertTrue(!wolf.friendOf(next) && wolf.friendOf(pack.get(1)) && wolf.friendOf(p), "never the hunter or one of its own");
+        next.discard();
 
         // Pack Tactics: the pack bites 35% harder at level 10, and the hunter hits what it bit 15% harder. A wolf
         // does not find a test player to call its owner, so the bite is put to the hook that the pack's bites go through.
@@ -369,7 +385,7 @@ public final class RangerPathGameTests {
         helper.assertTrue(wolf.getPersistentData().getLong(SubclassActions.SUMMON_EXPIRES) == expires + 200, "the pack stays ten seconds longer");
         helper.assertTrue(z.hasEffect(MobEffects.WEAKNESS), "and their prey is cowed");
 
-        pack.forEach(Wolf::discard);
+        pack.forEach(PackWolf::discard);
         z.discard();
         other.discard();
         helper.succeed();

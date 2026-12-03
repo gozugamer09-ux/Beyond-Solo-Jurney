@@ -85,8 +85,12 @@ public final class EvaluationManager {
         if (SESSIONS.containsKey(player.getUUID())) return;
         SystemData data = SystemAPI.get(player);
         if (!data.hasSystem()) {
-            // the crystal answers the System, and they don't have it yet
+            // the crystal answers the System, and they don't have it yet: say so where it stays (the action bar alone was
+            // missed in a playtest, the crystal looked broken), and how the System is found
             player.displayClientMessage(Component.translatable("message.beyondsolo.crystal_silent"), true);
+            player.sendSystemMessage(Component.translatable("message.beyondsolo.crystal_silent")
+                    .append(" ").append(Component.translatable("message.beyondsolo.crystal_silent.how"))
+                    .withStyle(net.minecraft.ChatFormatting.GRAY));
             player.serverLevel().playSound(null, crystal, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.BLOCKS, 0.8f, 0.5f);
             return;
         }

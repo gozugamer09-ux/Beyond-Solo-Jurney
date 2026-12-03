@@ -58,6 +58,11 @@ public final class GearTooltip {
             lines.add(Component.translatable("gear.beyondsolo.infused", infusion.displayName())
                     .withStyle(s -> s.withColor(TextColor.fromRgb(infusion.color())).withBold(true)));
         }
+        Infusions.Coating coat = Infusions.coating(stack);
+        if (coat != null) {
+            lines.add(Component.translatable("gear.beyondsolo.coated", coat.element().displayName(), coat.hits())
+                    .withStyle(s -> s.withColor(TextColor.fromRgb(coat.element().color()))));
+        }
     }
 
     /**

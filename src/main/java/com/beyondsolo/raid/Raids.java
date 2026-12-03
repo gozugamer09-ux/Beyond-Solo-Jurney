@@ -1286,9 +1286,9 @@ public final class Raids {
         for (ServerPlayer p : raiders) QuestEngine.progress(p, LIEUTENANT_KEY, Short.MAX_VALUE);
         for (ServerPlayer p : raiders) com.beyondsolo.quest.mission.Missions.did(p, com.beyondsolo.quest.mission.Missions.Deed.RAID);
 
-        // a cache for each raider (the boss's own is the first), around where it fell
-        BlockPos center = boss.blockPosition();
-        Vec3 toDoor = GateService.doorward(g, boss.position());
+        // a cache for each raider (the boss's own is the first), around the middle of its room, as the gate's own
+        BlockPos center = g.bossRoomCenter();
+        Vec3 toDoor = GateService.doorward(g, Vec3.atBottomCenterOf(center));
         Direction facing = Direction.getNearest(toDoor.x, 0, toDoor.z);
         int caches = Math.min(RaidConfig.CACHES.get(), Math.max(1, raiders.size())) - 1;
         ServerScheduler.schedule(GateBossEntity.DEATH_TICKS - 4, () -> {

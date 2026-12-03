@@ -65,6 +65,18 @@ public final class ModNetwork {
 
         registrar.playToClient(GatePayload.TYPE, GatePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientPayloadHandler.onGate(payload)));
+        // a reward cache's loot window: what it holds, and what is taken or sold from it
+        registrar.playToClient(CacheLootPayload.TYPE, CacheLootPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> com.beyondsolo.client.gate.CacheScreen.onLoot(payload)));
+        registrar.playToServer(CacheActionPayload.TYPE, CacheActionPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    // only a cache within reach (a far position must never load its chunk)
+                    if (ctx.player() instanceof ServerPlayer player && player.blockPosition().distSqr(payload.pos()) <= 12 * 12
+                            && player.level().isLoaded(payload.pos())
+                            && player.level().getBlockEntity(payload.pos()) instanceof com.beyondsolo.gate.RewardCacheBlockEntity cache) {
+                        cache.act(player, payload.version(), payload.action(), payload.picks());
+                    }
+                }));
 
         registrar.playToClient(SkillSyncPayload.TYPE, SkillSyncPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> ClientPayloadHandler.onSkillSync(payload)));

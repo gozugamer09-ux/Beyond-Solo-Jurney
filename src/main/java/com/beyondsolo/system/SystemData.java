@@ -31,7 +31,7 @@ public final class SystemData implements INBTSerializable<CompoundTag> {
     private int statPoints;
     private final int[] stats = new int[Stat.values().length];
     /**
-     * Stat points from worn gear (accessories). Recomputed from what is worn ({@code accessory.AccessoryStatsSync}), so
+     * Stat points from worn gear (accessories, armor). Recomputed from what is worn ({@code equip.AccessoryStatsSync}), so
      * never a part of the hunter's own progress: re-evaluations, rankings and the hidden level read {@link #stat}, the
      * effects read {@link #total}.
      */

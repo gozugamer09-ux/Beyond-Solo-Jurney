@@ -63,6 +63,9 @@ public final class GearModule {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<SkillElement>> INFUSION = COMPONENTS.registerComponentType("infusion",
             b -> b.persistent(Codec.STRING.xmap(SkillElement::valueOf, SkillElement::name))
                     .networkSynchronized(ByteBufCodecs.idMapper(i -> SkillElement.values()[i], Enum::ordinal)));
+    /** A coat of an element on a weapon, from an affinity core crushed on it ({@link Infusions#coat}). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Infusions.Coating>> COATING = COMPONENTS.registerComponentType("coating",
+            b -> b.persistent(Infusions.Coating.CODEC).networkSynchronized(Infusions.Coating.STREAM_CODEC));
 
     // ------------------------------------------------------------------ forge materials
 
@@ -96,7 +99,7 @@ public final class GearModule {
         material("sovereign", 3, 7, 9, 4, 3.5f, 0.1f, SoundEvents.ARMOR_EQUIP_NETHERITE);
         for (ArmorSets.Set set : BossSets.ALL) {
             List<DeferredItem<SystemArmorItem>> pieces = new ArrayList<>();
-            int durability = 22 + 5 * set.grade.tier();
+            int durability = 2 * (22 + 5 * set.grade.tier());
             for (ArmorItem.Type type : new ArmorItem.Type[]{ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS}) {
                 String id = set.name + "_" + switch (type) {
                     case HELMET -> "helm";

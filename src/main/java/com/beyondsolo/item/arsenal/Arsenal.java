@@ -57,12 +57,12 @@ public final class Arsenal {
     private static final Map<ItemGrade, Tier> TIERS = new EnumMap<>(ItemGrade.class);
 
     static {
-        TIERS.put(COMMON, new SimpleTier(BlockTags.INCORRECT_FOR_IRON_TOOL, 350, 6f, 2.0f, 14, () -> Ingredient.of(Items.IRON_INGOT)));
-        TIERS.put(RARE, new SimpleTier(BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 900, 8f, 3.0f, 15, () -> Ingredient.of(Items.DIAMOND)));
-        TIERS.put(EPIC, new SimpleTier(BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 1500, 8.5f, 3.5f, 16, () -> Ingredient.of(Items.DIAMOND)));
-        TIERS.put(LEGENDARY, new SimpleTier(BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 2200, 9f, 4.5f, 18, () -> Ingredient.of(Items.NETHERITE_INGOT)));
-        TIERS.put(MYTHIC, new SimpleTier(BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 3200, 9.5f, 5.5f, 20, () -> Ingredient.of(Items.NETHERITE_INGOT)));
-        TIERS.put(DIVINE, new SimpleTier(BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 5000, 10f, 7.0f, 22, () -> Ingredient.of(Items.NETHER_STAR)));
+        TIERS.put(COMMON, new SimpleTier(BlockTags.INCORRECT_FOR_IRON_TOOL, 700, 6f, 2.0f, 14, () -> Ingredient.of(Items.IRON_INGOT)));
+        TIERS.put(RARE, new SimpleTier(BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 1800, 8f, 3.0f, 15, () -> Ingredient.of(Items.DIAMOND)));
+        TIERS.put(EPIC, new SimpleTier(BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 3000, 8.5f, 3.5f, 16, () -> Ingredient.of(Items.DIAMOND)));
+        TIERS.put(LEGENDARY, new SimpleTier(BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 4400, 9f, 4.5f, 18, () -> Ingredient.of(Items.NETHERITE_INGOT)));
+        TIERS.put(MYTHIC, new SimpleTier(BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 6400, 9.5f, 5.5f, 20, () -> Ingredient.of(Items.NETHERITE_INGOT)));
+        TIERS.put(DIVINE, new SimpleTier(BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 10000, 10f, 7.0f, 22, () -> Ingredient.of(Items.NETHER_STAR)));
     }
 
     // ---------------------------------------------------------------- common: starter gear
@@ -275,7 +275,7 @@ public final class Arsenal {
         }
 
         DeferredItem<SystemBowItem> bow() {
-            int durability = 384 + grade.tier() * 300;
+            int durability = 2 * (384 + grade.tier() * 300);
             DeferredItem<SystemBowItem> item = ModItems.ITEMS.register(id,
                     () -> new SystemBowItem(grade, bowPower, element, buildup, traits, favored, signature, props().durability(durability)));
             add(item);

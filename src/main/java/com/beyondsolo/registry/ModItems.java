@@ -60,9 +60,9 @@ public final class ModItems {
 
     // ---- weapon tiers ----
     /** Hunter steel: iron-grade gear for E and D rank hunters. */
-    public static final Tier HUNTER_STEEL = new SimpleTier(BlockTags.INCORRECT_FOR_IRON_TOOL, 450, 6.5f, 2.0f, 14, () -> Ingredient.of(Items.IRON_INGOT));
+    public static final Tier HUNTER_STEEL = new SimpleTier(BlockTags.INCORRECT_FOR_IRON_TOOL, 900, 6.5f, 2.0f, 14, () -> Ingredient.of(Items.IRON_INGOT));
     /** Duskforged: diamond-grade elemental weapons. */
-    public static final Tier DUSKFORGED = new SimpleTier(BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 1400, 8f, 3.0f, 15, () -> Ingredient.of(Items.DIAMOND));
+    public static final Tier DUSKFORGED = new SimpleTier(BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2800, 8f, 3.0f, 15, () -> Ingredient.of(Items.DIAMOND));
 
     // ---- weapons (moveset from data/beyondsolo/weapon_attributes) ----
     public static final DeferredItem<SystemWeaponItem> HUNTER_DAGGER = weapon("hunter_dagger", HUNTER_STEEL, 0, -1.6f, DamageElement.BLOOD, 14, 0.6f, Rarity.COMMON);
@@ -75,7 +75,7 @@ public final class ModItems {
     public static final DeferredItem<SystemWeaponItem> BLOODLETTER = weapon("bloodletter", DUSKFORGED, 3, -2.3f, DamageElement.BLOOD, 22, 1.0f, Rarity.EPIC);
 
     // ---- legendary weapons: the hidden reward of the awakening trial, stronger than anything else ----
-    public static final Tier LEGENDARY = new SimpleTier(BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 9000, 10f, 6.0f, 22, () -> Ingredient.EMPTY);
+    public static final Tier LEGENDARY = new SimpleTier(BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 18000, 10f, 6.0f, 22, () -> Ingredient.EMPTY);
     public static final DeferredItem<com.beyondsolo.item.LegendaryWeaponItem> SUNDERVEIL = legendary("sunderveil", 12, -2.9f, DamageElement.CRIMSON, 42, 1.4f,
             com.beyondsolo.item.arsenal.Signature.SUNDERING_VERDICT);
     public static final DeferredItem<com.beyondsolo.item.LegendaryWeaponItem> ASHEN_OATH = legendary("ashen_oath", 8, -2.2f, DamageElement.FIRE, 48, 0.9f,
@@ -90,22 +90,22 @@ public final class ModItems {
             HUNTING_SPEAR, EMBERBRAND, VENOM_FANG, CRIMSON_REAPER, BLOODLETTER);
 
     // ---- armor ----
-    public static final DeferredItem<SystemArmorItem> HUNTER_HOOD = armor("hunter_hood", ModArmorMaterials.HUNTER, ArmorItem.Type.HELMET, ArmorSets.HUNTER, 15, Map.of(ModAttributes.EXHAUSTION_RESISTANCE, 0.05));
-    public static final DeferredItem<SystemArmorItem> HUNTER_COAT = armor("hunter_coat", ModArmorMaterials.HUNTER, ArmorItem.Type.CHESTPLATE, ArmorSets.HUNTER, 15, Map.of(ModAttributes.EXHAUSTION_RESISTANCE, 0.05));
-    public static final DeferredItem<SystemArmorItem> HUNTER_LEGGINGS = armor("hunter_leggings", ModArmorMaterials.HUNTER, ArmorItem.Type.LEGGINGS, ArmorSets.HUNTER, 15, Map.of(ModAttributes.EXHAUSTION_RESISTANCE, 0.05));
-    public static final DeferredItem<SystemArmorItem> HUNTER_BOOTS = armor("hunter_boots", ModArmorMaterials.HUNTER, ArmorItem.Type.BOOTS, ArmorSets.HUNTER, 15, Map.of(ModAttributes.EXHAUSTION_RESISTANCE, 0.05));
+    public static final DeferredItem<SystemArmorItem> HUNTER_HOOD = armor("hunter_hood", ModArmorMaterials.HUNTER, ArmorItem.Type.HELMET, ArmorSets.HUNTER, 30, Map.of(ModAttributes.EXHAUSTION_RESISTANCE, 0.05));
+    public static final DeferredItem<SystemArmorItem> HUNTER_COAT = armor("hunter_coat", ModArmorMaterials.HUNTER, ArmorItem.Type.CHESTPLATE, ArmorSets.HUNTER, 30, Map.of(ModAttributes.EXHAUSTION_RESISTANCE, 0.05));
+    public static final DeferredItem<SystemArmorItem> HUNTER_LEGGINGS = armor("hunter_leggings", ModArmorMaterials.HUNTER, ArmorItem.Type.LEGGINGS, ArmorSets.HUNTER, 30, Map.of(ModAttributes.EXHAUSTION_RESISTANCE, 0.05));
+    public static final DeferredItem<SystemArmorItem> HUNTER_BOOTS = armor("hunter_boots", ModArmorMaterials.HUNTER, ArmorItem.Type.BOOTS, ArmorSets.HUNTER, 30, Map.of(ModAttributes.EXHAUSTION_RESISTANCE, 0.05));
 
-    public static final DeferredItem<SystemArmorItem> KNIGHT_HELM = armor("knight_helm", ModArmorMaterials.KNIGHT, ArmorItem.Type.HELMET, ArmorSets.KNIGHT, 22, Map.of(ModAttributes.BLOOD_RESISTANCE, 0.08));
-    public static final DeferredItem<SystemArmorItem> KNIGHT_CUIRASS = armor("knight_cuirass", ModArmorMaterials.KNIGHT, ArmorItem.Type.CHESTPLATE, ArmorSets.KNIGHT, 22, Map.of(ModAttributes.BLOOD_RESISTANCE, 0.08));
-    public static final DeferredItem<SystemArmorItem> KNIGHT_GREAVES = armor("knight_greaves", ModArmorMaterials.KNIGHT, ArmorItem.Type.LEGGINGS, ArmorSets.KNIGHT, 22, Map.of(ModAttributes.BLOOD_RESISTANCE, 0.08));
-    public static final DeferredItem<SystemArmorItem> KNIGHT_SABATONS = armor("knight_sabatons", ModArmorMaterials.KNIGHT, ArmorItem.Type.BOOTS, ArmorSets.KNIGHT, 22, Map.of(ModAttributes.BLOOD_RESISTANCE, 0.08));
+    public static final DeferredItem<SystemArmorItem> KNIGHT_HELM = armor("knight_helm", ModArmorMaterials.KNIGHT, ArmorItem.Type.HELMET, ArmorSets.KNIGHT, 44, Map.of(ModAttributes.BLOOD_RESISTANCE, 0.08));
+    public static final DeferredItem<SystemArmorItem> KNIGHT_CUIRASS = armor("knight_cuirass", ModArmorMaterials.KNIGHT, ArmorItem.Type.CHESTPLATE, ArmorSets.KNIGHT, 44, Map.of(ModAttributes.BLOOD_RESISTANCE, 0.08));
+    public static final DeferredItem<SystemArmorItem> KNIGHT_GREAVES = armor("knight_greaves", ModArmorMaterials.KNIGHT, ArmorItem.Type.LEGGINGS, ArmorSets.KNIGHT, 44, Map.of(ModAttributes.BLOOD_RESISTANCE, 0.08));
+    public static final DeferredItem<SystemArmorItem> KNIGHT_SABATONS = armor("knight_sabatons", ModArmorMaterials.KNIGHT, ArmorItem.Type.BOOTS, ArmorSets.KNIGHT, 44, Map.of(ModAttributes.BLOOD_RESISTANCE, 0.08));
 
     private static final Map<Holder<Attribute>, Double> DUSK_PIECE = Map.of(ModAttributes.FIRE_RESISTANCE, 0.06,
             ModAttributes.POISON_RESISTANCE, 0.06, ModAttributes.CRIMSON_RESISTANCE, 0.06);
-    public static final DeferredItem<SystemArmorItem> DUSK_HELM = armor("dusk_helm", ModArmorMaterials.DUSK, ArmorItem.Type.HELMET, ArmorSets.DUSK, 33, DUSK_PIECE);
-    public static final DeferredItem<SystemArmorItem> DUSK_CHESTPLATE = armor("dusk_chestplate", ModArmorMaterials.DUSK, ArmorItem.Type.CHESTPLATE, ArmorSets.DUSK, 33, DUSK_PIECE);
-    public static final DeferredItem<SystemArmorItem> DUSK_LEGGINGS = armor("dusk_leggings", ModArmorMaterials.DUSK, ArmorItem.Type.LEGGINGS, ArmorSets.DUSK, 33, DUSK_PIECE);
-    public static final DeferredItem<SystemArmorItem> DUSK_BOOTS = armor("dusk_boots", ModArmorMaterials.DUSK, ArmorItem.Type.BOOTS, ArmorSets.DUSK, 33, DUSK_PIECE);
+    public static final DeferredItem<SystemArmorItem> DUSK_HELM = armor("dusk_helm", ModArmorMaterials.DUSK, ArmorItem.Type.HELMET, ArmorSets.DUSK, 66, DUSK_PIECE);
+    public static final DeferredItem<SystemArmorItem> DUSK_CHESTPLATE = armor("dusk_chestplate", ModArmorMaterials.DUSK, ArmorItem.Type.CHESTPLATE, ArmorSets.DUSK, 66, DUSK_PIECE);
+    public static final DeferredItem<SystemArmorItem> DUSK_LEGGINGS = armor("dusk_leggings", ModArmorMaterials.DUSK, ArmorItem.Type.LEGGINGS, ArmorSets.DUSK, 66, DUSK_PIECE);
+    public static final DeferredItem<SystemArmorItem> DUSK_BOOTS = armor("dusk_boots", ModArmorMaterials.DUSK, ArmorItem.Type.BOOTS, ArmorSets.DUSK, 66, DUSK_PIECE);
 
     public static final List<DeferredItem<SystemArmorItem>> ARMOR = List.of(HUNTER_HOOD, HUNTER_COAT, HUNTER_LEGGINGS, HUNTER_BOOTS,
             KNIGHT_HELM, KNIGHT_CUIRASS, KNIGHT_GREAVES, KNIGHT_SABATONS, DUSK_HELM, DUSK_CHESTPLATE, DUSK_LEGGINGS, DUSK_BOOTS);
