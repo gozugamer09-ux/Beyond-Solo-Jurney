@@ -180,6 +180,12 @@ public final class SubclassPassives {
         float amount = event.getAmount();
         long now = target.level().getGameTime();
 
+        // a creature on a hemomancer's threads cannot lay a blow on a hunter (Blood Puppet)
+        if (HealerPath.puppetBlow(target, event.getSource())) {
+            event.setCanceled(true);
+            return;
+        }
+
         // ---- the player strikes (a share of a blow passed down a chain is no new blow: nothing adds to it)
         if (attacker instanceof ServerPlayer p && target != p && !AssassinPath.sharing()) {
             SkillData data = SkillAPI.get(p);
@@ -326,10 +332,15 @@ public final class SubclassPassives {
         return Math.max(block, sky) < 8;
     }
 
-    /** A blow landed: a creature in irons passes a share of it down its chain (Chain Gang). */
+    /**
+     * A blow landed: a creature in irons passes a share of it down its chain (Chain Gang), and a hunter under a running
+     * hourglass has it counted (Hourglass).
+     */
     @SubscribeEvent
     static void onDamaged(LivingDamageEvent.Post event) {
-        if (!event.getEntity().level().isClientSide) AssassinPath.shackleBlow(event.getEntity(), event.getSource(), event.getNewDamage());
+        if (event.getEntity().level().isClientSide) return;
+        AssassinPath.shackleBlow(event.getEntity(), event.getSource(), event.getNewDamage());
+        HealerPath.counted(event.getEntity(), event.getNewDamage());
     }
 
     // ================================================================ deaths

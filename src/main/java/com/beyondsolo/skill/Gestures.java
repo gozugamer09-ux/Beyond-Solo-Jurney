@@ -143,6 +143,16 @@ public final class Gestures {
             case TESSEN -> "throw_side";
             case SHACKLE -> "throw";
             case IMPALE -> "ground";
+            // a crucible and an anvil called down out of the sky, jaws clapped shut between two palms, a wyrm called up out
+            // of the ground, the orrery opened round the body; a prism set down, a mandrake pulled up, an hourglass turned
+            // with a prayer, threads strung from a pointed hand, a wheel bowled out with both palms
+            case CRUCIBLE, ANVIL -> "raise";
+            case JAWS, SUNWHEEL -> "cast_both";
+            case WYRM, MANDRAKE -> "ground";
+            case ORRERY -> "channel";
+            case PRISM -> "place";
+            case HOURGLASS -> "pray";
+            case PUPPET -> "point";
             // the casting circle and element marks say nothing about the body; a kind added later falls back the same way
             default -> byClass(owner);
         };

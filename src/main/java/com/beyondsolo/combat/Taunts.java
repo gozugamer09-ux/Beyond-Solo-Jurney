@@ -27,6 +27,11 @@ public final class Taunts {
         if (mob.getTarget() == by) HOLDS.put(mob, new Hold(by, mob.level().getGameTime() + ticks));
     }
 
+    /** Lets {@code mob} go before its time: its target can change again. */
+    public static void release(Mob mob) {
+        HOLDS.remove(mob);
+    }
+
     /** Whether {@code mob} is held on {@code by} now. */
     public static boolean held(Mob mob, LivingEntity by) {
         Hold h = HOLDS.get(mob);

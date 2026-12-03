@@ -124,7 +124,7 @@ public final class HealerPathGameTests {
     public static void healerSubclassSkillsCastAndHit(GameTestHelper helper) {
         List<Skill> queue = new ArrayList<>();
         for (Subclass sub : HEALERS) for (Skill s : Skills.forSubclass(sub)) if (s.isActive() && !s.advanced()) queue.add(s);
-        helper.assertTrue(queue.size() == 35, "35 new healer subclass actives, found " + queue.size());
+        helper.assertTrue(queue.size() == 40, "40 new healer subclass actives, found " + queue.size());
         castNext(helper, queue, 0, new ArrayList<>());
     }
 
@@ -143,7 +143,7 @@ public final class HealerPathGameTests {
         if (!cast) failed.add(s.path() + " did not cast");
         // these only mend, shield or bless
         boolean harmless = s == HealerPath.MOTES_OF_MERCY || s == HealerPath.SECOND_SPRING || s == HealerPath.BUBBLE_WARD
-                || s == HealerPath.PREMONITION || s == HealerPath.TRANSFUSION || s == HealerPath.BENISON;
+                || s == HealerPath.PREMONITION || s == HealerPath.TRANSFUSION || s == HealerPath.BENISON || s == HealerPath.HOURGLASS;
         // the foretold blow lands three seconds later
         boolean slow = s == HealerPath.FATED_BLOW;
         helper.runAfterDelay(slow ? 75 : 24, () -> {

@@ -362,7 +362,36 @@ public record SkillFxPayload(int entityId, Kind kind, int color, float x, float 
          * The entity's shadow darkening under it, and in |size| ticks a spike of black glass shooting up out of it to stand
          * for {@code duration} ticks; size more than 0: it lifts the entity on its point.
          */
-        IMPALE
+        IMPALE,
+        /**
+         * An iron crucible swung out over (x,y,z) by the entity, tipped to pour molten iron on it, and the iron spreading
+         * into a pool {@code size} round that stays molten and then crusts over, gone after {@code duration} ticks.
+         */
+        CRUCIBLE,
+        /** An iron anvil falling out of the sky onto (x,y,z) in {@code duration} ticks, standing there {@code size} ticks more. */
+        ANVIL,
+        /** Jaws of water rising round (x,y,z) from the entity's side, {@code size} across, snapping shut and holding for {@code duration} ticks. */
+        JAWS,
+        /** A serpent of bone breaking out of the ground before the entity and arcing {@code size} high to dive into (x,y,z) in {@code duration} ticks. */
+        WYRM,
+        /**
+         * Size 1: brass rings and three planets turning round the entity for {@code duration} ticks. Size -1 to -3: that
+         * planet flung from its ring at (x,y,z), striking in {@code duration} ticks and swinging back.
+         */
+        ORRERY,
+        /** A crystal prism hanging over (x,y,z) for {@code duration} ticks, splitting sunlight into beams {@code size} long that sweep round it. */
+        PRISM,
+        /** A mandrake pulled up out of the ground at (x,y,z), screaming out to {@code size} for {@code duration} ticks, then withering. */
+        MANDRAKE,
+        /** Size 1: an hourglass over the entity, its sand running for {@code duration} ticks. Size -1: it has run out. */
+        HOURGLASS,
+        /**
+         * Size 1: threads from the hand of the one whose id x and y carry to a cross over the entity, and from it to the
+         * entity's limbs, for {@code duration} ticks. Size 0: they snap. Size -1: they bite into it and snap at once.
+         */
+        PUPPET,
+        /** A golden wheel rolling from before the entity to (x,y,z) in {@code duration} ticks, then toppling and bursting. */
+        SUNWHEEL
     }
 
     /** The species a {@link Kind#BEAST} can be. */

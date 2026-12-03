@@ -77,6 +77,17 @@ public final class MagePath {
     // ================================================================ pyromancer
 
     static float emberMana(int l) { return 2 + 0.5f * l; }
+    /**
+     * Crucible: ticks before the iron pours, and the pour's three blows {@code CRUCIBLE_GAP} apart; then the pool, molten
+     * for {@code CRUCIBLE_MOLTEN} ticks and crusted for {@code CRUCIBLE_CRUST}. How far the pour splashes, the pool's reach.
+     */
+    public static final int CRUCIBLE_POUR = 10, CRUCIBLE_GAP = 6, CRUCIBLE_POURS = 3, CRUCIBLE_MOLTEN = 60, CRUCIBLE_CRUST = 40;
+    public static final float CRUCIBLE_POOL = 2.8f;
+    static final double CRUCIBLE_SPLASH = 1.6;
+    static float crucibleHit(int l, int t) { return 5 * m(l, t); }
+    static float crucibleBurn(int l, int t) { return 2.5f * m(l, t); }
+    /** Tick the pool has spread, when the pour is done. */
+    public static int crucibleSpread() { return CRUCIBLE_POUR + CRUCIBLE_GAP * CRUCIBLE_POURS; }
 
     public static final Skill FIRE_LANCE = active("fire_lance", PY, A, 22, 0xFF8A3A, 14, 120, 70,
             MagePath::fireLance, (l, t) -> a(f(10 * m(l, t))));
@@ -90,6 +101,8 @@ public final class MagePath {
     public static final Skill MOLTEN_SKIN = passive("molten_skin", PY, A, 35, 0xE06030, (l, t) -> a(f(4 * l)));
     public static final Skill METEOR_SHOWER = active("meteor_shower", PY, A, 38, 0xFF7030, 28, 480, 300,
             MagePath::meteorShower, (l, t) -> a(f(8 * m(l, t))));
+    public static final Skill CRUCIBLE = active("crucible", PY, A, 40, 0xFF6A20, 26, 440, 280,
+            MagePath::crucible, (l, t) -> a(f(crucibleHit(l, t)), f(crucibleBurn(l, t))));
     public static final Skill LIVING_BOMB = active("living_bomb", PY, A, 42, 0xFF4010, 24, 400, 260,
             MagePath::livingBomb, (l, t) -> a(f(24 * m(l, t)), f(18 * m(l, t))));
     public static final Skill EMBER_HEART = passive("ember_heart", PY, A, 46, 0xFFC070, (l, t) -> a(f(emberMana(l))));
@@ -239,6 +252,50 @@ public final class MagePath {
         return true;
     }
 
+    /**
+     * Crucible: a great iron crucible swings out over the spot aimed at and tips: molten iron pours down on what stands
+     * under it, three blows, and spreads into a pool that burns what stands in it, then crusts over black and slows it.
+     */
+    static boolean crucible(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        Vec3 at = aimGround(p, 18);
+        int spread = crucibleSpread(), crust = spread + CRUCIBLE_MOLTEN, end = crust + CRUCIBLE_CRUST;
+        fx(p, Kind.CRUCIBLE, s.color(), at, CRUCIBLE_POOL, end);
+        sound(level, at.add(0, 4, 0), SoundEvents.CHAIN_PLACE, 1.2f, 0.5f);
+        sound(level, at.add(0, 4, 0), SoundEvents.FIRECHARGE_USE, 0.8f, 0.6f);
+        later(p, CRUCIBLE_POUR - 2, () -> sound(level, at, SoundEvents.BUCKET_EMPTY_LAVA, 1.4f, 0.6f));
+        for (int i = 0; i < CRUCIBLE_POURS; i++) {
+            later(p, CRUCIBLE_POUR + i * CRUCIBLE_GAP, () -> {
+                float dmg = crucibleHit(l, tier(p)) + wis(p, 0.08f);
+                for (LivingEntity e : foes(p, at, CRUCIBLE_SPLASH)) {
+                    RangerPath.unmoved(e, () -> magic(p, s, e, dmg));
+                    ignite(p, e, 15 + 2 * l);
+                }
+                sound(level, at, SoundEvents.LAVA_POP, 1.2f, 0.7f);
+                sound(level, at, SoundEvents.FIRE_EXTINGUISH, 0.6f, 0.6f);
+            });
+        }
+        // the pool: molten, then a crust
+        for (int t = spread; t < end; t += 10) {
+            final boolean molten = t < crust, first = t == crust, hum = molten && (t - spread) % 20 == 0;
+            later(p, t, () -> {
+                float dmg = crucibleBurn(l, tier(p)) + wis(p, 0.05f);
+                for (LivingEntity e : foes(p, at, CRUCIBLE_POOL)) {
+                    if (Math.abs(e.getY() - at.y) > 1.2) continue;
+                    if (molten) {
+                        RangerPath.unmoved(e, () -> magic(p, s, e, dmg));
+                        ignite(p, e, 10 + l);
+                    } else {
+                        e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 15, 2));
+                    }
+                }
+                if (hum) sound(level, at, SoundEvents.LAVA_AMBIENT, 0.7f, 0.8f);
+                if (first) sound(level, at, SoundEvents.BASALT_PLACE, 1.2f, 0.6f);
+            });
+        }
+        return true;
+    }
+
     static boolean sunFall(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         Vec3 center = aimGround(p, 24);
@@ -287,6 +344,11 @@ public final class MagePath {
 
     static float overchargeChance(int l) { return 4 + 2 * l; }
     static float surgeMana(int l) { return 0.15f * l; }
+    /** Thunder Anvil: ticks it falls, ticks it stands after, ticks after it lands that the lightning strikes it, how many it leaps to. */
+    public static final int ANVIL_FALL = 12, ANVIL_STAND = 34, ANVIL_STRIKE = 3, ANVIL_ARCS = 4;
+    static final double ANVIL_CRUSH = 1.7, ANVIL_REACH = 7;
+    static float anvilHit(int l, int t) { return 14 * m(l, t); }
+    static float anvilArc(int l, int t) { return 6 * m(l, t); }
 
     public static final Skill THUNDER_SPEAR = active("thunder_spear", SC, A, 22, 0xA8E0FF, 14, 110, 60,
             MagePath::thunderSpear, (l, t) -> a(f(10 * m(l, t))));
@@ -300,6 +362,8 @@ public final class MagePath {
     public static final Skill CONDUCTIVITY = passive("conductivity", SC, A, 35, 0x70B8F0, (l, t) -> a(f(2 * l)));
     public static final Skill STORM_CAGE = active("storm_cage", SC, A, 38, 0x60A8FF, 26, 480, 300,
             MagePath::stormCage, (l, t) -> a(f(3.5f * m(l, t))));
+    public static final Skill THUNDER_ANVIL = active("thunder_anvil", SC, A, 40, 0xA8D8FF, 26, 420, 260,
+            MagePath::thunderAnvil, (l, t) -> a(f(anvilHit(l, t)), f(anvilArc(l, t))));
     public static final Skill TEMPEST_CALL = active("tempest_call", SC, A, 42, 0x9CD8FF, 28, 520, 320,
             MagePath::tempestCall, (l, t) -> a(f(10 * m(l, t))));
     public static final Skill STORM_SURGE = passive("storm_surge", SC, A, 46, 0xD0F4FF, (l, t) -> a(f(surgeMana(l))));
@@ -424,6 +488,41 @@ public final class MagePath {
         return true;
     }
 
+    /**
+     * Thunder Anvil: an iron anvil falls out of the sky onto the spot aimed at, crushing and stunning what it lands on; then
+     * lightning strikes it and leaps from it to the foes nearest round it.
+     */
+    static boolean thunderAnvil(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        Vec3 at = aimGround(p, 22);
+        fxAt(level, Kind.ANVIL, s.color(), at, ANVIL_STAND, ANVIL_FALL);
+        sound(level, at.add(0, 6, 0), SoundEvents.PHANTOM_SWOOP, 1.2f, 0.5f);
+        sound(p, SoundEvents.TRIDENT_THUNDER.value(), 0.5f, 1.4f);
+        later(p, ANVIL_FALL, () -> {
+            float dmg = anvilHit(l, tier(p)) + wis(p, 0.25f);
+            for (LivingEntity e : foes(p, at, ANVIL_CRUSH)) {
+                RangerPath.unmoved(e, () -> magic(p, s, e, dmg));
+                stun(e, Statuses.tough(e) ? 10 : 30);
+            }
+            sound(level, at, SoundEvents.ANVIL_LAND, 1.5f, 0.5f);
+            sound(level, at, SoundEvents.GENERIC_EXPLODE.value(), 0.6f, 1.3f);
+        });
+        later(p, ANVIL_FALL + ANVIL_STRIKE, () -> {
+            Vec3 top = at.add(0, 1.45, 0);
+            fxAt(level, Kind.THUNDER, s.color(), at, 1.5f, 0);
+            sound(level, at, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.7f, 1.3f);
+            sound(level, at, SoundEvents.LIGHTNING_BOLT_IMPACT, 1.2f, 1f);
+            float dmg = anvilArc(l, tier(p)) + wis(p, 0.12f);
+            List<LivingEntity> near = foes(p, at, ANVIL_REACH);
+            near.sort(Comparator.comparingDouble(e -> e.distanceToSqr(at)));
+            for (LivingEntity e : near.subList(0, Math.min(ANVIL_ARCS, near.size()))) {
+                RangerPath.unmoved(e, () -> magic(p, s, e, dmg));
+                fx(e, Kind.BOLT, s.color(), top, 0.3f, 0);
+            }
+        });
+        return true;
+    }
+
     static boolean judgmentOfThunder(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         Vec3 center = aimGround(p, 26);
@@ -470,6 +569,11 @@ public final class MagePath {
     static float undertowSeconds(int l) { return 1 + 0.2f * l; }
     static float tideMana(int l) { return 4 * l; }
     static float rainHeal(int l) { return 1 + 0.4f * l; }
+    /** Leviathan Jaws: ticks they rise before they snap, ticks they hold what they caught (bosses and elites less), their reach. */
+    public static final int JAWS_RISE = 8, JAWS_HOLD = 40, JAWS_TOUGH = 15;
+    public static final float JAWS_REACH = 2.2f;
+    static float jawsBite(int l, int t) { return 10 * m(l, t); }
+    static float jawsCrush(int l, int t) { return 6 * m(l, t); }
 
     public static final Skill WATER_WHIP = active("water_whip", TC, A, 22, 0x5AB8FF, 12, 110, 60,
             MagePath::waterWhip, (l, t) -> a(f(8 * m(l, t))));
@@ -483,6 +587,8 @@ public final class MagePath {
     public static final Skill HIGH_TIDE = passive("high_tide", TC, A, 35, 0x60B0FF, (l, t) -> a(f(tideMana(l))));
     public static final Skill MAELSTROM = active("maelstrom", TC, A, 38, 0x3080E0, 26, 480, 300,
             MagePath::maelstrom, (l, t) -> a(f(3.5f * m(l, t))));
+    public static final Skill LEVIATHAN_JAWS = active("leviathan_jaws", TC, A, 40, 0x3A90E8, 24, 400, 250,
+            MagePath::leviathanJaws, (l, t) -> a(f(jawsBite(l, t)), f(jawsCrush(l, t))));
     public static final Skill TSUNAMI = active("tsunami", TC, A, 42, 0x48A0F0, 28, 520, 320,
             MagePath::tsunami, (l, t) -> a(f(14 * m(l, t))));
     public static final Skill EBB_AND_FLOW = passive("ebb_and_flow", TC, A, 46, 0x90D8F0, (l, t) -> a(f(2 * l)));
@@ -582,6 +688,50 @@ public final class MagePath {
         return true;
     }
 
+    /**
+     * Leviathan Jaws: the ground round the spot aimed at turns to dark water, and great jaws of it rise round what stands
+     * there and snap shut on it: a bite, held in the jaws, then crushed as they sink back.
+     */
+    static boolean leviathanJaws(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        Vec3 at = aimGround(p, 16);
+        fx(p, Kind.JAWS, s.color(), at, JAWS_REACH, JAWS_HOLD);
+        sound(level, at, SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT, 1.4f, 0.6f);
+        sound(level, at, SoundEvents.GENERIC_SPLASH, 1f, 0.5f);
+        later(p, JAWS_RISE, () -> {
+            float bite = jawsBite(l, tier(p)) + wis(p, 0.2f);
+            List<LivingEntity> caught = foes(p, at, JAWS_REACH);
+            for (LivingEntity e : caught) {
+                RangerPath.unmoved(e, () -> magic(p, s, e, bite));
+                boolean tough = Statuses.tough(e);
+                int hold = tough ? JAWS_TOUGH : JAWS_HOLD;
+                stun(e, hold + 5);
+                if (tough) continue;
+                // held in the jaws where it stands
+                for (int k = 1; k <= hold; k++) {
+                    later(p, k, () -> {
+                        if (!e.isAlive()) return;
+                        e.setDeltaMovement(0, Math.min(0, e.getDeltaMovement().y), 0);
+                        e.hurtMarked = true;
+                    });
+                }
+            }
+            sound(level, at, SoundEvents.EVOKER_FANGS_ATTACK, 1.6f, 0.5f);
+            sound(level, at, SoundEvents.GENERIC_SPLASH, 1.2f, 0.7f);
+            later(p, JAWS_HOLD, () -> {
+                float crush = jawsCrush(l, tier(p)) + wis(p, 0.12f);
+                for (LivingEntity e : caught) {
+                    if (!e.isAlive() || e.distanceToSqr(at) > 16) continue;
+                    RangerPath.unmoved(e, () -> magic(p, s, e, crush));
+                    e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+                }
+                sound(level, at, SoundEvents.PLAYER_SPLASH_HIGH_SPEED, 1.3f, 0.6f);
+                sound(level, at, SoundEvents.ELDER_GUARDIAN_AMBIENT, 0.8f, 0.5f);
+            });
+        });
+        return true;
+    }
+
     static boolean tsunami(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         Vec3 start = p.position();
@@ -654,6 +804,15 @@ public final class MagePath {
 
     static float mightSeconds(int l) { return 2 + 0.3f * l; }
     static float frailBonus(int l) { return 10 + 2 * l; }
+    /**
+     * Bone Wyrm: ticks from breaking out of the ground to diving back in, how high its arc runs, how far off it dives at
+     * most (and at least), how wide it strikes along the way and round where it dives.
+     */
+    public static final int WYRM_TICKS = 20;
+    public static final float WYRM_HIGH = 2.6f;
+    static final double WYRM_RANGE = 14, WYRM_SHORTEST = 5, WYRM_WIDTH = 1.6, WYRM_DIVE = 2.6;
+    static float wyrmHit(int l, int t) { return 7 * m(l, t); }
+    static float wyrmDive(int l, int t) { return 11 * m(l, t); }
 
     public static final Skill BONE_SPEAR = active("bone_spear", NC, A, 22, 0xD8D0E8, 14, 110, 60,
             MagePath::boneSpear, (l, t) -> a(f(10 * m(l, t))));
@@ -667,6 +826,8 @@ public final class MagePath {
     public static final Skill BONE_ARMOR = passive("bone_armor", NC, A, 35, 0xE0D8F0, (l, t) -> a(f(0.6f * l), f(0.2f * l)));
     public static final Skill SPIRIT_SWARM = active("spirit_swarm", NC, A, 38, 0x90F0D0, 24, 400, 260,
             MagePath::spiritSwarm, (l, t) -> a(f(6 * m(l, t))));
+    public static final Skill BONE_WYRM = active("bone_wyrm", NC, A, 40, 0xC8C0E0, 24, 420, 260,
+            MagePath::boneWyrm, (l, t) -> a(f(wyrmHit(l, t)), f(wyrmDive(l, t))));
     public static final Skill CURSE_OF_FRAILTY = active("curse_of_frailty", NC, A, 42, 0x5A3AA0, 24, 600, 400,
             MagePath::curseOfFrailty, (l, t) -> a(f(frailBonus(l))));
     public static final Skill DEATHS_EMBRACE = passive("deaths_embrace", NC, A, 46, 0x7040B0, (l, t) -> a(f(3 * l)));
@@ -776,6 +937,60 @@ public final class MagePath {
         return true;
     }
 
+    /** Where a bone wyrm breaks out of the ground: a little before its caster, on the way to where it dives. */
+    public static Vec3 wyrmFrom(Vec3 caster, Vec3 to) {
+        Vec3 d = new Vec3(to.x - caster.x, 0, to.z - caster.z);
+        d = d.lengthSqr() < 1.0e-4 ? new Vec3(0, 0, 1) : d.normalize();
+        return caster.add(d.scale(1.5));
+    }
+
+    /** A point of a bone wyrm's arc, {@code k} of the way from where it breaks out to where it dives. */
+    public static Vec3 wyrmAt(Vec3 from, Vec3 to, double k) {
+        return from.lerp(to, k).add(0, WYRM_HIGH * 4 * k * (1 - k), 0);
+    }
+
+    /**
+     * Bone Wyrm: a serpent of bone breaks up out of the ground before the necromancer and arcs through everything on its way
+     * to the spot aimed at, where it dives back into the ground through what stands there.
+     */
+    static boolean boneWyrm(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        Vec3 to = aimGround(p, WYRM_RANGE);
+        Vec3 flat = new Vec3(to.x - p.getX(), 0, to.z - p.getZ());
+        if (flat.length() < WYRM_SHORTEST) to = ground(level, p.position().add(facing(p).scale(WYRM_SHORTEST + 1.5)));
+        Vec3 from = wyrmFrom(p.position(), to), end = to;
+        fx(p, Kind.WYRM, s.color(), end, WYRM_HIGH, WYRM_TICKS);
+        sound(level, from, SoundEvents.SKELETON_HORSE_DEATH, 1.2f, 0.5f);
+        sound(level, from, SoundEvents.ROOTED_DIRT_BREAK, 1.4f, 0.6f);
+        Set<Integer> struck = new HashSet<>();
+        for (int t = 1; t <= WYRM_TICKS; t++) {
+            final double k = t / (double) WYRM_TICKS;
+            later(p, t, () -> {
+                float dmg = wyrmHit(l, tier(p)) + wis(p, 0.12f);
+                for (LivingEntity e : foes(p, from.lerp(end, k), WYRM_WIDTH)) {
+                    if (!struck.add(e.getId())) continue;
+                    RangerPath.unmoved(e, () -> magic(p, s, e, dmg));
+                    e.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0));
+                    // what it dives into is thrown by the dive, not tossed twice
+                    if (!Statuses.tough(e) && e.position().distanceTo(end) > WYRM_DIVE) launch(e, 0.45);
+                    sound(e, SoundEvents.SKELETON_HURT, 1f, 0.5f);
+                }
+            });
+        }
+        later(p, WYRM_TICKS, () -> {
+            float dmg = wyrmDive(l, tier(p)) + wis(p, 0.2f);
+            for (LivingEntity e : foes(p, end, WYRM_DIVE)) {
+                RangerPath.unmoved(e, () -> magic(p, s, e, dmg));
+                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+                if (!Statuses.tough(e)) launch(e, 0.7);
+            }
+            sound(level, end, SoundEvents.ROOTED_DIRT_BREAK, 1.4f, 0.5f);
+            sound(level, end, SoundEvents.GENERIC_EXPLODE.value(), 0.6f, 0.8f);
+            sound(level, end, SoundEvents.SKELETON_HORSE_AMBIENT, 1f, 0.4f);
+        });
+        return true;
+    }
+
     static boolean curseOfFrailty(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         Vec3 at = aimGround(p, 20);
@@ -843,6 +1058,13 @@ public final class MagePath {
     static float flowMana(int l) { return 0.2f * l; }
     static float aegisGuard(int l) { return 40 + 3 * l; }
     static int aegisTicks(int l) { return 120 + 10 * l; }
+    /**
+     * Orrery: ticks it turns round the archon, ticks to its first throw and between throws, ticks a planet takes to reach
+     * what it is flung at and to swing back to its ring; how far it reaches, and how wide a planet strikes.
+     */
+    public static final int ORRERY_TICKS = 160, ORRERY_FIRST = 8, ORRERY_GAP = 20, ORRERY_FLIGHT = 6, ORRERY_BACK = 10;
+    static final double ORRERY_RANGE = 14, ORRERY_BLAST = 1.8;
+    static float planetHit(int l, int t) { return 7 * m(l, t); }
 
     public static final Skill STAR_BOLT = active("star_bolt", SA, S, 22, 0x9CB4FF, 16, 90, 50,
             MagePath::starBolt, (l, t) -> a(f(5 * m(l, t))));
@@ -856,6 +1078,8 @@ public final class MagePath {
     public static final Skill COSMIC_FLOW = passive("cosmic_flow", SA, S, 35, 0x90A8F0, (l, t) -> a(f(flowMana(l))));
     public static final Skill SUPERNOVA = active("supernova", SA, S, 38, 0xE0E8FF, 30, 520, 320,
             MagePath::supernova, (l, t) -> a(f(20 * m(l, t))));
+    public static final Skill ORRERY = active("orrery", SA, S, 40, 0x9CB4FF, 30, 600, 380,
+            MagePath::orrery, (l, t) -> a(f(planetHit(l, t))));
     public static final Skill ASTRAL_AEGIS = active("astral_aegis", SA, S, 42, 0x88A8FF, 26, 700, 460,
             MagePath::astralAegis, (l, t) -> a(f(aegisTicks(l) / 20f), f(aegisGuard(l)), f(3 + l)));
     public static final Skill ZENITH = passive("zenith", SA, S, 46, 0xD8E0FF, (l, t) -> a(f(3 * l)));
@@ -971,6 +1195,41 @@ public final class MagePath {
             fx(p, Kind.PULSE, s.color(), at, 12, 0);
             stars(level, at.add(0, 1, 0), 80, 2.5);
         });
+        return true;
+    }
+
+    /**
+     * Orrery: brass rings open round the archon, three planets turning on them; every second one is flung at a foe in
+     * reach (one not struck by the last two throws if there is one) and swings back to its ring.
+     */
+    static boolean orrery(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        fx(p, Kind.ORRERY, s.color(), p.position(), 1, ORRERY_TICKS);
+        sound(p, SoundEvents.BEACON_ACTIVATE, 0.8f, 1.6f);
+        sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 1.2f, 0.6f);
+        List<LivingEntity> last = new ArrayList<>();
+        for (int i = 0; ORRERY_FIRST + i * ORRERY_GAP < ORRERY_TICKS; i++) {
+            final int planet = i % 3;
+            later(p, ORRERY_FIRST + i * ORRERY_GAP, () -> {
+                List<LivingEntity> near = foes(p, p.position(), ORRERY_RANGE);
+                near.removeIf(e -> !p.hasLineOfSight(e));
+                if (near.isEmpty()) return;
+                near.sort(Comparator.comparingDouble(e -> e.distanceToSqr(p)));
+                LivingEntity target = near.stream().filter(e -> !last.contains(e)).findFirst().orElse(near.get(0));
+                last.add(0, target);
+                if (last.size() > 2) last.remove(2);
+                Vec3 aimed = mid(target);
+                fx(p, Kind.ORRERY, s.color(), aimed, -(planet + 1), ORRERY_FLIGHT);
+                sound(p, SoundEvents.TRIDENT_RIPTIDE_1.value(), 0.8f, 1.4f);
+                later(p, ORRERY_FLIGHT, () -> {
+                    Vec3 at = target.isAlive() && mid(target).distanceToSqr(aimed) < 16 ? mid(target) : aimed;
+                    float dmg = planetHit(l, tier(p)) + wis(p, 0.2f);
+                    for (LivingEntity e : foes(p, at, ORRERY_BLAST)) RangerPath.unmoved(e, () -> magic(p, s, e, dmg));
+                    sound(level, at, SoundEvents.GENERIC_EXPLODE.value(), 0.5f, 1.5f);
+                    sound(level, at, SoundEvents.AMETHYST_BLOCK_BREAK, 1.2f, 0.7f);
+                });
+            });
+        }
         return true;
     }
 
