@@ -260,6 +260,6 @@
   "command.beyondsolo.solo.error.unknown_story_chapter": "No hay ningún capítulo '%s'. Capítulos: %s.",
   "command.beyondsolo.solo.error.story_fight_none": "La historia de %s no espera a ningún monarca ahora mismo.",
   "command.beyondsolo.solo.error.story_fight_busy": "Hay otra gran amenaza en el mundo. Despídela antes de llamar al monarca de %s.",
-  "command.beyondsolo.solo.error.story_fight_not_here": "%s tiene que estar bajo el cielo del mundo normal, fuera de portales y escenas.",
+  "command.beyondsolo.solo.error.story_fight_not_here": "%s tiene que estar bajo el cielo abierto de la superficie, fuera de portales y escenas.",
   "command.beyondsolo.solo.error.story_fight_no_room": "No hay terreno abierto cerca de %s donde pueda aterrizar un monarca."
 }
