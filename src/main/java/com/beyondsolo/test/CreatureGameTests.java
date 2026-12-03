@@ -70,14 +70,15 @@ public final class CreatureGameTests {
         helper.succeed();
     }
 
-    /** The later kinds share an original's drops: material, rune art and armour sets. */
+    /** The later kinds share an original's drops (material, rune art and armour sets) and leave an armour set of their own. */
     @GameTest(template = ARENA)
     public static void everyKindSharesAnOriginalsDrops(GameTestHelper helper) {
         for (MonsterKind k : MonsterKind.values()) {
             MonsterKind kin = k.kin();
             helper.assertTrue(kin.kin() == kin && kin.ordinal() < 6, k + " is kin to one of the six originals: " + kin);
             helper.assertTrue(RuneArts.of(k) != null && RuneArts.of(k) == RuneArts.of(kin), k + " carries its kin's rune");
-            helper.assertTrue(!ArmorCatalog.forCreature(k).isEmpty() && ArmorCatalog.forCreature(k).equals(ArmorCatalog.forCreature(kin)), k + " leaves its kin's sets");
+            helper.assertTrue(ArmorCatalog.forCreature(k).containsAll(ArmorCatalog.forCreature(kin)), k + " leaves its kin's sets");
+            helper.assertTrue(k == kin || ArmorCatalog.forCreature(k).stream().anyMatch(s -> ("creature:" + k.id).equals(s.source)), k + " leaves a set of its own");
             helper.assertTrue(CraftingModule.MATERIALS.get(kin) != null, k + " leaves its kin's material");
         }
         helper.succeed();

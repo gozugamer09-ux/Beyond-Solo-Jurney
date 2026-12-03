@@ -28,9 +28,10 @@ import static com.beyondsolo.system.PlayerClass.RANGER;
 import static com.beyondsolo.system.PlayerClass.WARRIOR;
 
 /**
- * The armory: 39 armor sets on top of the brute's six ({@link BossSets}), every one made for a single class. Every
- * gate creature and every boss has sets of its own (one to three, across the ranks it lives in), the villages'
- * craftsmen hand out a plain starter set per class for their requests, and each class has one divine set.
+ * The armory: 60 armor sets on top of the brute's six ({@link BossSets}), every one made for a single class. Every
+ * gate creature and every boss has sets of its own (one to three, across the ranks it lives in; a later creature
+ * leaves its own set and those of the original it is kin to), the villages' craftsmen hand out a plain starter set
+ * per class for their requests, and each class has one divine set.
  *
  * <p>Buffs are small on purpose: two pieces give a stat or two, four pieces a little more and the set's perk
  * ({@link SetPerks}); only the class the set is made for draws them out. The gate rank a set belongs to decides the
@@ -39,13 +40,18 @@ import static com.beyondsolo.system.PlayerClass.WARRIOR;
  * <pre>
  * rank  Warrior          Assassin        Mage             Guardian        Healer          Ranger
  * E     Forgehand (v)    Nightstitch (v) Inkweave (v)     Hearthguard (v) Chapelward (v)  Fletchwood (v)
- *                        Broodsilk (c)                    Stonehide (b)
+ *                        Broodsilk (c)                    Stonehide (b)   Gravetender (c) Rattlebone (c)
+ *                        Guttersnipe (c)
  * D     Fangcrest (b)    Mirefang (b)    Cinderwisp (c)   Shardshell (c)  Silken Cradle (b) Gloomstalker (c)
+ *       Warbanner (b)    Vesperwing (c)  Brimstone (c)    Reefguard (c)                   Stingwing (c)
  * C     Hollow Vanguard (b) Duskfang (c) Sigilweaver (b)  Rimeguard (b)   Bonechant (c)   Silkstrider (c)
+ *       Tuskhide (c)     Sidewinder (c)                   Craghold (c)    Briarbloom (c)
  * B     Prismhorn (c)    Gloomreaver (b) Pyre Wraith (c)  Ashen Watch (c) Rimebloom (b)   Frostmane (b)
+ *       Pitgore (c)                      Stormdrift (c)                   Totemspeaker (c) Venomhood (b)
  * A     Emberwrought (b) Brood Empress (b) Hollow Hierarch (c) Oathbound (b) Starbinder (b) Ashwing (b)
+ *       Scythewing (c)                                    Glacierhide (c)
  * S     Sovereign (b)    Hollowblade (b) Archmagus (b)    Ashen Bastion (c) Hollow Saint (c) Moonmaw (c)
- *       Wyrmlord (b)
+ *       Wyrmlord (b)     Frostshade (c)  Dirgeveil (c)    Runehewn (c)
  * div   Worldbreaker     Veilwalker      Starweave        Eternal Bastion Lifebinder      Skywarden
  * </pre>
  * (v) village requests, (c) a gate creature, (b) a boss.
@@ -177,6 +183,72 @@ public final class ArmorCatalog {
             () -> Map.of(Attributes.ATTACK_DAMAGE, 1.0, ModAttributes.FIRE_RESISTANCE, 0.25),
             () -> Map.of(Attributes.ARMOR_TOUGHNESS, 2.0, Attributes.MAX_HEALTH, 0.08));
 
+    // ------------------------------------------------------------------ the later creatures and the gate bosses (one set each)
+
+    public static final ArmorSets.Set WARBANNER = set("warbanner", WARRIOR, 1, Build.MEDIUM, "boss:chieftain", "warband",
+            () -> Map.of(Attributes.ATTACK_DAMAGE, 0.5, ModAttributes.BLOOD_RESISTANCE, 0.15),
+            () -> Map.of(Attributes.MAX_HEALTH, 0.05, Attributes.KNOCKBACK_RESISTANCE, 0.1));
+    public static final ArmorSets.Set TUSKHIDE = set("tuskhide", WARRIOR, 2, Build.HEAVY, "creature:tuskbrute", "rising_rage",
+            () -> Map.of(Attributes.ATTACK_DAMAGE, 0.5, Attributes.KNOCKBACK_RESISTANCE, 0.1),
+            () -> Map.of(Attributes.MAX_HEALTH, 0.06, Attributes.ARMOR_TOUGHNESS, 1.0));
+    public static final ArmorSets.Set PITGORE = set("pitgore", WARRIOR, 3, Build.HEAVY, "creature:pit_ravager", "trample",
+            () -> Map.of(Attributes.ATTACK_DAMAGE, 1.0, ModAttributes.FIRE_RESISTANCE, 0.15),
+            () -> Map.of(Attributes.MOVEMENT_SPEED, 0.03, ALObjects.Attributes.CRIT_DAMAGE, 0.1));
+    public static final ArmorSets.Set SCYTHEWING = set("scythewing", WARRIOR, 4, Build.MEDIUM, "creature:hive_reaver", "reapers_opening",
+            () -> Map.of(Attributes.ATTACK_DAMAGE, 1.0, ALObjects.Attributes.CRIT_CHANCE, 0.04),
+            () -> Map.of(ALObjects.Attributes.CRIT_DAMAGE, 0.15, Attributes.MOVEMENT_SPEED, 0.03));
+    public static final ArmorSets.Set GUTTERSNIPE = set("guttersnipe", ASSASSIN, 0, Build.LIGHT, "creature:gutterkin", "gutter_knife",
+            () -> Map.of(Attributes.MOVEMENT_SPEED, 0.02),
+            () -> Map.of(ALObjects.Attributes.CRIT_CHANCE, 0.03, ModAttributes.BLOOD_RESISTANCE, 0.1));
+    public static final ArmorSets.Set VESPERWING = set("vesperwing", ASSASSIN, 1, Build.LIGHT, "creature:duskwing", "blood_drinker",
+            () -> Map.of(ALObjects.Attributes.DODGE_CHANCE, 0.02),
+            () -> Map.of(ALObjects.Attributes.CRIT_CHANCE, 0.03, Attributes.MOVEMENT_SPEED, 0.03));
+    public static final ArmorSets.Set SIDEWINDER = set("sidewinder", ASSASSIN, 2, Build.LIGHT, "creature:coilfang", "coiled_strike",
+            () -> Map.of(ModAttributes.POISON_RESISTANCE, 0.15, ALObjects.Attributes.CRIT_CHANCE, 0.03),
+            () -> Map.of(ALObjects.Attributes.CRIT_DAMAGE, 0.1, Attributes.MOVEMENT_SPEED, 0.02));
+    public static final ArmorSets.Set FROSTSHADE = set("frostshade", ASSASSIN, 5, Build.LIGHT, "creature:rime_stalker", "rime_edge",
+            () -> Map.of(ALObjects.Attributes.CRIT_CHANCE, 0.05, Attributes.MOVEMENT_SPEED, 0.03),
+            () -> Map.of(ALObjects.Attributes.CRIT_DAMAGE, 0.2, ALObjects.Attributes.DODGE_CHANCE, 0.04));
+    public static final ArmorSets.Set BRIMSTONE = set("brimstone", MAGE, 1, Build.LIGHT, "creature:brimling", "imp_blink",
+            () -> Map.of(ModAttributes.FIRE_RESISTANCE, 0.15, ModAttributes.SPELL_POWER, 0.03),
+            () -> Map.of(ModAttributes.SKILL_HASTE, 0.04, ModAttributes.MANA_EFFICIENCY, 0.04));
+    public static final ArmorSets.Set STORMDRIFT = set("stormdrift", MAGE, 3, Build.LIGHT, "creature:static_drifter", "static_field",
+            () -> Map.of(ModAttributes.SPELL_POWER, 0.05, ModAttributes.ELEMENTAL_POWER, 0.05),
+            () -> Map.of(ModAttributes.MANA_EFFICIENCY, 0.06, ModAttributes.SKILL_HASTE, 0.05));
+    public static final ArmorSets.Set DIRGEVEIL = set("dirgeveil", MAGE, 5, Build.LIGHT, "creature:wailing_wraith", "death_knell",
+            () -> Map.of(ModAttributes.SPELL_POWER, 0.08, ModAttributes.MANA_EFFICIENCY, 0.05),
+            () -> Map.of(ModAttributes.ELEMENTAL_POWER, 0.15, ModAttributes.SKILL_HASTE, 0.08));
+    public static final ArmorSets.Set REEFGUARD = set("reefguard", GUARDIAN, 1, Build.HEAVY, "creature:deepkin", "tidebound",
+            () -> Map.of(Attributes.ARMOR, 1.0, ModAttributes.POISON_RESISTANCE, 0.1),
+            () -> Map.of(Attributes.MAX_HEALTH, 0.05, Attributes.KNOCKBACK_RESISTANCE, 0.1));
+    public static final ArmorSets.Set CRAGHOLD = set("craghold", GUARDIAN, 2, Build.HEAVY, "creature:cragcrawler", "crag_shell",
+            () -> Map.of(Attributes.ARMOR, 1.0, Attributes.KNOCKBACK_RESISTANCE, 0.1),
+            () -> Map.of(Attributes.ARMOR_TOUGHNESS, 1.0, Attributes.MAX_HEALTH, 0.05));
+    public static final ArmorSets.Set GLACIERHIDE = set("glacierhide", GUARDIAN, 4, Build.HEAVY, "creature:rimeclaw", "unshaken",
+            () -> Map.of(Attributes.ARMOR, 2.0, Attributes.MAX_HEALTH, 0.05),
+            () -> Map.of(Attributes.ARMOR_TOUGHNESS, 1.5, ModAttributes.EXHAUSTION_RESISTANCE, 0.1));
+    public static final ArmorSets.Set RUNEHEWN = set("runehewn", GUARDIAN, 5, Build.HEAVY, "creature:rune_colossus", "rune_ward",
+            () -> Map.of(Attributes.ARMOR, 2.0, Attributes.MAX_HEALTH, 0.06),
+            () -> Map.of(Attributes.ARMOR_TOUGHNESS, 2.0, Attributes.KNOCKBACK_RESISTANCE, 0.15));
+    public static final ArmorSets.Set GRAVETENDER = set("gravetender", HEALER, 0, Build.LIGHT, "creature:grave_thrall", "grave_vigil",
+            () -> Map.of(ALObjects.Attributes.HEALING_RECEIVED, 0.05),
+            () -> Map.of(Attributes.MAX_HEALTH, 0.04, ModAttributes.SKILL_HASTE, 0.02));
+    public static final ArmorSets.Set BRIARBLOOM = set("briarbloom", HEALER, 2, Build.LIGHT, "creature:thorn_spitter", "bloomseed",
+            () -> Map.of(ALObjects.Attributes.HEALING_RECEIVED, 0.08, ModAttributes.POISON_RESISTANCE, 0.1),
+            () -> Map.of(ModAttributes.SKILL_HASTE, 0.04, ModAttributes.MANA_EFFICIENCY, 0.04));
+    public static final ArmorSets.Set TOTEMSPEAKER = set("totemspeaker", HEALER, 3, Build.MEDIUM, "creature:tusk_shaman", "ancestors_chant",
+            () -> Map.of(ALObjects.Attributes.HEALING_RECEIVED, 0.08, Attributes.MAX_HEALTH, 0.05),
+            () -> Map.of(ModAttributes.SKILL_HASTE, 0.05, ModAttributes.SPELL_POWER, 0.05));
+    public static final ArmorSets.Set RATTLEBONE = set("rattlebone", RANGER, 0, Build.LIGHT, "creature:bone_archer", "bone_splinter",
+            () -> Map.of(ALObjects.Attributes.ARROW_DAMAGE, 0.04),
+            () -> Map.of(ALObjects.Attributes.DRAW_SPEED, 0.04, Attributes.MOVEMENT_SPEED, 0.02));
+    public static final ArmorSets.Set STINGWING = set("stingwing", RANGER, 1, Build.LIGHT, "creature:hive_drone", "wasp_sting",
+            () -> Map.of(ALObjects.Attributes.ARROW_DAMAGE, 0.05, ModAttributes.POISON_RESISTANCE, 0.1),
+            () -> Map.of(ALObjects.Attributes.DRAW_SPEED, 0.06));
+    public static final ArmorSets.Set VENOMHOOD = set("venomhood", RANGER, 3, Build.MEDIUM, "boss:serpent", "tightening_coil",
+            () -> Map.of(ALObjects.Attributes.ARROW_DAMAGE, 0.06, ModAttributes.POISON_RESISTANCE, 0.15),
+            () -> Map.of(ALObjects.Attributes.CRIT_CHANCE, 0.04, ALObjects.Attributes.DRAW_SPEED, 0.08));
+
     // ------------------------------------------------------------------ divine (one per class, bound to it)
 
     public static final ArmorSets.Set WORLDBREAKER = set("worldbreaker", WARRIOR, ArmorSets.DIVINE_TIER, Build.HEAVY, "divine", "warlords_fury",
@@ -217,17 +289,23 @@ public final class ArmorCatalog {
         return out;
     }
 
-    /** The sets a gate creature can leave: its own kind's, or those of the original it is kin to. */
+    /** The sets a gate creature can leave: its own kind's and those of the original it is kin to. */
     public static List<ArmorSets.Set> forCreature(MonsterKind kind) {
-        return from("creature:" + kind.kin().id);
+        List<ArmorSets.Set> out = from("creature:" + kind.id);
+        if (kind.kin() != kind) out.addAll(from("creature:" + kind.kin().id));
+        return out;
     }
 
-    /** The sets a boss can leave in its cache (the brute: its six, one per rank). */
+    /**
+     * The sets a boss can leave in its cache (the brute: its six, one per rank). The warchief leaves its own and the
+     * brute's, the serpent its own and the broodmother's venom sets.
+     */
     public static List<ArmorSets.Set> forBoss(BossKind kind) {
-        // the warchief leaves the gate bosses' own sets like the brute; the serpent the broodmother's venom sets
-        if (kind == BossKind.BRUTE || kind == BossKind.CHIEFTAIN) return BossSets.ALL;
-        if (kind == BossKind.SERPENT) return from("boss:broodmother");
-        return from("boss:" + kind.id);
+        if (kind == BossKind.BRUTE) return BossSets.ALL;
+        List<ArmorSets.Set> out = from("boss:" + kind.id);
+        if (kind == BossKind.CHIEFTAIN) out.addAll(BossSets.ALL);
+        if (kind == BossKind.SERPENT) out.addAll(from("boss:broodmother"));
+        return out;
     }
 
     public static List<ArmorSets.Set> villagerSets() {

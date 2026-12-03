@@ -1,0 +1,166 @@
+{
+ "texture_height": {
+  "1": 64,
+  "2": 64
+ },
+ "parts": [
+  {
+   "name": "goggle",
+   "part": "head",
+   "origin": [
+    -1.25,
+    -1.25,
+    -0.75
+   ],
+   "size": [
+    2.5,
+    2.5,
+    1.5
+   ],
+   "uv": [
+    24,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -2.0,
+    -6.5,
+    -5.1
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "goggle_l",
+   "part": "head",
+   "origin": [
+    -1.25,
+    -1.25,
+    -0.75
+   ],
+   "size": [
+    2.5,
+    2.5,
+    1.5
+   ],
+   "uv": [
+    24,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    2.0,
+    -6.5,
+    -5.1
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": true,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "potlid",
+   "part": "right_arm",
+   "origin": [
+    -3.0,
+    -0.5,
+    -3.0
+   ],
+   "size": [
+    6,
+    1,
+    6
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -4.6,
+    0.5,
+    -0.3
+   ],
+   "rotation": [
+    35,
+    0,
+    -88
+   ],
+   "mirror": false,
+   "single": true,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "lidknob",
+   "part": "right_arm",
+   "origin": [
+    -0.75,
+    -1.5,
+    -0.75
+   ],
+   "size": [
+    1.5,
+    1,
+    1.5
+   ],
+   "uv": [
+    44,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -4.6,
+    0.5,
+    -0.3
+   ],
+   "rotation": [
+    35,
+    0,
+    -88
+   ],
+   "mirror": false,
+   "single": true,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "toe",
+   "part": "right_leg",
+   "origin": [
+    -2.25,
+    10.5,
+    -4.15
+   ],
+   "size": [
+    4.5,
+    2.5,
+    1.25
+   ],
+   "uv": [
+    32,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "feet",
+   "layer": 1
+  }
+ ]
+}
