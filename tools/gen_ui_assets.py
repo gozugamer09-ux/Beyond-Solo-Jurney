@@ -10,7 +10,7 @@ and a 90px class emblem.
 
 Sources:
 - tools/icons-src/*.svg: Phosphor Icons (bold weight), MIT License, see LICENSE_PhosphorIcons_MIT.txt there
-  (lantern.svg and swords.svg are drawn for this project in the same style).
+  (lantern.svg, swords.svg and knife-down.svg are drawn for this project in the same style).
   The licence text ships in the jar as licenses/phosphor_icons_mit.txt.
 - Rank letters: Exo 2 ExtraBold Italic, SIL Open Font License 1.1, see tools/fonts-src/OFL.txt.
 """
@@ -109,6 +109,18 @@ ICONS = {
     "skill_break_free": "link-simple-break",
     "skill_overkill": "arrows-split",
     "skill_guillotine": "gavel",
+    "skill_blindside": "knife-down",
+    "skill_caltrops": "asterisk",
+    "skill_lacerate": "drop-simple",
+    "skill_smoke_bomb": "bomb",
+    "skill_cold_blood": "timer",
+    "skill_razor_web": "share-network",
+    "skill_forked_shot": "arrows-out",
+    "skill_hammerhead_arrow": "boxing-glove",
+    "skill_palisade": "wall",
+    "skill_flare_arrow": "lightbulb",
+    "skill_barbed_arrows": "anchor-simple",
+    "skill_ballista_bolt": "arrow-fat-line-right",
     "tome": "book-open",
     "stat_str": "hand-fist",
     "stat_agi": "lightning",

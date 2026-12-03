@@ -317,6 +317,8 @@ public final class Skills {
     public static void init() {
         SharedSkills.init();
         WarriorSkills.init();
+        AssassinSkills.init();
+        RangerSkills.init();
         SubclassSkills.init();
         RuneArts.init();
         MonarchPowers.init();

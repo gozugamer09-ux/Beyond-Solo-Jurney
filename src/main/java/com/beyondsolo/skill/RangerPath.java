@@ -182,7 +182,7 @@ public final class RangerPath {
     }
 
     /** A blow that does not shove. What stings or strikes many times over must not drive its victim out of reach. */
-    private static void unmoved(LivingEntity e, Runnable blow) {
+    static void unmoved(LivingEntity e, Runnable blow) {
         Vec3 before = e.getDeltaMovement();
         blow.run();
         e.setDeltaMovement(before);

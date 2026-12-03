@@ -1,10 +1,13 @@
 package com.beyondsolo.test;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.combat.Buildups;
 import com.beyondsolo.combat.ModAttributes;
 import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.quest.QuestEngine;
 import com.beyondsolo.quest.QuestTestAccess;
+import com.beyondsolo.skill.AssassinSkills;
+import com.beyondsolo.skill.RangerSkills;
 import com.beyondsolo.skill.SharedSkills;
 import com.beyondsolo.skill.Skill;
 import com.beyondsolo.skill.SkillAPI;
@@ -28,6 +31,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -43,7 +49,8 @@ import java.util.UUID;
 
 /**
  * The second set of skills: the ones every class shares (knives, a grappling hook, a parry, a breather and two
- * passives) and each class's own. Run with {@code ./gradlew runGameTestServer}.
+ * passives) and each class's own (the warrior's, the assassin's and the ranger's so far). Run with
+ * {@code ./gradlew runGameTestServer}.
  *
  * <p>Blows on the hunter are posted as damage events, since a stand-in player can't be hurt; blows on creatures are
  * real. Crits and dodges are off wherever damage is compared.</p>
@@ -57,6 +64,11 @@ public final class SkillSetGameTests {
 
     /** A C-rank warrior who knows {@code skills} at level 5, in the arena's north-west corner, rested and full. */
     private static ServerPlayer hunter(GameTestHelper helper, Skill... skills) {
+        return hunter(helper, PlayerClass.WARRIOR, skills);
+    }
+
+    /** The same, of another class. */
+    private static ServerPlayer hunter(GameTestHelper helper, PlayerClass job, Skill... skills) {
         ServerPlayer p = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "hunter"));
         SystemAPI.reset(p);
         QuestEngine.reset(p);
@@ -67,7 +79,7 @@ public final class SkillSetGameTests {
         BlockPos start = helper.absolutePos(new BlockPos(1, 2, 1));
         p.moveTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5, 0f, 0f);
         QuestTestAccess.markStarted(p);
-        SystemAPI.awaken(p, PlayerRank.C, PlayerClass.WARRIOR);
+        SystemAPI.awaken(p, PlayerRank.C, job);
         for (Skill s : skills) SkillAPI.learn(p, s, 5, SkillEvent.Source.COMMAND);
         steady(p);
         SystemAPI.restoreMana(p, 10000);
@@ -116,6 +128,27 @@ public final class SkillSetGameTests {
 
     private static long cooldown(ServerPlayer p, Skill s) {
         return SkillAPI.get(p).cooldownLeft(s.path(), p.level().getGameTime());
+    }
+
+    /** Turns a creature to face along {@code yaw} (0 faces the arena's far side, away from the hunter's corner). */
+    private static void turn(LivingEntity e, float yaw) {
+        e.setYRot(yaw);
+        e.setYHeadRot(yaw);
+        e.setYBodyRot(yaw);
+    }
+
+    /**
+     * Walls the arena in up to its roof on the west, east and far sides: long shots stop inside it, and nothing in the
+     * arenas round it can be seen, picked out or struck.
+     */
+    private static void closeIn(GameTestHelper helper) {
+        for (int y = 2; y <= 5; y++) {
+            for (int i = 0; i <= 6; i++) {
+                helper.setBlock(new BlockPos(0, y, i), Blocks.STONE);
+                helper.setBlock(new BlockPos(6, y, i), Blocks.STONE);
+                helper.setBlock(new BlockPos(i, y, 6), Blocks.STONE);
+            }
+        }
     }
 
     /** What one hunter does to one creature from now on, tick by tick. */
@@ -372,6 +405,253 @@ public final class SkillSetGameTests {
                     helper.succeed();
                 });
             });
+        });
+    }
+
+    // ================================================================ assassin
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void blindsideStrikesTwiceAsHardFromBehind(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.ASSASSIN, AssassinSkills.BLINDSIDE);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 3), 1000);
+        face(p, z.getEyePosition());
+        // facing the hunter: a plain blow (measured at once, so nothing from next door is counted)
+        turn(z, 180);
+        float full = z.getHealth();
+        helper.assertTrue(SkillAPI.cast(p, AssassinSkills.BLINDSIDE), "the blade goes in from the front");
+        float front = full - z.getHealth();
+        // its back to the hunter
+        turn(z, 0);
+        SkillAPI.resetCooldowns(p);
+        SystemAPI.addExhaustion(p, -100);
+        float before = z.getHealth();
+        helper.assertTrue(SkillAPI.cast(p, AssassinSkills.BLINDSIDE), "and from behind");
+        float behind = before - z.getHealth();
+        helper.assertTrue(front > 0 && Math.abs(behind / front - AssassinSkills.BEHIND_TIMES) < 0.1f,
+                "twice as hard from behind: " + behind + " vs " + front);
+        helper.succeed();
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void caltropsCutWhatStandsOnThemEverySecond(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.ASSASSIN, AssassinSkills.CALTROPS);
+        Zombie on = zombie(helper, new BlockPos(1, 2, 4), 400);
+        Zombie clear = zombie(helper, new BlockPos(5, 2, 1), 400);
+        face(p, on.getEyePosition());
+        Tally t = tally(helper, on, p), none = tally(helper, clear, p);
+        helper.assertTrue(SkillAPI.cast(p, AssassinSkills.CALTROPS), "the caltrops are strewn");
+        helper.runAfterDelay(AssassinSkills.CALTROP_FLIGHT + 24, () -> {
+            helper.assertTrue(t.blows == 2, "cut as they land and a second later: " + t.blows + " (and " + t.others + " from elsewhere)");
+            MobEffectInstance slow = on.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            helper.assertTrue(slow != null && slow.getAmplifier() >= 1, "and slowed: " + on.getActiveEffects());
+            helper.assertTrue(none.blows == 0, "what stands clear of them is untouched");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void lacerateCutsThreeTimesAndLeavesItBleeding(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.ASSASSIN, AssassinSkills.LACERATE);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 3), 400);
+        face(p, z.getEyePosition());
+        Tally t = tally(helper, z, p);
+        helper.assertTrue(SkillAPI.cast(p, AssassinSkills.LACERATE), "the cuts begin");
+        helper.runAfterDelay(AssassinSkills.CUT_GAP * 2 + 4, () -> {
+            helper.assertTrue(t.blows == 3, "three cuts: " + t.blows + " (and " + t.others + " from elsewhere)");
+            float bleed = Buildups.get(z, Buildups.BLOOD), each = AssassinSkills.cutBleed(5);
+            // a second's wearing off may come between the cuts
+            helper.assertTrue(bleed > 3 * each - 4.5f && bleed <= 3 * each + 0.01f, "each cut left bleed buildup: " + bleed);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void smokeBombLosesTheHunterInIt(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.ASSASSIN, AssassinSkills.SMOKE_BOMB);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 4), 400);
+        z.setTarget(p);
+        helper.assertTrue(z.getTarget() == p, "it has the hunter in its sights");
+        helper.assertTrue(SkillAPI.cast(p, AssassinSkills.SMOKE_BOMB), "the bomb bursts");
+        helper.assertTrue(AssassinSkills.hidden(p) && AssassinSkills.hidden(z), "both stand in the smoke");
+        helper.runAfterDelay(7, () -> {
+            helper.assertTrue(z.getTarget() == null, "it lost its prey");
+            z.setTarget(p);
+            helper.assertTrue(z.getTarget() == null, "and can't pick the hunter out again");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void coldBloodWinsTimeBackOnAKill(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.ASSASSIN, AssassinSkills.BLINDSIDE, AssassinSkills.SMOKE_BOMB);
+        SkillAPI.learn(p, AssassinSkills.COLD_BLOOD, 5, SkillEvent.Source.COMMAND);
+        Zombie sturdy = zombie(helper, new BlockPos(1, 2, 3), 1000);
+        face(p, sturdy.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, AssassinSkills.BLINDSIDE) && SkillAPI.cast(p, AssassinSkills.SMOKE_BOMB), "two skills waiting");
+        long shortWait = cooldown(p, AssassinSkills.BLINDSIDE), longWait = cooldown(p, AssassinSkills.SMOKE_BOMB);
+        // small, so the kill's experience doesn't level the hunter up
+        Zombie doomed = zombie(helper, new BlockPos(3, 2, 1), 20);
+        doomed.hurt(p.damageSources().playerAttack(p), 1000);
+        helper.assertTrue(doomed.isDeadOrDying(), "the kill");
+        float share = AssassinSkills.coldShare(5) / 100f;
+        long expectShort = shortWait - Math.min(60, Math.round(shortWait * share));
+        long expectLong = longWait - Math.min(60, Math.round(longWait * share));
+        helper.assertTrue(longWait * share > 60, "the long wait is past the cap: " + longWait);
+        helper.assertTrue(cooldown(p, AssassinSkills.BLINDSIDE) == expectShort, "a share off the short wait: "
+                + cooldown(p, AssassinSkills.BLINDSIDE) + " of " + shortWait + ", expected " + expectShort);
+        helper.assertTrue(cooldown(p, AssassinSkills.SMOKE_BOMB) == expectLong, "three seconds at most off the long one: "
+                + cooldown(p, AssassinSkills.SMOKE_BOMB) + " of " + longWait + ", expected " + expectLong);
+        helper.succeed();
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void razorWebCatchesTheNearestAndHoldsThem(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.ASSASSIN);
+        // three wires at level 1
+        SkillAPI.learn(p, AssassinSkills.RAZOR_WEB, 1, SkillEvent.Source.COMMAND);
+        Zombie a = zombie(helper, new BlockPos(1, 2, 3), 400), b = zombie(helper, new BlockPos(3, 2, 1), 400);
+        Zombie c = zombie(helper, new BlockPos(1, 2, 4), 400), far = zombie(helper, new BlockPos(5, 2, 1), 400);
+        List<Zombie> caught = List.of(a, b, c);
+        List<Tally> tallies = caught.stream().map(z -> tally(helper, z, p)).toList();
+        Tally missed = tally(helper, far, p);
+        helper.assertTrue(AssassinSkills.webTargets(1) == 3, "three wires at level 1");
+        helper.assertTrue(SkillAPI.cast(p, AssassinSkills.RAZOR_WEB), "the wire is thrown");
+        helper.runAfterDelay(AssassinSkills.WEB_SNAP + 3, () -> {
+            for (int i = 0; i < caught.size(); i++) {
+                Tally t = tallies.get(i);
+                helper.assertTrue(t.blows == 1, "caught " + i + " was cut once: " + t.blows + " (and " + t.others + " from elsewhere)");
+                MobEffectInstance held = caught.get(i).getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                helper.assertTrue(held != null && held.getAmplifier() >= 5, "caught " + i + " is held: " + caught.get(i).getActiveEffects());
+            }
+            helper.assertTrue(missed.blows == 0, "the fourth, furthest away, got no wire");
+            helper.succeed();
+        });
+    }
+
+    // ================================================================ ranger
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void forkedShotFindsAFoeWithEachPiece(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.RANGER, RangerSkills.FORKED_SHOT);
+        List<Zombie> marks = List.of(zombie(helper, new BlockPos(1, 2, 4), 400), zombie(helper, new BlockPos(2, 2, 4), 400),
+                zombie(helper, new BlockPos(4, 2, 1), 400));
+        List<Tally> tallies = marks.stream().map(z -> tally(helper, z, p)).toList();
+        face(p, marks.get(0).getEyePosition());
+        helper.assertTrue(RangerSkills.splitArrows(5) >= marks.size(), "enough pieces at level 5");
+        helper.assertTrue(SkillAPI.cast(p, RangerSkills.FORKED_SHOT), "the arrow flies");
+        helper.runAfterDelay(12, () -> {
+            for (int i = 0; i < tallies.size(); i++) {
+                Tally t = tallies.get(i);
+                helper.assertTrue(t.blows == 1, "mark " + i + " took one piece: " + t.blows + " (and " + t.others + " from elsewhere)");
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void hammerheadArrowKnocksTheFirstSenseless(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.RANGER, RangerSkills.HAMMERHEAD_ARROW);
+        Zombie first = zombie(helper, new BlockPos(1, 2, 3), 400), behind = zombie(helper, new BlockPos(1, 2, 5), 400);
+        face(p, first.getEyePosition());
+        Tally t = tally(helper, first, p), spared = tally(helper, behind, p);
+        double from = p.distanceTo(first);
+        helper.assertTrue(SkillAPI.cast(p, RangerSkills.HAMMERHEAD_ARROW), "the arrow flies");
+        helper.runAfterDelay(6, () -> {
+            helper.assertTrue(t.blows == 1, "the first in line took the blow: " + t.blows + " (and " + t.others + " from elsewhere)");
+            MobEffectInstance daze = first.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            helper.assertTrue(daze != null && daze.getAmplifier() >= 5, "and is senseless: " + first.getActiveEffects());
+            helper.assertTrue(p.distanceTo(first) > from + 0.4, "knocked back: " + from + " -> " + p.distanceTo(first));
+            helper.assertTrue(spared.blows == 0, "the one behind it was not struck");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void palisadeThrowsBackWhatStandsThereAndHoldsTheLine(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.RANGER, RangerSkills.PALISADE);
+        face(p, helper.absoluteVec(new Vec3(1.5, 3, 5.5)));
+        Zombie there = zombie(helper, new BlockPos(1, 2, 4), 400), late = zombie(helper, new BlockPos(3, 2, 2), 400);
+        Tally struck = tally(helper, there, p), scratched = tally(helper, late, p);
+        helper.assertTrue(SkillAPI.cast(p, RangerSkills.PALISADE), "the stakes come up");
+        helper.runAfterDelay(4, () -> {
+            helper.assertTrue(struck.blows >= 1, "what stood there was struck");
+            helper.assertTrue(helper.relativeVec(there.position()).z > 4.7, "and thrown back: " + helper.relativeVec(there.position()));
+            // one walking into the stakes from the hunter's side is turned back
+            Vec3 into = helper.absoluteVec(new Vec3(2.5, 2, 3.7));
+            late.moveTo(into.x, into.y, into.z);
+            helper.runAfterDelay(10, () -> {
+                double z = helper.relativeVec(late.position()).z;
+                helper.assertTrue(z < 3.3, "turned back the way it came: z " + z);
+                helper.assertTrue(scratched.blows >= 1, "with a scratch from the points");
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void flareArrowLightsFoesForTheRangersShots(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.RANGER, RangerSkills.FLARE_ARROW);
+        ServerPlayer stranger = hunter(helper, PlayerClass.RANGER);
+        Zombie z = zombie(helper, new BlockPos(2, 2, 4), 400);
+        face(p, helper.absoluteVec(new Vec3(1.5, 3.62, 6)));
+        helper.assertTrue(SkillAPI.cast(p, RangerSkills.FLARE_ARROW), "the flare flies");
+        helper.runAfterDelay(6, () -> {
+            helper.assertTrue(z.hasEffect(MobEffects.GLOWING), "what is near it glows");
+            float bonus = RangerSkills.flareBonus(5);
+            helper.assertTrue(RangerSkills.lit(z, p) == bonus, "lit for the ranger: " + RangerSkills.lit(z, p));
+            helper.assertTrue(RangerSkills.lit(z, stranger) == 0, "but not for a hunter outside their party");
+            // shots from out of the arena, eight blocks off
+            Vec3 off = helper.absoluteVec(new Vec3(2.5, 2, -3.5));
+            p.moveTo(off.x, off.y, off.z);
+            stranger.moveTo(off.x, off.y, off.z);
+            float shot = incoming(z, p.damageSources().playerAttack(p), 10);
+            float plain = incoming(z, stranger.damageSources().playerAttack(stranger), 10);
+            helper.assertTrue(Math.abs(shot - plain * (1 + bonus / 100f)) < 0.05f, "the ranger's shot lands harder: " + shot + " vs " + plain);
+            // close in, a blow is just a blow
+            Vec3 near = helper.absoluteVec(new Vec3(1.5, 2, 2.5));
+            p.moveTo(near.x, near.y, near.z);
+            float close = incoming(z, p.damageSources().playerAttack(p), 10);
+            helper.assertTrue(Math.abs(close - plain) < 0.05f, "no more up close: " + close + " vs " + plain);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void barbedArrowsLeaveBleedBuildup(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.RANGER);
+        SkillAPI.learn(p, RangerSkills.BARBED_ARROWS, 5, SkillEvent.Source.COMMAND);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 4), 400);
+        z.hurt(p.damageSources().playerAttack(p), 4);
+        helper.assertTrue(Buildups.get(z, Buildups.BLOOD) == 0, "a blade's blow leaves no barb in it");
+        Arrow arrow = new Arrow(helper.getLevel(), p, new ItemStack(Items.ARROW), null);
+        z.invulnerableTime = 0;
+        z.hurt(p.damageSources().arrow(arrow, p), 4);
+        float bleed = Buildups.get(z, Buildups.BLOOD);
+        helper.assertTrue(Math.abs(bleed - RangerSkills.barbBleed(5)) < 0.01f, "an arrow's does: " + bleed);
+        helper.succeed();
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void ballistaBoltGoesThroughTheLineAndNailsTheFirst(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.RANGER, RangerSkills.BALLISTA_BOLT);
+        Zombie first = zombie(helper, new BlockPos(1, 2, 3), 400), second = zombie(helper, new BlockPos(1, 2, 4), 400);
+        face(p, helper.absoluteVec(new Vec3(1.5, 3, 5.5)));
+        Tally a = tally(helper, first, p), b = tally(helper, second, p);
+        helper.assertTrue(SkillAPI.cast(p, RangerSkills.BALLISTA_BOLT), "the bolt flies");
+        helper.runAfterDelay(10, () -> {
+            helper.assertTrue(a.blows == 2, "the first took the bolt and was nailed to the wall: " + a.blows + " (and " + a.others + " from elsewhere)");
+            helper.assertTrue(b.blows == 1, "the bolt went on through the second: " + b.blows + " (and " + b.others + " from elsewhere)");
+            MobEffectInstance nailed = first.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            helper.assertTrue(nailed != null && nailed.getAmplifier() >= 5, "held on the wall: " + first.getActiveEffects());
+            // the first takes the whole bolt and half again for the nail, the second a little less than the whole
+            float expected = 0.85f / 1.5f;
+            helper.assertTrue(a.taken > 0 && Math.abs(b.taken / a.taken - expected) < 0.03f, "a little weaker through each: " + b.taken + " vs " + a.taken);
+            helper.succeed();
         });
     }
 }

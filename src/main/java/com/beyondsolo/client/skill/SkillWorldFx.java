@@ -153,6 +153,8 @@ public final class SkillWorldFx {
                 case FORCE -> 0.7f;
                 case EXCHANGE -> Math.max(0.6f, lasting);
                 case KNIFE, GRAPPLE, PARRY, AXE, BREAK, PLUNGE, SHARDS, GUILLOTINE -> MartialFx.life(p);
+                case STAB, CALTROPS, CUTS, SMOKE, WEB -> AssassinFx.life(p);
+                case SPLIT, BLUNT, STAKES, FLARE, BALLISTA -> RangerFx.life(p);
             };
         }
     }
@@ -581,6 +583,8 @@ public final class SkillWorldFx {
                 SkillShake.hit(at, 0.12f, 10, SkillShake.SWEEP);
             }
             case KNIFE, GRAPPLE, PARRY, AXE, BREAK, PLUNGE, SHARDS, GUILLOTINE -> MartialFx.start(level, p, e, o);
+            case STAB, CALTROPS, CUTS, SMOKE, WEB -> AssassinFx.start(level, p, e, o);
+            case SPLIT, BLUNT, STAKES, FLARE, BALLISTA -> RangerFx.start(level, p, e, o);
             default -> {}
         }
     }
@@ -976,6 +980,8 @@ public final class SkillWorldFx {
                             .alpha(0.35f).fade(0.15f, 0.35f).drag(0.92f);
                 }
                 case KNIFE, GRAPPLE, GUILLOTINE -> MartialFx.tick(level, p, fx.origin, age);
+                case CUTS, CALTROPS, WEB -> AssassinFx.tick(level, p, fx.origin, age);
+                case SPLIT, BLUNT, FLARE, BALLISTA -> RangerFx.tick(level, p, fx.origin, fx.yaw, age);
                 default -> {}
             }
         }
@@ -2852,6 +2858,10 @@ public final class SkillWorldFx {
                 }
                 case KNIFE, GRAPPLE, PARRY, AXE, BREAK, PLUNGE, SHARDS, GUILLOTINE ->
                         MartialFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
+                case STAB, CALTROPS, CUTS, SMOKE, WEB ->
+                        AssassinFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
+                case SPLIT, BLUNT, STAKES, FLARE, BALLISTA ->
+                        RangerFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial);
             }
             pose.popPose();
         }
