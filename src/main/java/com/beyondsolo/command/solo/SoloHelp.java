@@ -88,6 +88,7 @@ final class SoloHelp {
                 new Line("give tome <skill> [count] [players]", "give.tome"),
                 new Line("give license [players]", "give.license"),
                 new Line("gear give <kind>|set [grade] [stat] [players]", "gear.give"),
+                new Line("gear relic <id>|all [players]", "gear.relic"),
                 new Line("gear wear <grade> [stat] [players]", "gear.wear"),
                 new Line("gear info [player]", "gear.info"),
                 new Line("gear strip [players]", "gear.strip"),

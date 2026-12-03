@@ -1,0 +1,100 @@
+{
+ "texture_height": {
+  "1": 64,
+  "2": 64
+ },
+ "parts": [
+  {
+   "name": "cape",
+   "part": "body",
+   "origin": [
+    -5,
+    0,
+    0
+   ],
+   "size": [
+    10,
+    18,
+    0.6
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -0.5,
+    3.3
+   ],
+   "rotation": [
+    6,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "collar",
+   "part": "body",
+   "origin": [
+    -4.75,
+    -0.25,
+    -3.45
+   ],
+   "size": [
+    9.5,
+    1.75,
+    6.9
+   ],
+   "uv": [
+    22,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "hood",
+   "part": "body",
+   "origin": [
+    -3.75,
+    -2.5,
+    0
+   ],
+   "size": [
+    7.5,
+    2.5,
+    2.25
+   ],
+   "uv": [
+    0,
+    51
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -0.25,
+    3.2
+   ],
+   "rotation": [
+    28,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  }
+ ]
+}

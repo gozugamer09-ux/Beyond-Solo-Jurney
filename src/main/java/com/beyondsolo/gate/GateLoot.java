@@ -184,8 +184,12 @@ public final class GateLoot {
         return com.beyondsolo.equip.AccessoryRolls.random(capped(rollGrade(tier, r), cap), r);
     }
 
-    /** An accessory from a great threat's loot, on their own table ({@link #GREAT_THREAT_WEIGHTS}). */
+    /**
+     * An accessory from a great threat's loot, on their own table ({@link #GREAT_THREAT_WEIGHTS}); one in ten is a relic
+     * ({@link com.beyondsolo.equip.Relic#randomSingle}).
+     */
     public static ItemStack greatThreatAccessory(RandomSource r) {
+        if (r.nextFloat() < com.beyondsolo.equip.Relic.GREAT_THREAT_CHANCE) return com.beyondsolo.equip.Relic.randomSingle(r);
         return com.beyondsolo.equip.AccessoryRolls.random(rollGreatThreatGrade(r), r);
     }
 

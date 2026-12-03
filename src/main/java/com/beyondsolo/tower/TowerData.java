@@ -30,6 +30,8 @@ public final class TowerData implements INBTSerializable<CompoundTag> {
     public boolean sigil;
     /** Lord kills since the last sigil (or ever): the pity count. */
     public int sigilDry;
+    /** The pieces of the Crimson King's regalia the lord has given (a bit each, in Relic.REGALIA order). */
+    public int regalia;
     /** The highest floor of the Endless Spire cleared (0 for none). */
     public int spireBest;
     public int spireRuns;
@@ -100,6 +102,7 @@ public final class TowerData implements INBTSerializable<CompoundTag> {
         tag.putInt("lordKills", lordKills);
         tag.putBoolean("sigil", sigil);
         tag.putInt("sigilDry", sigilDry);
+        tag.putInt("regalia", regalia);
         tag.putInt("spireBest", spireBest);
         tag.putInt("spireRuns", spireRuns);
         tag.putInt("floorsCleared", floorsCleared);
@@ -124,6 +127,7 @@ public final class TowerData implements INBTSerializable<CompoundTag> {
         lordKills = tag.getInt("lordKills");
         sigil = tag.getBoolean("sigil");
         sigilDry = tag.getInt("sigilDry");
+        regalia = tag.getInt("regalia");
         spireBest = tag.getInt("spireBest");
         spireRuns = tag.getInt("spireRuns");
         floorsCleared = tag.getInt("floorsCleared");

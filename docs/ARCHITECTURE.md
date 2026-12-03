@@ -1244,18 +1244,19 @@ The license sprites and model come from `tools/gen_economy_assets.py`.
 
 Code in `equip/` (server) and `client/equip/` (client); `EquipModule.init` registers the accessories, their data
 component (`beyondsolo:accessory_stats`), the menu type (`gear`), the creative tab and `GearActionPayload`; lang
-namespace `assets/beyondsolo_equip/lang`. Item art from `tools/gen_accessory_assets.py`, slot icons from
-`tools/gen_gear_page_icons.py`.
+namespace `assets/beyondsolo_equip/lang`. Item art from `tools/gen_accessory_assets.py` (jewelry),
+`tools/gen_cloaks_gloves.py` (cloaks and gloves, icons and worn models) and `tools/gen_relic_assets.py` (relics), slot
+icons from `tools/gen_gear_page_icons.py`.
 
 - **E opens GEAR** (`GearClient`): the inventory key opens the System window's GEAR page (HUNTER section) instead of
   Minecraft's inventory, caught in `ClientTickEvent.Pre` before Minecraft reads its keys. Creative and spectator
   players, a server-controlled inventory (riding a horse) and `ui.gearPage = false` (client config) keep Minecraft's
   own. Alt+E (`key.beyondsolo.vanilla_inventory`) always opens Minecraft's own: NeoForge fires plain E on Alt+E too, so
   both are drained. In the System window E goes to GEAR (not while a text field has focus).
-- **The menu** (`GearMenu`, a `RecipeBookMenu` like vanilla's inventory menu), 53 slots: result 0, the 2x2 grid 1-4,
-  armor 5-8 (head to feet), inventory 9-35, hotbar 36-44, off hand 45, the six accessory places 46-51 (the player's
-  Curios slots: necklace, two earrings, two rings, bracelet; a place the player lacks is a locked `MissingSlot`, so
-  both sides always count 53) and the weapon in hand 52, a second view of the selected hotbar slot: shift-click moves
+- **The menu** (`GearMenu`, a `RecipeBookMenu` like vanilla's inventory menu), 55 slots: result 0, the 2x2 grid 1-4,
+  armor 5-8 (head to feet), inventory 9-35, hotbar 36-44, off hand 45, the eight accessory places 46-53 (the player's
+  Curios slots: necklace, two earrings, two rings, bracelet, cloak, gloves; a place the player lacks is a locked
+  `MissingSlot`, so both sides always count 55) and the weapon in hand 54, a second view of the selected hotbar slot: shift-click moves
   it only into the inventory above, and it is left out of double-click gathering and drag-splitting, so the stack
   never meets itself. Shift-click puts armor and accessories on and takes them off; the grid hands its items back
   when the page closes. The page has no recipe book of its own: the menu is a `RecipeBookMenu`, so recipes placed by
@@ -1267,12 +1268,30 @@ namespace `assets/beyondsolo_equip/lang`. Item art from `tools/gen_accessory_ass
   the stats (own and worn, a gold chip of unspent points that goes to STATUS) and the crafting grid on the right, the
   inventory below. Before the System is bound it is a plain window (no header, vitals instead of stats). `GearTab`
   (order 10) asks the server to open the menu (`GearActionPayload.OPEN`).
-- **Accessories** (`AccessoryItem`, `AccessoryKind`, `AccessoryRolls`, `AccessoryStats`): four kinds in six grades,
-  one material a grade (iron, azure, umbral, sunforged, bloodstone, celestial: `iron_ring`, `celestial_pendant`).
-  Each rolls System stat points (a main stat, a second from rare up) and extras from its kind's list (`BonusStats`,
-  at 0.6 of a weapon's roll). Sized on the curve: six of the grade a rank's gates drop, at their best, stay under a
-  quarter of the points a hunter at that rank's home level has. Each grade needs a level (1, 10, 25, 40, 55, 70;
-  Curios asks `canEquip`); forced on below it, a piece adds nothing.
+- **Accessories** (`AccessoryItem`, `AccessoryKind`, `AccessoryRolls`, `AccessoryStats`): fourteen designs in six
+  grades, one material a grade (iron, azure, umbral, sunforged, bloodstone, celestial: `iron_ring`,
+  `celestial_pendant`). Jewelry has three designs a place, each leaning to extras of its own (necklace: pendant,
+  amulet, torc; earring: earring, hoop, ear cuff; ring: ring, signet, band; bracelet: bracelet, bangle, chain); each
+  rolls System stat points (a main stat, a second from rare up) and extras from its design's list (`BonusStats`, at
+  0.6 of a weapon's roll). Sized on the curve: six of the grade a rank's gates drop, at their best, stay under a
+  quarter of the points a hunter at that rank's home level has. The cloak (back) and gloves (hands) are armor: armor
+  points by grade (`AccessoryKind.armor`) and extras, never stat points. Each grade needs a level (1, 10, 25, 40, 55,
+  70; Curios asks `canEquip`); forced on below it, a piece adds nothing.
+- **Cloaks and gloves on the hunter** (`client/equip/WornPieces`, a Curios renderer): each is an armor model of its
+  own (`models/armor/<item>.json` and `textures/models/armor/<item>_layer_1.png`, painted by the armor sets' painter)
+  loaded by `ArmorModels`; only its extra parts are drawn, posed like the body. A cloak swings as the hunter moves,
+  like Minecraft's capes, and hides the cape of the chestplate under it; none is drawn over an elytra.
+- **Relics** (`Relic`, `RelicItem`, `RelicPowers`): sixteen named accessories, each a design in a grade with a name,
+  a main stat that never changes (none for a cloak or gloves) and a power its tooltip spells out. Thirteen are single
+  pieces; three make the Crimson King's regalia (pendant, earring, ring), whose power grows with the pieces worn
+  together (2: skills 10% harder; 3: 20%, and kills give back mana and fatigue). Powers keep to the ceilings: guards
+  through `BalanceHooks.keep`, slips through `avoids`, healing from blows through `Balance.regen`, great threats
+  shrug fear off sooner and never lose a vanished hunter. Skills ask `RelicPowers.skillDamage` (in
+  `SkillActions.hit`), `costFactor` (in `Runes.manaCost`/`fatigueCost`) and `paid` (after `SkillAPI.cast` pays).
+  Drops: a tenth of the great threats' accessories (`GateLoot.greatThreatAccessory`, `Relic.randomSingle`: legendary
+  three times as often as divine, mythic twice, never the regalia); the Citadel's lord leaves a piece in 40% of kills,
+  a missing one first (`Relic.regaliaDrop`, kept in `TowerData.regalia`). Each is announced by a System reward notice.
+  Words in `beyondsolo_equip` lang (`relic.beyondsolo.<id>.power|desc|lore`, the regalia share `crimson_king`).
 - **Worn points** (`SystemData.gear`, `AccessoryStatsSync`, `SystemAPI.setGearStats`): kept apart from the hunter's
   own points and synced. `SystemData.total(stat)` (own and worn) is what every effect reads (health, damage, mana,
   power, shadows, exhaustion, skill scaling); `stat(stat)` (own) is what re-evaluations, rankings, the hidden level
@@ -1281,11 +1300,13 @@ namespace `assets/beyondsolo_equip/lang`. Item art from `tools/gen_accessory_ass
 - **Drops**: gate caches (30% plus 6% a rank, a second one from A up), boss signature loot, elites 3% and champions
   15% (legendary at most), world bosses, rulers and the Halcyon raid (`GateLoot.accessory`, `greatThreatAccessory`).
 - **Curios data** (`data/beyondsolo/curios`): our `earring` slot (2, icon `textures/slot/empty_earring_slot.png`),
-  `ring` raised to 2, and `entities/hunter.json` giving players necklace, earring, ring and bracelet; item tags
-  `curios:<slot>`. `Worn` reads, puts on and takes off for the commands and tests.
-- **Commands**: `/solo gear give <kind>|set [grade] [stat]`, `wear <grade> [stat]`, `info`, `strip`, `open`;
-  `/solo give item <accessory> [grade]` gives that kind in the grade; `/solo wipe all` takes accessories off too. UI
-  driver: `screen gear`, `press inventory` (what E does).
+  `ring` raised to 2, and `entities/hunter.json` giving players necklace, earring, ring, bracelet, back and hands;
+  item tags `curios:<slot>` (every design and relic listed by name). `Worn` reads, puts on and takes off for the
+  commands and tests.
+- **Commands**: `/solo gear give <kind>|set [grade] [stat]`, `relic <id>|all`, `wear <grade> [stat]`, `info`,
+  `strip`, `open`; `/solo give item <accessory> [grade]` gives that kind in the grade; `/solo wipe all` takes
+  accessories off too. UI driver: `screen gear`, `press inventory` (what E does). Tests: `EquipGameTests`,
+  `RelicGameTests`.
 
 ## Gear: rolls, sets, boss loot, enhancement, infusions
 

@@ -315,9 +315,9 @@ public final class Runes {
         return data(p).engraving(s.path());
     }
 
-    /** A skill's mana cost for this player, engraving and mana efficiency (armor sets) included. */
+    /** A skill's mana cost for this player, engraving, mana efficiency (armor sets) and relics included. */
     public static float manaCost(Player p, Skill s, int level) {
-        return manaCost(data(p), s, level) * com.beyondsolo.combat.ModAttributes.manaFactor(p);
+        return manaCost(data(p), s, level) * com.beyondsolo.combat.ModAttributes.manaFactor(p) * com.beyondsolo.equip.RelicPowers.costFactor(p);
     }
 
     public static float manaCost(RuneData data, Skill s, int level) {
@@ -328,7 +328,7 @@ public final class Runes {
 
     /** A martial skill's fatigue cost for this player, engraving included (Thrift spares breath as it spares mana). */
     public static float fatigueCost(Player p, Skill s) {
-        return fatigueCost(data(p), s);
+        return fatigueCost(data(p), s) * com.beyondsolo.equip.RelicPowers.costFactor(p);
     }
 
     public static float fatigueCost(RuneData data, Skill s) {

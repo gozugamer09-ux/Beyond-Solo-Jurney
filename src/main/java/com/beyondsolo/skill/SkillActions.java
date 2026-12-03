@@ -957,7 +957,7 @@ public final class SkillActions {
      */
     static void hit(ServerPlayer p, Skill s, LivingEntity e, float damage, boolean magic) {
         damage *= (float) com.beyondsolo.system.Balance.power(p);
-        damage *= SkillCombat.comboMultiplier(p) * com.beyondsolo.rune.Runes.damageMultiplier(p, s);
+        damage *= SkillCombat.comboMultiplier(p) * com.beyondsolo.rune.Runes.damageMultiplier(p, s) * com.beyondsolo.equip.RelicPowers.skillDamage(p);
         int steady = SkillAPI.level(p, Skills.STEADY_AIM);
         if (steady > 0 && e.distanceTo(p) > STEADY_RANGE) damage *= 1 + 0.03f * steady;
         damage = SkillCombat.strike(p, e, s.element(), damage);
