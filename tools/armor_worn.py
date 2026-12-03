@@ -398,7 +398,7 @@ class Worn:
         # every boot gets the toe of a foot (steel caps on plate, a rounded leather toe on soft boots) unless the design
         # has its own or says toes=False: a boot reads as a boot, not as the bottom of a box
         feet = d.get("feet")
-        if feet and feet.get("toes", True) and not any(n == "toes" for n, _ in feet.get("extras", [])):
+        if feet and "kind" in feet and feet.get("toes", True) and not any(n == "toes" for n, _ in feet.get("extras", [])):
             k = feet["kind"]
             ex_toes(self, key=feet.get("metal", "metal") if k == "plate" else feet.get("leather", "leather"), long=1.25)
         self.uv_h = {}
@@ -410,21 +410,21 @@ class Worn:
             th = self.uv_h[layer] * rig.K
             self.cv[layer] = ak.Canvas(rig.TEX, th, rig.topology(boxes, rig.TEX, th))
         head = d.get("head")
-        if head:
+        if head and "kind" in head:
             HEADS[head["kind"]](self, BP(self.cv[1], self.box(1, "head")), head)
             hat = BP(self.cv[1], self.box(1, "hat"))
             for fn in head.get("hat", []):
                 HAT[fn[0]](self, hat, **fn[1])
         chest = d.get("chest")
-        if chest:
+        if chest and "kind" in chest:
             BODIES[chest["kind"]](self, BP(self.cv[1], self.box(1, "body")), chest)
             ARMS[chest.get("arms", chest["kind"])](self, BP(self.cv[1], self.box(1, "arm")), chest)
         legs = d.get("legs")
-        if legs:
+        if legs and "kind" in legs:
             WAISTS[legs.get("waist", legs["kind"])](self, BP(self.cv[2], self.box(2, "body")), legs)
             LEGS[legs["kind"]](self, BP(self.cv[2], self.box(2, "leg")), legs)
         feet = d.get("feet")
-        if feet:
+        if feet and "kind" in feet:
             BOOTS[feet["kind"]](self, BP(self.cv[1], self.box(1, "leg")), feet)
         for layer in (1, 2):
             for b in self.extras[layer]:
@@ -2011,7 +2011,138 @@ def ex_heel_wings(w, key="trim", key2=None):
       key=key, key2=key2)
 
 
+# --- cloaks and gloves (the GEAR page's back and hands places): extra parts only, worn over whatever armor is on
+
+def p_cloak(w, bp, key="cloth", trim="trim", lining=None, emblem_=None, ragged=False, glow_key=None, runes=False):
+    """A cloak's cape: a cape with a lining, the hem's trim, an emblem on the back (glowing if glow_key), glowing runes
+    down its edges (runes)."""
+    p_cape(w, bp, key, trim, lining, None, ragged)
+    if emblem_:
+        emblem(w, bp, emblem_, 8, glow_key or trim, cx=0.0, face="back", glow=0.9 if glow_key else 0.0)
+    if runes and w.has("glow"):
+        rr = bp.back & (np.abs(np.abs(bp.bx) - (bp.W / 2.0 - 1.5)) < 0.6) & bp.rows(4, bp.H - 4) & ((bp.y.astype(int) % 3) != 0)
+        glow_line(w, bp, rr, "glow", 0.8)
+
+
+def p_cloak_collar(w, bp, key="cloth", trim="trim", clasp="trim", gem_=True, fur_key=None):
+    """The neckline the cape hangs from: cloth (or fur) round the neck, a trim edge, a clasp on the front."""
+    if fur_key:
+        p_fur_box(w, bp, fur_key, jag=False)
+    else:
+        col, kind = w.c(key, "cloth")
+        t = ak.cloth_folds(bp.H, bp.SW, 31, 2.5, 0.6) + np.where(bp.y == 0, 0.7, 0)
+        bp.paint(bp.S(True), col, kind, t, top=bp.T(True), top_tone=0.5, bottom=bp.T(True), bottom_tone=-1.2, edge=(0.6, 0.3, -1.0, -0.4))
+        if trim:
+            band(w, bp, bp.H - 1, bp.H, trim)
+    # the neck's hole
+    inner = (bp.tx >= 1.5) & (bp.tx < bp.W - 1.5) & (bp.ty >= 1.5) & (bp.ty < bp.D - 1.5)
+    bp.erase(top=inner, bottom=inner)
+    cc, ck = w.c(clasp)
+    plate_ = bp.front & bp.around(2.1) & bp.rows(0, bp.H)
+    bp.paint(plate_, cc, ck, np.where(bp.y == 0, 1.2, 0.2) + np.where(bp.ax < 0, 0.4, -0.2), edge=(0.8, 0.4, -1.0, -0.5), ao=1.3)
+    if gem_ and bp.H >= 2:
+        gem(w, bp, 0.0, max(0, bp.H // 2 - 1), w.gem_color(), 2)
+
+
+def p_hood_down(w, bp, key="cloth", trim=None):
+    """A hood pushed back: a soft roll of cloth behind the neck, darker inside."""
+    col, kind = w.c(key, "cloth")
+    t = ak.cloth_folds(bp.H, bp.SW, 41, 2.0, 0.8) + np.interp((bp.y + 0.5) / max(1, bp.H), [0, 0.5, 1], [0.6, 0.1, -0.6])
+    bp.paint(bp.S(True), col, kind, t, top=bp.T(True), top_tone=-1.6, bottom=bp.T(True), bottom_tone=-1.0, edge=(0.6, 0.3, -1.0, -0.4))
+    if trim:
+        tc, tk = w.c(trim)
+        rim = (bp.tx < 1) | (bp.tx >= bp.W - 1) | (bp.ty < 1) | (bp.ty >= bp.D - 1)
+        bp.paint(None, tc, tk, top=rim, top_tone=0.4, edge=(0.4, 0.2, -0.6, -0.3))
+
+
+def ex_cloak(w, key="cloth", trim="trim", lining=None, emblem_=None, length=18, ragged=False, glow_key=None, runes=False,
+             collar=True, clasp="trim", hood=False, mantle=None, fur_key=None):
+    """A cloak: a wide cape (named cape, so it swings), the collar it hangs from with a clasp at the throat, a hood
+    pushed back or a mantle over the shoulders (cloth key, or fur_key)."""
+    X(w, "cape", "body", (-5, 0, 0), (10, length, 0.6), (0, -0.5, 3.3), (6, 0, 0), _ex("cloak"), key=key, trim=trim,
+      lining=lining, emblem_=emblem_, ragged=ragged, glow_key=glow_key, runes=runes)
+    if collar:
+        X(w, "collar", "body", (-4.75, -0.25, -3.45), (9.5, 1.75, 6.9), painter=_ex("cloak_collar"), key=key, trim=trim, clasp=clasp,
+          fur_key=fur_key if mantle is None else None)
+    if hood:
+        X(w, "hood", "body", (-3.75, -2.5, 0), (7.5, 2.5, 2.25), (0, -0.25, 3.2), (28, 0, 0), _ex("hood_down"), key=lining or key, trim=None)
+    if mantle is not None:
+        if fur_key:
+            X(w, "mantle", "body", (-6.25, -1.9, -3.9), (12.5, 4, 7.8), painter=_ex("fur"), key=fur_key)
+        else:
+            X(w, "mantle", "body", (-6.25, -1.9, -3.9), (12.5, 3.5, 7.8), painter=_ex("cloth"), key=mantle, trim=trim, fold=3.0)
+
+
+def p_glove(w, bp, key="leather", plate_key=None, trim="trim", studs=False, gem_=False, glow=False, wraps=None):
+    """A glove over the hand: leather (or cloth) under, a plate over the back of the hand (the outer face) with a row
+    of knuckle lames, fingers marked down the inner and outer faces and on the bottom, the thumb on the front."""
+    H = bp.H
+    col, kind = w.c(key, "leather")
+    m = bp.S(True)
+    fingers_y = H - 4
+    split = (bp.y >= fingers_y) & ((bp.lx % 2) == 1) & (bp.outer | bp.inner | bp.back)
+    if kind == "cloth":
+        cloth(w, bp, m, key, seed=73, period=3.0, strength=0.6, extra=np.where(split, -0.7, 0))
+    else:
+        leather(w, bp, m, key, seed=73, extra=np.where(split, -0.7, 0) + np.where(bp.y == H - 1, -0.4, 0))
+    tips = (bp.tx.astype(int) % 2) == 1
+    bp.paint(None, col, kind, bottom=bp.T(True), bottom_tone=np.where(tips, -0.9, -0.3), edge=(0.4, 0.2, -0.6, -0.2))
+    thumb = bp.front & bp.rows(2, H - 2) & bp.around(1.6)
+    bp.shade(thumb, 0.9)
+    bp.shade(bp.front & bp.rows(H - 2, H - 1) & bp.around(1.6), -1.2)
+    if wraps:
+        wc, wk = w.c(wraps, "cloth")
+        wr = bp.rows(0, 3) & (((bp.sx + bp.y.astype(int)) % 4) < 3)
+        bp.paint(wr, wc, wk, np.where(((bp.sx + bp.y.astype(int)) % 4) == 0, 0.8, 0), edge=(0.6, 0.3, -1.0, -0.4), ao=1.0)
+    if plate_key:
+        back_ = (bp.outer | (bp.front & (bp.ax < -1.0)) | (bp.back & (bp.bx > 1.0))) & bp.rows(1, fingers_y)
+        plate(w, bp, back_, plate_key, extra=lames(bp, back_, 2, curve=-1.0) * 0.8, edge=EDGE.get(w.c(plate_key)[1]), ao=1.3)
+        kn = bp.outer & bp.rows(fingers_y, fingers_y + 2)
+        plate(w, bp, kn, plate_key, extra=np.where(bp.y == fingers_y, 1.0, -0.4) + np.where((bp.lx % 2) == 0, 0.5, -0.3),
+              edge=EDGE.get(w.c(plate_key)[1]), ao=1.4)
+    if studs:
+        tc, tk = w.c(trim)
+        rivets(w, bp, [(x, fingers_y) for x in (-9, -7, -5)], tc, tk)
+    if gem_:
+        gem(w, bp, -bp.W / 2.0 - bp.D / 2.0, 2, w.gem_color(), 2)
+    if glow and w.has("glow"):
+        gl = bp.outer & (bp.lx == bp.D // 2) & bp.rows(1, fingers_y)
+        glow_line(w, bp, gl, "glow")
+
+
+def p_glove_cuff(w, bp, key="trim", trim=None, fur_key=None, pattern=None, glow=False):
+    """The glove's flared cuff round the wrist: metal or leather, a rim at both edges, fur at the top if fur_key."""
+    col, kind = w.c(key)
+    if kind in ("leather", "cloth"):
+        leather(w, bp, bp.S(True), key, seed=77, extra=np.where(bp.y == 0, 0.8, np.where(bp.y == bp.H - 1, -0.8, 0)))
+    else:
+        plate(w, bp, bp.S(True), key, extra=np.where(bp.y == 0, 0.8, np.where(bp.y == bp.H - 1, -0.8, 0)))
+    bp.paint(None, col, kind, top=bp.T(True), top_tone=0.9, bottom=bp.T(True), bottom_tone=-1.6, edge=(0.8, 0.4, -1.0, -0.5))
+    inner = (bp.tx >= 1.5) & (bp.tx < bp.W - 1.5) & (bp.ty >= 1.5) & (bp.ty < bp.D - 1.5)
+    bp.erase(top=inner, bottom=inner)
+    if trim:
+        band(w, bp, bp.H - 1, bp.H, trim, pattern=pattern, glow=0.6 if glow else 0.0)
+    if fur_key:
+        fur(w, bp, bp.rows(0, 2) & (bp.y < 1 + (ak.hash01(bp.sx, 1, 19) > 0.5)), fur_key)
+
+
+def ex_gloves(w, key="leather", plate_key=None, trim="trim", cuff="trim", cuff_trim=None, studs=False, gem_=False, glow=False,
+              wraps=None, fur_key=None, claws=None, flare=1.28, pattern=None):
+    """Gloves (right hand; the left one is its mirror): the glove over the hand, a flared cuff at the wrist, claws on
+    the knuckles (claws key)."""
+    X(w, "glove", "right_arm", (-3, 6.5, -2), (4, 3.5, 4), painter=_ex("glove"), inflate=1.15, key=key, plate_key=plate_key, trim=trim,
+      studs=studs, gem_=gem_, glow=glow, wraps=wraps)
+    X(w, "cuff", "right_arm", (-3, 5.25, -2), (4, 1.5, 4), painter=_ex("glove_cuff"), inflate=flare, key=cuff, trim=cuff_trim,
+      fur_key=fur_key, pattern=pattern, glow=glow)
+    if claws:
+        for i, z in enumerate((-1.5, -0.1, 1.3)):
+            X(w, "claw%d" % i, "right_arm", (-0.25, 0, -0.25), (0.5, 2.2, 0.5), (-4.25, 9.3, z), (0, 0, 14), _ex("spike"), key=claws)
+
+
+PAINTERS.update(cloak=p_cloak, cloak_collar=p_cloak_collar, hood_down=p_hood_down, glove=p_glove, glove_cuff=p_glove_cuff)
+
 EXTRAS = dict(spider_legs=ex_spider_legs, wizard_hat=ex_wizard_hat, scarf=ex_scarf, brim=ex_brim, pauldrons=ex_pauldrons, fur_mantle=ex_fur_mantle, collar=ex_collar, cape=ex_cape, tabard=ex_tabard, plume=ex_plume,
               crest=ex_crest, horns=ex_horns, wings=ex_wings, back_wings=ex_back_wings, wolf=ex_wolf, ears=ex_ears, halo=ex_halo,
               hood_tip=ex_hood_tip, crystals=ex_crystals, quiver=ex_quiver, spine=ex_spine, tassets=ex_tassets, skirt=ex_skirt,
-              knee=ex_knee, toes=ex_toes, boot_cuff=ex_boot_cuff, boot_spikes=ex_boot_spikes, heel_wings=ex_heel_wings)
+              knee=ex_knee, toes=ex_toes, boot_cuff=ex_boot_cuff, boot_spikes=ex_boot_spikes, heel_wings=ex_heel_wings,
+              cloak=ex_cloak, gloves=ex_gloves)

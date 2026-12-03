@@ -82,12 +82,13 @@ public final class EquipGameTests {
     public static void gearPageHasEverySlot(GameTestHelper helper) {
         ServerPlayer p = hunter(helper, PlayerRank.E);
         GearMenu menu = new GearMenu(1, p.getInventory());
-        helper.assertTrue(menu.slots.size() == GearMenu.MAINHAND + 1, "53 slots, got " + menu.slots.size());
+        helper.assertTrue(menu.slots.size() == GearMenu.MAINHAND + 1, "55 slots, got " + menu.slots.size());
         for (int i = GearMenu.ACCESSORY_START; i < GearMenu.ACCESSORY_END; i++) {
             helper.assertTrue(menu.getSlot(i) instanceof GearMenu.AccessorySlot, "accessory place " + (i - GearMenu.ACCESSORY_START) + " is a Curios slot");
         }
         helper.assertTrue(Worn.places(p, "necklace") == 1 && Worn.places(p, "earring") == 2 && Worn.places(p, "ring") == 2
-                && Worn.places(p, "bracelet") == 1, "a necklace, two earrings, two rings and a bracelet");
+                && Worn.places(p, "bracelet") == 1 && Worn.places(p, "back") == 1 && Worn.places(p, "hands") == 1,
+                "a necklace, two earrings, two rings, a bracelet, a cloak and gloves");
         // armor goes only where it belongs, accessories only in their own kind's places
         helper.assertTrue(menu.getSlot(GearMenu.ARMOR_START).mayPlace(new ItemStack(Items.IRON_HELMET)), "a helmet on the head");
         helper.assertFalse(menu.getSlot(GearMenu.ARMOR_START).mayPlace(new ItemStack(Items.IRON_BOOTS)), "no boots on the head");
@@ -204,7 +205,12 @@ public final class EquipGameTests {
                 AccessoryKind kind = AccessoryKind.values()[i % AccessoryKind.values().length];
                 ItemStack s = AccessoryRolls.create(kind, g, null, r);
                 AccessoryStats stats = AccessoryItem.stats(s);
-                helper.assertTrue(!stats.isEmpty() && stats.total() <= AccessoryRolls.maxPoints(g), g + " rolled " + stats.total());
+                helper.assertTrue(AccessoryItem.rolled(s), kind + " " + g + " is rolled");
+                if (kind.isArmor()) {
+                    helper.assertTrue(stats.isEmpty() && kind.armor(g) > 0, kind + " adds armor, never stat points");
+                } else {
+                    helper.assertTrue(!stats.isEmpty() && stats.total() <= AccessoryRolls.maxPoints(g), g + " rolled " + stats.total());
+                }
                 if (stats.points().size() == 2) {
                     helper.assertTrue(stats.points().get(0).stat() != stats.points().get(1).stat(), "two different stats");
                 }
@@ -233,7 +239,46 @@ public final class EquipGameTests {
         }
         helper.assertTrue(found >= 10, "C gate caches drop accessories, got " + found + " in 60");
         ItemStack threat = GateLoot.greatThreatAccessory(r);
-        helper.assertTrue(threat.getItem() instanceof AccessoryItem && !AccessoryItem.stats(threat).isEmpty(), "a great threat's accessory is rolled");
+        helper.assertTrue(threat.getItem() instanceof AccessoryItem && AccessoryItem.rolled(threat), "a great threat's accessory is rolled");
+        helper.succeed();
+    }
+
+    @GameTest(template = ARENA)
+    public static void cloaksAndGlovesAreArmor(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerRank.S);
+        SystemAPI.setLevel(p, 70);
+        SystemData d = SystemAPI.get(p);
+        ItemStack cloak = AccessoryRolls.create(AccessoryKind.CLOAK, ItemGrade.DIVINE, Stat.STR, p.getRandom());
+        ItemStack gloves = AccessoryRolls.create(AccessoryKind.GLOVES, ItemGrade.DIVINE, null, p.getRandom());
+        // armor points by grade, worn only on the back and the hands
+        for (ItemStack piece : new ItemStack[]{cloak, gloves}) {
+            AccessoryItem item = (AccessoryItem) piece.getItem();
+            var mods = item.getAttributeModifiers(new top.theillusivec4.curios.api.SlotContext(item.kind().slot, p, 0, false, true),
+                    BeyondSolo.id("test"), piece);
+            double armor = mods.get(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).stream()
+                    .filter(m -> m.id().getPath().endsWith("/armor")).mapToDouble(m -> m.amount()).sum();
+            helper.assertTrue(armor == item.kind().armor(ItemGrade.DIVINE) && armor > 0, item.kind() + " gives its armor, got " + armor);
+        }
+        GearMenu menu = new GearMenu(1, p.getInventory());
+        int back = GearMenu.ACCESSORY_START + 6, hands = GearMenu.ACCESSORY_START + 7;
+        helper.assertTrue(menu.getSlot(back).mayPlace(cloak) && !menu.getSlot(back).mayPlace(gloves), "the cloak, and only the cloak, on the back");
+        helper.assertTrue(menu.getSlot(hands).mayPlace(gloves) && !menu.getSlot(hands).mayPlace(cloak), "the gloves on the hands");
+        helper.assertFalse(menu.getSlot(GearMenu.ACCESSORY_START + 3).mayPlace(gloves), "no gloves on a finger");
+        // shift-click from the inventory puts each in its place
+        p.getInventory().setItem(9, gloves.copy());
+        menu.quickMoveStack(p, GearMenu.INV_START);
+        helper.assertTrue(menu.getSlot(hands).getItem().getItem() == gloves.getItem(), "the gloves went to the hands place");
+        // armor, never stat points
+        Worn.putOn(p, cloak);
+        AccessoryStatsSync.update(p);
+        int gear = 0;
+        for (Stat s : Stat.values()) gear += d.gear(s);
+        helper.assertTrue(gear == 0, "cloak and gloves add no stat points, got " + gear);
+        // the drop table hands out every design, the cloaks and gloves among them
+        RandomSource r = RandomSource.create(5);
+        java.util.Set<AccessoryKind> seen = java.util.EnumSet.noneOf(AccessoryKind.class);
+        for (int i = 0; i < 600; i++) seen.add(((AccessoryItem) AccessoryRolls.random(ItemGrade.RARE, r).getItem()).kind());
+        helper.assertTrue(seen.size() == AccessoryKind.values().length, "every kind drops, saw " + seen);
         helper.succeed();
     }
 
@@ -249,14 +294,14 @@ public final class EquipGameTests {
         run(p, "solo gear give set epic");
         int carried = 0;
         for (ItemStack s : p.getInventory().items) if (s.getItem() instanceof AccessoryItem) carried++;
-        helper.assertTrue(carried == 7, "the ring and a set of six, got " + carried);
+        helper.assertTrue(carried == 9, "the ring and a set of eight, got " + carried);
         run(p, "solo gear wear mythic str");
-        helper.assertTrue(Worn.all(p).size() == 6, "six accessories worn, got " + Worn.all(p).size());
+        helper.assertTrue(Worn.all(p).size() == 8, "eight pieces worn, got " + Worn.all(p).size());
         helper.assertTrue(d.gear(Stat.STR) >= 6 * 4, "six mythic main stats on STR, got " + d.gear(Stat.STR));
         run(p, "solo gear info");
         try {
             run(p, "solo gear wear rare");
-            helper.fail("wear found a free place with all six full");
+            helper.fail("wear found a free place with all eight full");
         } catch (CommandSyntaxException expected) {
             // every place is taken
         }

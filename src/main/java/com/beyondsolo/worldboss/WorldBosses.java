@@ -563,6 +563,7 @@ public final class WorldBosses {
     /** Into the hunter's pack, or at their feet if it is full. */
     public static void give(ServerPlayer p, ItemStack stack) {
         if (stack.isEmpty()) return;
+        com.beyondsolo.equip.Relic.announce(p, stack);
         if (!p.getInventory().add(stack) && !stack.isEmpty()) {
             var item = p.drop(stack, false);
             if (item != null) {

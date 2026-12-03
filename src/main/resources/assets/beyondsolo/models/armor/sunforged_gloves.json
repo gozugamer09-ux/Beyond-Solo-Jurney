@@ -1,0 +1,64 @@
+{
+ "texture_height": {
+  "1": 64,
+  "2": 64
+ },
+ "parts": [
+  {
+   "name": "glove",
+   "part": "right_arm",
+   "origin": [
+    -3,
+    6.5,
+    -2
+   ],
+   "size": [
+    4,
+    3.5,
+    4
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 1.15,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "cuff",
+   "part": "right_arm",
+   "origin": [
+    -3,
+    5.25,
+    -2
+   ],
+   "size": [
+    4,
+    1.5,
+    4
+   ],
+   "uv": [
+    16,
+    32
+   ],
+   "inflate": 1.28,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  }
+ ]
+}
