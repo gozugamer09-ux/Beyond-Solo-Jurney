@@ -27,7 +27,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Arrow;
@@ -875,25 +874,28 @@ public final class SubclassActions {
         return true;
     }
 
+    /** A pack wolf's health at this skill level, before it keeps pace with its master's level. */
+    public static double packHealth(int l) { return 40 + 4 * l; }
+    /** A pack wolf's bite at this skill level and rank tier: about twice a gate hound's, before the pace. */
+    public static double packBite(int l, int t) { return 8 + 0.9 * l * (1 + 0.12 * t); }
+
     public static boolean callOfThePack(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         int n = packSize(l);
         long expires = level.getGameTime() + 600;
-        // the pack keeps pace with the creatures of its master's level
-        double health = com.beyondsolo.system.Balance.summonHealth(SystemAPI.get(p));
-        double bite = com.beyondsolo.system.Balance.summonDamage(SystemAPI.get(p));
+        // the System's own wolves (PackWolf), keeping pace with the creatures of their master's level
+        double health = packHealth(l) * com.beyondsolo.system.Balance.summonHealth(SystemAPI.get(p));
+        double bite = packBite(l, tier(p)) * com.beyondsolo.system.Balance.summonDamage(SystemAPI.get(p));
         for (int i = 0; i < n; i++) {
-            Wolf wolf = EntityType.WOLF.create(level);
+            PackWolf wolf = PackWolf.create(p, health, bite, expires);
             if (wolf == null) continue;
             double ang = Math.PI * 2 * i / n;
             wolf.moveTo(p.getX() + Math.cos(ang) * 1.6, p.getY(), p.getZ() + Math.sin(ang) * 1.6, p.getYRot(), 0);
-            wolf.tame(p);
-            wolf.getAttribute(Attributes.MAX_HEALTH).setBaseValue((30 + 3 * l) * health);
-            wolf.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue((4 + 0.6 * l * (1 + 0.12 * tier(p))) * bite);
-            wolf.setHealth(wolf.getMaxHealth());
-            wolf.addTag(SUMMON_TAG);
-            wolf.getPersistentData().putLong(SUMMON_EXPIRES, expires);
             level.addFreshEntity(wolf);
+            // once it is in the world for those who see it, it howls as it comes
+            ServerScheduler.schedule(3, () -> {
+                if (wolf.isAlive()) wolf.howl();
+            });
             SkillFx.play(wolf, SkillFxPayload.Kind.HEAL, s.color(), wolf.position(), 1, 0);
         }
         sound(p, SoundEvents.WOLF_HOWL, 1f, 1f);

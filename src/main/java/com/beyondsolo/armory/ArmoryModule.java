@@ -93,7 +93,7 @@ public final class ArmoryModule {
                 }), 15, sound(set, def.build()), () -> Ingredient.of(repair(set, def.build())),
                 List.of(new ArmorMaterial.Layer(BeyondSolo.id(set.name))), v[4], v[5]));
         List<DeferredItem<SystemArmorItem>> pieces = new ArrayList<>();
-        int durability = 18 + 5 * Math.min(set.tier, 5) + (def.build() == ArmorCatalog.Build.HEAVY ? 4 : 0);
+        int durability = 2 * (18 + 5 * Math.min(set.tier, 5) + (def.build() == ArmorCatalog.Build.HEAVY ? 4 : 0));
         for (ArmorItem.Type type : TYPES) {
             String id = set.name + "_" + switch (type) {
                 case HELMET -> "helm";

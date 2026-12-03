@@ -65,6 +65,8 @@ public final class Icons {
     public static final ResourceLocation GEAR_EARRING = icon("gear_earring");
     public static final ResourceLocation GEAR_RING = icon("gear_ring");
     public static final ResourceLocation GEAR_BRACELET = icon("gear_bracelet");
+    public static final ResourceLocation GEAR_BACK = icon("gear_back");
+    public static final ResourceLocation GEAR_HANDS = icon("gear_hands");
     public static final ResourceLocation STOREFRONT = icon("storefront");
     public static final ResourceLocation CART = icon("cart");
     public static final ResourceLocation TAG = icon("tag");

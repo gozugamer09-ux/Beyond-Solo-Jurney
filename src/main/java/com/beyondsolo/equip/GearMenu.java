@@ -40,13 +40,16 @@ import java.util.Optional;
 
 /**
  * The GEAR page's container: the vanilla inventory's slots (2x2 crafting, armor, inventory, hotbar, off hand), the
- * held weapon, and the six accessory slots, which are the player's own Curios slots. Laid out for
- * {@code client.equip.GearScreen} (the System window, 380 x 236).
+ * held weapon, and the eight Curios places (six for jewelry, the cloak and the gloves), which are the player's own
+ * Curios slots. Laid out for {@code client.equip.GearScreen} (the System window, 380 x 236).
  *
  * <p>Slot order: 0 crafting result, 1-4 crafting grid, 5-8 armor (head to feet), 9-35 inventory, 36-44 hotbar,
  * 45 off hand: the same numbers as vanilla's inventory, so the recipe book and other mods' helpers find them. Then
- * 46-51 the accessories (necklace, earring, earring, ring, ring, bracelet) and 52 the main hand, which is the
- * selected hotbar slot shown a second time beside the armor.</p>
+ * 46-53 the Curios places (necklace, earring, earring, ring, ring, bracelet, cloak, gloves) and 54 the main hand, which
+ * is the selected hotbar slot shown a second time beside the armor.</p>
+ *
+ * <p>The left column is head, cloak, chest, legs, feet, weapon, off hand; the right one necklace, earring, earring,
+ * gloves, ring, ring, bracelet.</p>
  */
 public class GearMenu extends RecipeBookMenu<CraftingInput, CraftingRecipe> {
     public static final int RESULT = 0;
@@ -55,19 +58,24 @@ public class GearMenu extends RecipeBookMenu<CraftingInput, CraftingRecipe> {
     public static final int INV_START = 9, INV_END = 36;
     public static final int HOTBAR_START = 36, HOTBAR_END = 45;
     public static final int OFFHAND = 45;
-    public static final int ACCESSORY_START = 46, ACCESSORY_END = 52;
-    public static final int MAINHAND = 52;
+    public static final int ACCESSORY_START = 46, ACCESSORY_END = 54;
+    public static final int MAINHAND = 54;
 
     // where the slots sit in the window (top-left of the item; its cell is drawn a pixel further out)
-    /** The equipment columns either side of the figure, and the rows they share. */
-    public static final int LEFT_X = 23, RIGHT_X = 167, ROW_Y = 65, ROW_STEP = 21;
+    /** The equipment columns either side of the figure, and the seven rows they share. */
+    public static final int LEFT_X = 23, RIGHT_X = 167, ROW_Y = 63, ROW_STEP = 20;
     public static final int INV_X = 201, INV_Y = 125, HOTBAR_Y = INV_Y + 3 * 18 + 4;
     public static final int GRID_X = 291, GRID_Y = 75, RESULT_X = 349, RESULT_Y = 84;
 
-    /** The accessory slots in order: their Curios slot and index there. */
-    public static final String[] ACCESSORY_SLOTS = {"necklace", "earring", "earring", "ring", "ring", "bracelet"};
-    public static final int[] ACCESSORY_INDEX = {0, 0, 1, 0, 1, 0};
+    /** The Curios places in order: their Curios slot and index there, and where each sits (column, row). */
+    public static final String[] ACCESSORY_SLOTS = {"necklace", "earring", "earring", "ring", "ring", "bracelet", "back", "hands"};
+    public static final int[] ACCESSORY_INDEX = {0, 0, 1, 0, 1, 0, 0, 0};
+    private static final boolean[] ACCESSORY_LEFT = {false, false, false, false, false, false, true, false};
+    private static final int[] ACCESSORY_ROW = {0, 1, 2, 4, 5, 6, 1, 3};
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+    /** The left column's rows for the armor (head to feet), the weapon and the off hand. */
+    private static final int[] ARMOR_ROW = {0, 2, 3, 4};
+    private static final int WEAPON_ROW = 5, OFFHAND_ROW = 6;
 
     private final CraftingContainer craftSlots = new TransientCraftingContainer(this, 2, 2);
     private final ResultContainer resultSlots = new ResultContainer();
@@ -98,24 +106,25 @@ public class GearMenu extends RecipeBookMenu<CraftingInput, CraftingRecipe> {
         for (int r = 0; r < 2; r++) {
             for (int c = 0; c < 2; c++) addSlot(new Slot(craftSlots, c + r * 2, GRID_X + c * 18, GRID_Y + r * 18));
         }
-        for (int k = 0; k < 4; k++) addSlot(new GearArmorSlot(inv, owner, ARMOR[k], 39 - k, LEFT_X, ROW_Y + k * ROW_STEP));
+        for (int k = 0; k < 4; k++) addSlot(new GearArmorSlot(inv, owner, ARMOR[k], 39 - k, LEFT_X, ROW_Y + ARMOR_ROW[k] * ROW_STEP));
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 9; c++) addSlot(new Slot(inv, 9 + c + r * 9, INV_X + c * 18, INV_Y + r * 18));
         }
         for (int c = 0; c < 9; c++) addSlot(new Slot(inv, c, INV_X + c * 18, HOTBAR_Y));
-        addSlot(new HandSlot(inv, 40, EquipmentSlot.OFFHAND, LEFT_X, ROW_Y + 5 * ROW_STEP));
+        addSlot(new HandSlot(inv, 40, EquipmentSlot.OFFHAND, LEFT_X, ROW_Y + OFFHAND_ROW * ROW_STEP));
 
         var curios = CuriosApi.getCuriosInventory(owner);
         for (int i = 0; i < ACCESSORY_SLOTS.length; i++) {
             String id2 = ACCESSORY_SLOTS[i];
             int index = ACCESSORY_INDEX[i];
-            int y = ROW_Y + i * ROW_STEP;
+            int x = ACCESSORY_LEFT[i] ? LEFT_X : RIGHT_X;
+            int y = ROW_Y + ACCESSORY_ROW[i] * ROW_STEP;
             Optional<IDynamicStackHandler> stacks = curios.flatMap(h -> h.getStacksHandler(id2)).map(ICurioStacksHandler::getStacks);
-            if (stacks.isPresent() && index < stacks.get().getSlots()) addSlot(new AccessorySlot(owner, stacks.get(), id2, index, RIGHT_X, y));
-            else addSlot(new MissingSlot(RIGHT_X, y));
+            if (stacks.isPresent() && index < stacks.get().getSlots()) addSlot(new AccessorySlot(owner, stacks.get(), id2, index, x, y));
+            else addSlot(new MissingSlot(x, y));
         }
         // the weapon in hand: the selected hotbar slot, beside the armor
-        addSlot(new HandSlot(inv, weapon, EquipmentSlot.MAINHAND, LEFT_X, ROW_Y + 4 * ROW_STEP));
+        addSlot(new HandSlot(inv, weapon, EquipmentSlot.MAINHAND, LEFT_X, ROW_Y + WEAPON_ROW * ROW_STEP));
     }
 
     /** Opens the GEAR page for a player (closing whatever window they had open). */

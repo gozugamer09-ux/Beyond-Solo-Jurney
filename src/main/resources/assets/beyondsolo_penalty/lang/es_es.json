@@ -3,7 +3,7 @@
   "penalty.beyondsolo.warning": "ADVERTENCIA",
   "penalty.beyondsolo.penalty_quest": "MISIÓN DE CASTIGO",
   "penalty.beyondsolo.warning.failed": "Misión fallida: %s",
-  "penalty.beyondsolo.warning.moved": "Serás trasladado a la Zona de Castigo.",
+  "penalty.beyondsolo.warning.moved": "El Sistema te trasladará a la Zona de Castigo.",
   "penalty.beyondsolo.warning.goal": "Sobrevive: %s",
   "penalty.beyondsolo.reason.unknown": "una misión del Sistema",
   "penalty.beyondsolo.zone": "ZONA DE CASTIGO",
@@ -22,8 +22,8 @@
   "notify.beyondsolo.penalty_served.title": "Castigo cumplido",
   "notify.beyondsolo.penalty_served.body": "Sobreviviste a la Zona de Castigo (%s abatidos). No vuelvas a fallar al Sistema.",
   "notify.beyondsolo.penalty_failed.title": "Castigo fallido",
-  "notify.beyondsolo.penalty_failed.body": "Caíste en la Zona de Castigo. Tu cuerpo no aguanta más: estás agotado y debilitado.",
+  "notify.beyondsolo.penalty_failed.body": "Caíste en la Zona de Castigo. Tu cuerpo no aguanta más: el agotamiento y la debilidad te vencen.",
   "notify.beyondsolo.penalty_owed.title": "Castigo pendiente",
   "notify.beyondsolo.penalty_owed.body": "Tu condena no ha terminado. El Sistema te llevará pronto a la Zona de Castigo.",
-  "quest.beyondsolo.penalty.zone": "Castigo: enviado a la Zona de Castigo"
+  "quest.beyondsolo.penalty.zone": "Castigo: traslado a la Zona de Castigo"
 }

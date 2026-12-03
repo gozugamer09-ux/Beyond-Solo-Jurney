@@ -274,28 +274,70 @@ public final class GearGameTests {
     }
 
     @GameTest(template = ARENA)
+    public static void affinityCoresCoatWeapons(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper);
+        ItemStack sword = new ItemStack(Arsenal.SILVERMOON_RAPIER.get());
+        Infusions.set(sword, SkillElement.WATER);
+        net.minecraft.world.SimpleContainer box = new net.minecraft.world.SimpleContainer(1);
+        box.setItem(0, sword);
+        net.minecraft.world.inventory.Slot slot = new net.minecraft.world.inventory.Slot(box, 0, 0, 0);
+        // a venomous D core right-clicked onto the blade: a coat of nature over its water, the core used up
+        ItemStack venom = com.beyondsolo.crafting.MonsterCoreItem.of(PlayerRank.D, false, com.beyondsolo.enemy.Affinity.VENOM, 2);
+        helper.assertTrue(venom.getItem().overrideStackedOnOther(venom, slot, net.minecraft.world.inventory.ClickAction.SECONDARY, p), "the core went on");
+        Infusions.Coating coat = Infusions.coating(sword);
+        helper.assertTrue(coat != null && coat.element() == SkillElement.NATURE && coat.hits() == Infusions.COAT_HITS[1], "a coat of nature: " + coat);
+        helper.assertTrue(venom.getCount() == 1 && Infusions.striking(sword) == SkillElement.NATURE, "one core spent, the coat strikes over the infusion");
+        // a left click, a plain core or a boss core does nothing
+        helper.assertFalse(venom.getItem().overrideStackedOnOther(venom, slot, net.minecraft.world.inventory.ClickAction.PRIMARY, p), "left click: no");
+        ItemStack plain = com.beyondsolo.crafting.MonsterCoreItem.of(PlayerRank.D, false, com.beyondsolo.enemy.Affinity.NONE, 1);
+        helper.assertFalse(plain.getItem().overrideStackedOnOther(plain, slot, net.minecraft.world.inventory.ClickAction.SECONDARY, p), "a plain core has no element");
+        ItemStack boss = com.beyondsolo.crafting.MonsterCoreItem.of(PlayerRank.D, true, com.beyondsolo.enemy.Affinity.FLAME, 1);
+        helper.assertFalse(boss.getItem().overrideStackedOnOther(boss, slot, net.minecraft.world.inventory.ClickAction.SECONDARY, p), "a boss core is not wasted on it");
+        // the coat wears a hit at a time, and the infusion is back when it is gone
+        p.setItemInHand(InteractionHand.MAIN_HAND, sword);
+        Zombie z = zombie(helper);
+        z.hurt(p.damageSources().playerAttack(p), 4f);
+        helper.assertTrue(Infusions.coating(sword).hits() == Infusions.COAT_HITS[1] - 1, "a blow wears the coat: " + Infusions.coating(sword));
+        for (int i = 0; i < Infusions.COAT_HITS[1]; i++) Infusions.wearCoat(sword);
+        helper.assertTrue(Infusions.coating(sword) == null && Infusions.striking(sword) == SkillElement.WATER, "worn off: water again");
+        // armor takes no coat, and more of the same coat stops at the most a weapon holds
+        helper.assertFalse(Infusions.coat(new ItemStack(ModItems.KNIGHT_HELM.get()), SkillElement.FIRE, 30), "no coat on armor");
+        for (int i = 0; i < 10; i++) Infusions.coat(sword, SkillElement.FIRE, 30);
+        helper.assertTrue(Infusions.coating(sword).hits() == Infusions.MAX_COAT, "capped: " + Infusions.coating(sword));
+        // the core says what it is for
+        helper.assertTrue(com.beyondsolo.crafting.SystemRecipes.usesLine(plain) != null, "a core lists what it crafts");
+        helper.succeed();
+    }
+
+    @GameTest(template = ARENA)
     public static void twoAndFourPieceSetBonuses(GameTestHelper helper) {
         Zombie z = zombie(helper);
         List<? extends net.neoforged.neoforge.registries.DeferredItem<SystemArmorItem>> pieces = GearModule.SET_PIECES.get("stonehide");
         double armor0 = z.getAttributeValue(Attributes.ARMOR);
         z.setItemSlot(EquipmentSlot.HEAD, new ItemStack(pieces.get(0).get()));
         z.setItemSlot(EquipmentSlot.CHEST, new ItemStack(pieces.get(1).get()));
-        helper.runAfterDelay(2, () -> {
-            helper.assertTrue(ArmorSets.pieces(z, BossSets.STONEHIDE) == 2, "two pieces");
-            helper.assertTrue(z.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) >= 0.1 - 1e-6, "2-piece knockback resistance");
-            helper.assertTrue(!ArmorSets.hasPerk(z, "unbroken"), "no perk yet");
-            z.setItemSlot(EquipmentSlot.LEGS, new ItemStack(pieces.get(2).get()));
-            z.setItemSlot(EquipmentSlot.FEET, new ItemStack(pieces.get(3).get()));
-            helper.runAfterDelay(2, () -> {
-                helper.assertTrue(ArmorSets.hasPerk(z, "unbroken"), "four pieces: Unbroken");
-                helper.assertTrue(z.getAttributeValue(Attributes.ARMOR_TOUGHNESS) >= 2 - 1e-6, "4-piece toughness");
-                // Unbroken: a hit that takes it under 30% hardens it
-                z.setHealth(z.getMaxHealth() * 0.35f);
-                z.hurt(z.damageSources().generic(), z.getMaxHealth() * 0.1f);
-                helper.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE), "Unbroken triggered");
-                helper.succeed();
-            });
-        });
+        int t0 = z.tickCount;
+        // bonuses come with the wearer's next tick, which in a full run can come late (a fixed two turns failed 2 of 3 full
+        // runs, never alone): wait for them, and say what the zombie was doing if they never come
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(z.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) >= 0.1 - 1e-6,
+                        "2-piece knockback resistance: " + z.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) + " after "
+                                + (z.tickCount - t0) + " ticks of its own, " + ArmorSets.pieces(z, BossSets.STONEHIDE) + " pieces"))
+                .thenExecute(() -> {
+                    helper.assertTrue(ArmorSets.pieces(z, BossSets.STONEHIDE) == 2, "two pieces");
+                    helper.assertTrue(!ArmorSets.hasPerk(z, "unbroken"), "no perk yet");
+                    z.setItemSlot(EquipmentSlot.LEGS, new ItemStack(pieces.get(2).get()));
+                    z.setItemSlot(EquipmentSlot.FEET, new ItemStack(pieces.get(3).get()));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(z.getAttributeValue(Attributes.ARMOR_TOUGHNESS) >= 2 - 1e-6, "4-piece toughness"))
+                .thenExecute(() -> {
+                    helper.assertTrue(ArmorSets.hasPerk(z, "unbroken"), "four pieces: Unbroken");
+                    // Unbroken: a hit that takes it under 30% hardens it
+                    z.setHealth(z.getMaxHealth() * 0.35f);
+                    z.hurt(z.damageSources().generic(), z.getMaxHealth() * 0.1f);
+                    helper.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE), "Unbroken triggered");
+                })
+                .thenSucceed();
     }
 
     @GameTest(template = ARENA)

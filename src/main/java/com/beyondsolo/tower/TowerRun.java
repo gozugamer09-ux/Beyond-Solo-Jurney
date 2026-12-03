@@ -955,6 +955,14 @@ public final class TowerRun {
             ItemStack stack = new ItemStack(TowerModule.SIGIL_OF_DOMINION.get());
             if (!p.getInventory().add(stack)) p.drop(stack, false);
         }
+        // a piece of the Crimson King's regalia, one not had yet while any is missing
+        com.beyondsolo.equip.Relic piece = com.beyondsolo.equip.Relic.regaliaDrop(d.regalia, r);
+        if (piece != null) {
+            d.regalia |= 1 << java.util.Arrays.asList(com.beyondsolo.equip.Relic.REGALIA).indexOf(piece);
+            ItemStack stack = piece.create(r);
+            com.beyondsolo.equip.Relic.announce(p, stack);
+            if (!p.getInventory().add(stack)) p.drop(stack, false);
+        }
         if (first) SystemAPI.setTitle(p, CONQUEROR_TITLE);
         // the chalice the Elixir of Waking needs
         com.beyondsolo.story.LongSleep.lordFallen(p);

@@ -39,9 +39,9 @@
   "redgate.beyondsolo.banner.turned": "Un portal se ha vuelto rojo",
   "redgate.beyondsolo.banner.turned.sub": "Quien entró está sellado dentro.",
   "redgate.beyondsolo.banner.night": "Cae la noche",
-  "redgate.beyondsolo.banner.night.sub": "Salen de la nieve. Quédate junto al fuego.",
+  "redgate.beyondsolo.banner.night.sub": "Salen de la nieve. Quédate junto a un fuego.",
   "redgate.beyondsolo.banner.dawn": "Amanecer  ·  Día %s",
-  "redgate.beyondsolo.banner.dawn.sub": "Los asaltantes de la noche vuelven a la nieve.",
+  "redgate.beyondsolo.banner.dawn.sub": "Los asaltantes de la noche se hunden de nuevo en la nieve.",
   "redgate.beyondsolo.banner.raid": "Ya vienen",
   "redgate.beyondsolo.banner.raid.sub": "Una oleada surge de la oscuridad.",
   "redgate.beyondsolo.banner.blizzard": "Ventisca",
@@ -56,9 +56,9 @@
   "redgate.beyondsolo.banner.freezing": "Te estás congelando",
   "redgate.beyondsolo.banner.freezing.sub": "Ve junto a un fuego o bajo techo.",
   "redgate.beyondsolo.summary.tag": "Portal Rojo",
-  "redgate.beyondsolo.summary.cleared": "Superado",
+  "redgate.beyondsolo.summary.cleared": "Victoria",
   "redgate.beyondsolo.summary.escaped": "Huida",
-  "redgate.beyondsolo.summary.fallen": "Caído",
+  "redgate.beyondsolo.summary.fallen": "Derrota",
   "redgate.beyondsolo.summary.place": "El Invierno Rojo  ·  portal de rango %s, rango %s dentro",
   "redgate.beyondsolo.summary.days": "Días dentro",
   "redgate.beyondsolo.summary.kills": "Abatidos",
@@ -69,5 +69,5 @@
   "quest.beyondsolo.red_gate.desc": "El portal se volvió rojo a tu espalda y se selló. Derrota a %s para romper su dominio y llévate lo que guardan sus campamentos.",
   "quest_objective.beyondsolo.red_gate_camps": "Toma los campamentos del Invierno Rojo",
   "quest_objective.beyondsolo.red_gate_master": "Derrota a %s",
-  "redgate.beyondsolo.overlay.cleared": "PORTAL ROJO DESPEJADO"
+  "redgate.beyondsolo.overlay.cleared": "PORTAL ROJO COMPLETADO"
 }

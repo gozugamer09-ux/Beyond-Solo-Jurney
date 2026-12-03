@@ -19,6 +19,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.event.entity.living.ArmorHurtEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -31,7 +32,7 @@ import java.util.WeakHashMap;
 /**
  * Keeps the big numbers of {@link Balance} fair where the rest of the game still works in vanilla sizes:
  * <ul>
- *   <li>armour protects by the size of a blow next to the body it lands on ({@link Balance#armorScale});</li>
+ *   <li>armour protects, and wears, by the size of a blow next to the body it lands on ({@link Balance#armorScale});</li>
  *   <li>hazards with no attacker (falls, lava, drowning, traps, storms) and the blows of creatures that are not the
  *       System's are multiplied by the hunter's {@link Balance#legacyScale}, so they keep their old share of health;</li>
  *   <li>flat heals (food, potions, regeneration, most healing skills) are multiplied the same way; {@link Balance#healRaw}
@@ -96,6 +97,22 @@ public final class BalanceHooks {
         if (e instanceof OwnableEntity o && o.getOwnerUUID() != null) return true;
         if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals(BeyondSolo.MOD_ID)) return true;
         return e.getPersistentData().contains(com.beyondsolo.enemy.Enemies.RANK_KEY);
+    }
+
+    /**
+     * Armour wears by the size of a blow next to the body it lands on, as it protects ({@link Balance#armorScale}): a
+     * 400-damage blow on a 1,500-health hunter wears each piece like a 6-damage blow on a 20-health one, at least a
+     * point. Without it a hunter's armour wore out several times faster for every level they grew.
+     */
+    @SubscribeEvent
+    static void onArmorWear(ArmorHurtEvent event) {
+        LivingEntity wearer = event.getEntity();
+        if (wearer.level().isClientSide) return;
+        float scale = Balance.armorScale(wearer);
+        if (scale <= 1.001f) return;
+        for (ArmorHurtEvent.ArmorEntry entry : event.getArmorMap().values()) {
+            if (entry.newDamage > 0) entry.newDamage = Math.max(1, entry.newDamage / scale);
+        }
     }
 
     // ------------------------------------------------------------------ guards and avoids, blow by blow
