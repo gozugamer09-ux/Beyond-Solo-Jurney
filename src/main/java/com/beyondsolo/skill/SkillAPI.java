@@ -313,6 +313,7 @@ public final class SkillAPI {
             // the fatigue bar rises with the blow, not with the next second's update
             if (skill.martial()) SystemAPI.sync(player);
         }
+        com.beyondsolo.equip.RelicPowers.paid(player, mana, fatigue);
         int cooldown = com.beyondsolo.rune.Runes.cooldown(player, skill, level);
         data.startCooldown(skill.path(), now, player.isCreative() ? Math.min(20, cooldown) : cooldown);
         player.swing(InteractionHand.MAIN_HAND, true);

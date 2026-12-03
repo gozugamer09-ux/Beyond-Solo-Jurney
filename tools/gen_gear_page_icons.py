@@ -1,5 +1,5 @@
 """The GEAR page's slot icons: what goes in each empty equipment slot (head, chest, legs, feet, weapon, off hand,
-necklace, earring, ring, bracelet), as signed distance fields like every other System icon (see gen_ui_assets.py).
+necklace, earring, ring, bracelet, cloak, gloves), as signed distance fields like every other System icon (see gen_ui_assets.py).
 
 Drawn here as filled silhouettes on a 256 x 256 view box, so they read at the 9 to 12 px the page draws them.
 Also writes the 16 x 16 icon Curios shows in an empty earring slot (its own screen and others' use it).
@@ -170,10 +170,40 @@ def bracelet():
     return p.mask()
 
 
+def back():
+    p = Pen()
+    # the hood, down on the shoulders
+    p.ellipse(128, 60, 50, 42)
+    # the cloak: shoulders, then flaring to a hem of three points
+    p.poly([(66, 70), (190, 70), (220, 222), (174, 204), (128, 234), (82, 204), (36, 222)])
+    # the hood's opening, two folds and the clasp
+    p.ellipse(128, 66, 26, 24, fill=0)
+    p.line([(96, 118), (80, 196)], 11, fill=0)
+    p.line([(160, 118), (176, 196)], 11, fill=0)
+    p.ellipse(128, 104, 15, 15, fill=0)
+    p.ellipse(128, 104, 9, 9)
+    return p.mask()
+
+
+def hands():
+    p = Pen()
+    # a gauntlet, fingers up: the cuff, the back of the hand, four fingers and the thumb
+    p.rect(70, 170, 186, 238, 14)
+    p.poly([(78, 178), (178, 178), (188, 100), (68, 100)])
+    for x, top in ((86, 46), (114, 26), (142, 30), (170, 56)):
+        p.rect(x - 13, top, x + 13, 118, 13)
+    p.line([(84, 150), (48, 112), (38, 84)], 28)
+    # the cuff's rim and the knuckle line
+    p.rect(70, 180, 186, 190, 3, fill=0)
+    p.line([(74, 104), (182, 104)], 7, fill=0)
+    return p.mask()
+
+
 ICONS = {
     "gear_head": head, "gear_chest": chest, "gear_legs": legs, "gear_feet": feet,
     "gear_weapon": weapon, "gear_offhand": offhand,
     "gear_necklace": necklace, "gear_earring": earring, "gear_ring": ring, "gear_bracelet": bracelet,
+    "gear_back": back, "gear_hands": hands,
 }
 
 
@@ -216,9 +246,9 @@ def main():
             t.paste(tile, (2, 2))
             t.paste(small, (100, 26))
             tiles.append(t)
-        sheet = Image.new("L", (150 * 5, 100 * 2), 20)
+        sheet = Image.new("L", (150 * 6, 100 * 2), 20)
         for i, t in enumerate(tiles):
-            sheet.paste(t, ((i % 5) * 150, (i // 5) * 100))
+            sheet.paste(t, ((i % 6) * 150, (i // 6) * 100))
         sheet.save(out)
 
 

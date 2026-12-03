@@ -60,7 +60,7 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
     private static final float CRAFT_X = 285, CRAFT_W = 83;
 
     /** The equipment slots, down the left column then the right. */
-    private static final int[] EQUIP = {5, 6, 7, 8, GearMenu.MAINHAND, GearMenu.OFFHAND, 46, 47, 48, 49, 50, 51};
+    private static final int[] EQUIP = {5, 52, 6, 7, 8, GearMenu.MAINHAND, GearMenu.OFFHAND, 46, 47, 48, 53, 49, 50, 51};
     /** A dormant window's accent, before the System. */
     private static final int DORMANT = 0xFF8FA3B8;
 
@@ -551,6 +551,8 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
             case "necklace" -> Icons.GEAR_NECKLACE;
             case "earring" -> Icons.GEAR_EARRING;
             case "ring" -> Icons.GEAR_RING;
+            case "back" -> Icons.GEAR_BACK;
+            case "hands" -> Icons.GEAR_HANDS;
             default -> Icons.GEAR_BRACELET;
         };
     }
