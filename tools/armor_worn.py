@@ -877,6 +877,21 @@ def head_bone_mask(w, bp, o):
         bp.paint(fangs, bcol, bk, 1.6, edge=(0.6, 0.3, -0.8, -0.3), ao=1.0)
         bp.shade(face & bp.rows(12, 13) & bp.around(4.0), -1.2)
         bp.shade(face & bp.rows(12, 13) & bp.around(4.0) & (np.mod(bp.ax, 2.0) < 1.0), 0.8)
+    elif kind == "wail":
+        # a long pale face frozen in a scream: tall slanting eye hollows, a gaping mouth, cracks down the cheeks
+        face = bp.front_poly([(-5.5, 3.5), (5.5, 3.5), (6, 10), (3.5, 16), (-3.5, 16), (-6, 10)])
+        t = form(bp, face, "bone", amp=0.6, spec=0) + np.where(bp.ax < 0, 0.3, -0.2)
+        bp.paint(face, bcol, bk, t, edge=(1.2, 0.6, -1.3, -0.6), ao=1.4)
+        eye = bp.front_poly([(-4.5, 5.5), (-1.5, 7), (-1.5, 10.5), (-3.5, 10.5), (-4.5, 8.5)]) | \
+            bp.front_poly([(4.5, 5.5), (1.5, 7), (1.5, 10.5), (3.5, 10.5), (4.5, 8.5)])
+        mouth = bp.front_poly([(-1.5, 11.5), (1.5, 11.5), (2.0, 13.5), (1.5, 15.5), (-1.5, 15.5), (-2.0, 13.5)])
+        bp.paint(eye | mouth, void, "dark", -2.4, edge=(0, 0, 0, 0), ao=0)
+        if w.pal.get("glow"):
+            g = eye & (bp.y == 9) & (np.abs(np.abs(bp.ax) - 2.5) < 0.6)
+            bp.paint(g, w.pal["glow"], "glow", 1.6, edge=(0, 0, 0, 0), ao=0, glow=1.0)
+        crack = face & ~eye & ~mouth & (((np.abs(bp.ax + 3.5 + 0.3 * (bp.y - 11)) < 0.5) & bp.rows(11, 15)) |
+                                        ((np.abs(bp.ax - 4.0 + 0.2 * (bp.y - 4)) < 0.5) & bp.rows(3, 6)))
+        bp.shade(crack, -1.5)
     else:
         if kind == "visage":
             face = bp.front_poly([(-6, 4.5), (6, 4.5), (6, 12), (2.5, 15.5), (-2.5, 15.5), (-6, 12)])
@@ -1519,9 +1534,11 @@ BOOTS = {"plate": boot_plate, "leather": boot_leather, "wraps": boot_wraps, "fur
 
 # ------------------------------------------------------------------------------------------------- extra parts
 
-def X(w, name, part, origin, size, pivot=None, rotation=(0, 0, 0), painter=None, twin=False, slot=None, inflate=0.0, **opts):
-    """Add an extra part. twin: also add its mirror image on the other side of a central part (head, body)."""
-    b = rig.extra(name, part, origin, size, inflate, pivot, rotation, slot=slot)
+def X(w, name, part, origin, size, pivot=None, rotation=(0, 0, 0), painter=None, twin=False, slot=None, inflate=0.0, single=False,
+      **opts):
+    """Add an extra part. twin: also add its mirror image on the other side of a central part (head, body). single: an
+    arm or leg part that stays on the right side only (no mirrored twin on the left)."""
+    b = rig.extra(name, part, origin, size, inflate, pivot, rotation, slot=slot, single=single)
     w.add(b, painter, **opts)
     if twin:
         t = rig.extra(name + "_l", part, (-origin[0] - size[0], origin[1], origin[2]), size, inflate,
@@ -1701,11 +1718,17 @@ def p_snout(w, bp, fur_key="fur", tooth="bone"):
     bp.paint(fang, tc, tk, 1.6, edge=(0.4, 0.2, -0.8, -0.2), ao=0.6)
 
 
-def p_ear(w, bp, fur_key="fur", inner="leather"):
+def p_ear(w, bp, fur_key="fur", inner="leather", point=False):
     p_fur_box(w, bp, fur_key, jag=False)
     ic, ik = w.c(inner, "leather")
     bp.paint(bp.front & bp.rows(2, bp.H) & bp.around(bp.W / 2 - 0.9), ic, ik, -0.6, edge=(0.3, 0.1, -0.6, -0.2), ao=1.0)
-    bp.erase(bp.rows(0, 1) & ~bp.around(1.0) & ~bp.around_back(1.0))
+    if point:
+        # cut to a point at the top (a bat's ear): narrower the higher up
+        half = (bp.W / 2.0) * np.clip((bp.y + 1.0) / (bp.H * 0.55), 0, 1) ** 0.7
+        bp.erase(((bp.front & (np.abs(bp.ax) > half)) | (bp.back & (np.abs(bp.bx) > half)) | (bp.sides & (bp.y < bp.H * 0.35))) & (bp.y < bp.H * 0.55),
+                 top=bp.T(True))
+    else:
+        bp.erase(bp.rows(0, 1) & ~bp.around(1.0) & ~bp.around_back(1.0))
 
 
 def p_crystal(w, bp, key="crystal", glow=0.5):
@@ -1771,7 +1794,7 @@ def p_tasset(w, bp, key="metal", trim="trim", lame=3, kind_=None):
         band(w, bp, bp.H - 1, bp.H, trim)
 
 
-def p_skirt(w, bp, key="cloth", trim="trim", panel=None):
+def p_skirt(w, bp, key="cloth", trim="trim", panel=None, ragged=False):
     col, kind = w.c(key, "cloth")
     m = bp.S(True)
     t = ak.cloth_folds(bp.H, bp.SW, 15, 3.0, 0.9) + vband(bp, m, "cloth") * 0.6
@@ -1782,6 +1805,9 @@ def p_skirt(w, bp, key="cloth", trim="trim", panel=None):
         bp.paint(pn, pc, pk, ak.cloth_folds(bp.H, bp.SW, 17, 3.0, 0.4), edge=(0.7, 0.3, -1.0, -0.4), ao=1.2)
     if trim:
         band(w, bp, bp.H - 2, bp.H, trim)
+    if ragged:
+        cut = bp.rows(bp.H - 4, bp.H) & (np.abs(np.mod(bp.sx + 0.5, 5.0) - 2.5) < (bp.y - (bp.H - 4)) * 0.7)
+        bp.erase(cut, bottom=bp.T(True))
 
 
 def p_collar(w, bp, key="trim", inner=None, fur_=False):
@@ -1925,6 +1951,17 @@ def ex_horns(w, key="bone", style="bull", size=1.0):
         X(w, "horn1", "head", (-1.25, -3, -1.25), (2.5, 3, 2.5), (-3.5, -9, -1), (-10, 0, -12), _ex("horn"), twin=True, key=key)
         X(w, "horn2", "head", (-1, -3, -1), (2, 3, 2), (-4.2, -11.8, -0.4), (-22, 0, -18), _ex("horn"), twin=True, key=key)
         X(w, "horn3", "head", (-0.75, -2.5, -0.75), (1.5, 2.5, 1.5), (-5.0, -14.2, 0.6), (-35, 0, -22), _ex("horn"), twin=True, key=key, tip=True)
+    elif style == "forward":
+        # a charging bull's: thick out from the temples, then sweeping forward past the face, the tips turning up
+        X(w, "horn1", "head", (-2.5 * s, -1.5, -1.5), (2.5 * s, 3, 3), (-4.75, -6.0, -1.0), (0, -35, 0), _ex("horn"), twin=True, key=key)
+        X(w, "horn2", "head", (-1.25, -1.25, -4.5 * s), (2.5, 2.5, 4.5 * s), (-6.6 * s, -6.0, -2.4), (0, -10, 0), _ex("horn"), twin=True,
+          key=key)
+        X(w, "horn3", "head", (-0.75, -0.75, -3.0), (1.5, 1.5, 3.0), (-5.85 * s, -6.0, -2.4 - 4.4 * s), (-50, -15, 0), _ex("horn"), twin=True,
+          key=key, tip=True)
+    elif style == "imp":
+        # small horns from the brow, curling up and back
+        X(w, "horn1", "head", (-0.75, -2, -0.75), (1.5, 2, 1.5), (-2.5 * s, -8.75, -2.75), (-28, 0, -12), _ex("horn"), twin=True, key=key)
+        X(w, "horn2", "head", (-0.5, -2, -0.5), (1, 2, 1), (-2.9 * s, -10.5, -1.85), (-70, 0, -14), _ex("horn"), twin=True, key=key, tip=True)
 
 
 def ex_wings(w, key="trim", key2=None, membrane=False, size=1.0):
@@ -1946,9 +1983,11 @@ def ex_wolf(w, fur_key="fur", tooth="bone", inner="leather"):
       fur_key=fur_key, inner=inner)
 
 
-def ex_ears(w, fur_key="fur", inner="leather"):
-    X(w, "ear", "head", (-1.25, -3.5, -0.75), (2.5, 3.5, 1.5), (-3.25, -9, 0.5), (-8, 0, -12), _ex("ear"), twin=True,
-      fur_key=fur_key, inner=inner)
+def ex_ears(w, fur_key="fur", inner="leather", size=1.0, point=False, spread=-12):
+    """Two ears on top of the head (size 1.6 with point: a bat's great pointed ears)."""
+    ww, hh = round(2.5 * size * 2) / 2, round(3.5 * size * 2) / 2
+    X(w, "ear", "head", (-ww / 2, -hh, -0.5 if size > 1.2 else -0.75), (ww, hh, 1 if size > 1.2 else 1.5), (-3.25, -8.75, 0.5),
+      (-8, 0, spread), _ex("ear"), twin=True, fur_key=fur_key, inner=inner, point=point)
 
 
 def ex_halo(w, key="glow"):
@@ -1965,6 +2004,14 @@ def ex_crystals(w, key="crystal", n=3, where="head"):
         for k, (x, y, z, rx, ry, rz) in enumerate(spots):
             X(w, "cry%d" % k, "head", (-1, -3.5 if k == 1 else -2.5, -1), (2, 3.5 if k == 1 else 2.5, 2), (x, y, z), (rx, ry, rz),
               _ex("crystal"), key=key)
+    elif where == "back":
+        # shards along the spine and shoulder blades, leaning up and back
+        spots = [(0, 1.0, 0, 3.5), (-2.5, 3.0, -25, 3.0), (2.5, 3.0, 25, 3.0), (0, 5.5, 0, 2.5), (-1.5, 8.0, -20, 2.0)][:n]
+        for k, (x, y, rz, h) in enumerate(spots):
+            X(w, "bcry%d" % k, "body", (-1, -h, -1), (2, h, 2), (x, y, 3.4), (-40, 0, rz), _ex("crystal"), key=key)
+    elif where == "shoulders":
+        X(w, "pcry", "right_arm", (-1, -3.5, -1), (2, 3.5, 2), (-2.5, -3.0, 0), (0, 0, 22), _ex("crystal"), key=key)
+        X(w, "pcry2", "right_arm", (-0.75, -2.5, -0.75), (1.5, 2.5, 1.5), (-2.0, -3.0, -1.6), (-18, 0, 30), _ex("crystal"), key=key)
     else:
         X(w, "pcry", "right_arm", (-1, -3.5, -1), (2, 3.5, 2), (-2.5, -3.5, 0), (0, 0, 20), _ex("crystal"), key=key)
 
@@ -1983,9 +2030,9 @@ def ex_tassets(w, key="metal", trim="trim", length=5, kind_=None):
       kind_=kind_)
 
 
-def ex_skirt(w, key="cloth", trim="trim", length=9, panel=None):
+def ex_skirt(w, key="cloth", trim="trim", length=9, panel=None, ragged=False):
     X(w, "skirt", "right_leg", (-2.75, -0.5, -2.75), (5.5, length, 5.5), slot="legs", painter=_ex("skirt"), key=key, trim=trim,
-      panel=panel)
+      panel=panel, ragged=ragged)
 
 
 def ex_knee(w, key="metal"):
@@ -2286,3 +2333,1034 @@ EXTRAS = dict(spider_legs=ex_spider_legs, wizard_hat=ex_wizard_hat, scarf=ex_sca
               knee=ex_knee, toes=ex_toes, boot_cuff=ex_boot_cuff, boot_spikes=ex_boot_spikes, heel_wings=ex_heel_wings,
               cloak=ex_cloak, gloves=ex_gloves, capelet=ex_capelet, neck_scarf=ex_neck_scarf, bracers=ex_bracers,
               hand_wraps=ex_hand_wraps)
+
+
+# ================================================================================================= creature sets
+# The sets made from the gate creatures and bosses: each has a shape of its own (a boar's head, a mantis's scythes, a
+# crab's claw, a war banner...), so no two read as the same armor in another colour.
+
+def body_hide(w, bp, o):
+    """A brute's harness of hide: rough leather patched with a second hide, fur over the shoulders (fur_key), a strap
+    across the chest from the right shoulder, iron or bone plates on top (plates: "pair" on the breast, "boss" one round
+    plate in the middle, None), a broad studded belt with a skull buckle, hide flaps below it, a fang necklace
+    (necklace: its key)."""
+    key = o.get("leather", "leather")
+    leather(w, bp, bp.S(True), key, seed=33, extra=convex(bp, bp.S(True), False, 0.4))
+    fk = o.get("fur_key")
+    body_top(w, bp, fk or key, 0.4)
+    k2 = o.get("patch_key", "leather2" if w.has("leather2") else key)
+    th = w.pal.get("thread") or "d8c49a"
+    for pts, back in (([(-7, 15), (-2.5, 14.5), (-3, 19), (-7.5, 19.5)], False), ([(3, 6), (7, 6.5), (6.5, 10.5), (2.5, 10)], True),
+                      ([(-14.5, 8), (-10, 8.5), (-10, 12.5), (-14.5, 12)], False)):
+        pm = bp.back_poly(pts) if back else bp.front_poly(pts)
+        leather(w, bp, pm, k2, seed=35, edge=(0.8, 0.4, -1.1, -0.5), ao=1.3)
+        stitches(bp, pm & ~ak.shrink(pm, 1), th, "cloth", 2)
+    sk = o.get("strap_key", "leather2" if w.has("leather2") else key)
+    bal = bp.S()
+    for k in range(24):
+        bal |= (np.abs(bp.ax - (-7.5 + k * 0.62)) < 1.5) & (bp.y == k) & ~bp.back
+        bal |= (np.abs(bp.bx - (7.5 - k * 0.62)) < 1.5) & (bp.y == k) & bp.back
+    by = o.get("belt_y", 15)
+    leather(w, bp, bal & bp.rows(0, by), sk, seed=39, edge=(0.9, 0.5, -1.2, -0.6))
+    tc, tk = w.c(o.get("trim", "trim"))
+    plates = o.get("plates", "pair")
+    mk = o.get("plate_key", "metal")
+    if plates == "pair":
+        for sx in (-1, 1):
+            pm = bp.front_poly([(sx * 1.0, 3.5), (sx * 7.5, 2.5), (sx * 7.5, 9.5), (sx * 1.0, 10.5)])
+            plate(w, bp, pm, mk, extra=np.where(bp.y == 3, 0.5, 0), edge=EDGE.get(w.c(mk)[1]), ao=1.4)
+            rivets(w, bp, [(sx * 2.0, 4.5), (sx * 6.5, 3.5), (sx * 2.0, 9), (sx * 6.5, 8.5)], tc, tk)
+    elif plates == "boss":
+        pm = bp.front & ((bp.ax ** 2 + (bp.y + 0.5 - 8.0) ** 2) <= 22)
+        d = np.hypot(bp.ax + 1.0, bp.y + 0.5 - 6.5)
+        plate(w, bp, pm, mk, extra=np.clip(1.2 - 0.35 * d, -0.6, 1.2), edge=EDGE.get(w.c(mk)[1]), ao=1.6)
+        bp.shade(pm & (np.abs(bp.ax) < 1.01) & (np.abs(bp.y + 0.5 - 8.0) < 1.01), 1.6)
+        rivets(w, bp, [(-3.5, 6), (3.5, 6), (-3.5, 10), (3.5, 10), (0, 4), (0, 12)], tc, tk)
+    # fur over the shoulders, its lower edge ragged
+    if fk:
+        depth = 3 + np.floor(ak.hash01(bp.sx, 0, 41) * 3.0)
+        fur(w, bp, bp.y < depth, fk)
+    band(w, bp, by, by + 3, o.get("belt_key", sk), pattern="studs")
+    bc, bk = w.c(o.get("buckle_key", "bone" if w.has("bone") else "trim"))
+    stamp(bp, "skull", 0, by - 1, bc, bk, 0.5)
+    below = bp.rows(by + 3, 24)
+    flap = below & ((np.floor((bp.ax + 24) / 4.0).astype(int) % 2) == 0)
+    leather(w, bp, flap, k2, seed=37, extra=np.where(bp.y == by + 3, 0.6, 0), edge=(0.9, 0.4, -1.2, -0.5), ao=1.3)
+    bp.shade(below & ~flap, -0.9)
+    if o.get("necklace"):
+        nc, nk = w.c(o["necklace"])
+        cord = bp.S()
+        fangs = bp.S()
+        for xx in np.arange(-6.0, 6.01, 0.5):
+            yy = 2.0 + 2.6 * (1 - (xx / 6.0) ** 2)
+            cord |= (np.abs(bp.ax - xx) < 0.5) & (np.abs(bp.y + 0.5 - yy) < 0.6) & bp.front
+        for xx in (-4.5, -1.5, 1.5, 4.5):
+            yy = 2.0 + 2.6 * (1 - (xx / 6.0) ** 2)
+            fangs |= (np.abs(bp.ax - xx) < 0.5) & bp.rows(int(yy) + 1, int(yy) + (4 if abs(xx) < 2 else 3)) & bp.front
+        bp.paint(cord, th, "cloth", -0.2, edge=(0, 0, 0, 0), ao=0.8)
+        bp.paint(fangs, nc, nk, np.where(bp.ax < 0, 1.2, 0.4), edge=(0.6, 0.3, -0.9, -0.4), ao=1.2)
+    if o.get("emblem"):
+        emblem(w, bp, o["emblem"], o.get("emblem_y", 4), o.get("emblem_key", "trim"), face="back", glow=o.get("emblem_glow", 0.0))
+    plate_finish(w, bp, {k: v for k, v in o.items() if k != "etch"}, bp.S(True) & ~bp.rows(by, by + 3), 7)
+
+
+def arm_hide(w, bp, o):
+    """A brute's arm: a fur (or hide) cap on the shoulder, the upper arm left bare (bare) or wrapped in hide, an iron
+    ring above the elbow, a thick leather bracer banded with iron (plate_key) from the elbow to the wrist."""
+    key = o.get("leather", "leather")
+    fk = o.get("fur_key")
+    if not o.get("bare", True):
+        leather(w, bp, bp.rows(0, 14), key, seed=55)
+    cap = bp.rows(0, 5) & ~(bp.inner & bp.rows(2, 24))
+    if fk:
+        fur(w, bp, cap & (bp.y < 3 + np.floor(ak.hash01(bp.sx, 2, 43) * 3.0)), fk)
+    else:
+        leather(w, bp, cap, key, seed=57, extra=lames(bp, cap, 3) * 0.5)
+    arm_top(w, bp, fk or key, 0.5)
+    band(w, bp, 8, 10, o.get("ring_key", o.get("plate_key", "trim")))
+    bk = o.get("bracer_key", "leather2" if w.has("leather2") else key)
+    br = bp.rows(12, 22)
+    leather(w, bp, br, bk, seed=59, extra=np.where(bp.y == 12, 0.6, 0))
+    mk = o.get("plate_key")
+    if mk:
+        for yy in (13, 19):
+            band(w, bp, yy, yy + 2, mk, pattern="studs")
+        pl = bp.outer & bp.rows(15, 19)
+        plate(w, bp, pl, mk, ridge=False, extra=np.where(bp.y == 15, 0.6, 0), edge=EDGE.get(w.c(mk)[1]), ao=1.3)
+    band(w, bp, 22, 24, o.get("cuff_key", key))
+
+
+def segs(bp, mask, height, y0=0, curve=1.0):
+    """Overlapping plates like lames, but every plate bows down at the middle of both the front and the back."""
+    t = np.zeros(mask.shape, np.float32)
+    cf = np.cos(2 * np.pi * bp.ax / bp.SW)
+    cb = np.cos(2 * np.pi * bp.bx / bp.SW)
+    bow = curve * np.maximum(cf, cb)
+    k = np.floor(bp.y - y0 - bow + 1000 * height).astype(int) % int(height)
+    t = np.where(k == 0, 1.2, np.where(k == 1, 0.45, np.where(k == height - 1, -1.4, np.where(k == height - 2, -0.45, 0.0))))
+    idx = np.floor((bp.y - y0 - bow) / height).astype(int)
+    return t * mask, idx
+
+
+def shell_paint(w, bp, mask, key, height=4, y0=0, curve=1.0, stripe=None, glow=0.0):
+    """Paint a shell of plates (insect, crab, scales of ice); stripe: every other plate in that key's colour."""
+    col, kind = w.c(key)
+    st, idx = segs(bp, mask, height, y0, curve)
+    gloss = "metal" if kind in ("scale", "bone", "dark") else kind
+    t = form(bp, mask, gloss, amp=0.8, vert=0.3, spec=0.7) * 0.7 + st
+    if kind in ("stone", "crystal"):
+        t = t + material_tone(w, bp, mask, kind)
+    if stripe:
+        odd = mask & (idx % 2 == 1)
+        bp.paint(mask & ~odd, col, kind, t, edge=EDGE.get(kind), glow=glow)
+        sc, sk = w.c(stripe)
+        bp.paint(odd, sc, sk, t, edge=EDGE.get(sk), glow=glow)
+    else:
+        bp.paint(mask, col, kind, t, edge=EDGE.get(kind), glow=glow)
+
+
+def body_chitin(w, bp, o):
+    """An insect's or a crab's shell over the chest: plates of seg rows that bow down at the middle, a keel down the
+    front, the soft under layer showing in a seam down each side and at the waist (waist: rows), stripes (a wasp's
+    bands, in the stripe key's colour), glowing seams (glow_seams)."""
+    under_layer(w, bp, o.get("under", "leather"), o.get("under_key"))
+    key = o.get("shell", "scale")
+    wrap = o.get("wrap", 11.5)
+    seg = o.get("seg", 4)
+    bw = o.get("back_wrap", wrap)
+    shell = bp.front_poly([(-wrap, 0), (wrap, 0), (wrap, 24), (-wrap, 24)]) | bp.back_poly([(-bw, 0), (bw, 0), (bw, 24), (-bw, 24)])
+    wy = o.get("waist")
+    if wy:
+        shell &= ~bp.rows(*wy)
+    shell_paint(w, bp, shell, key, seg, o.get("seg_y", 1), o.get("curve", 1.2), o.get("stripe"))
+    body_top(w, bp, key, 0.6)
+    if o.get("keel", True):
+        bp.shade(shell & bp.front & (np.abs(bp.ax + 0.5) < 0.5), 1.0)
+        bp.shade(shell & bp.front & (np.abs(bp.ax - 0.5) < 0.5), -0.6)
+    col, kind = w.c(o.get("collar_key", key))
+    bp.paint(bp.rows(0, 2), col, kind, np.where(bp.y == 0, 1.2, -0.6), edge=EDGE.get(kind))
+    if o.get("glow_seams") and w.has("glow"):
+        st, idx = segs(bp, shell, seg, o.get("seg_y", 1), o.get("curve", 1.2))
+        seam = shell & (st < -1.0) & bp.front & bp.around(5.0)
+        glow_line(w, bp, seam, "glow", 0.8)
+    if o.get("emblem"):
+        emblem(w, bp, o["emblem"], o.get("emblem_y", 5), o.get("emblem_key", "trim"), glow=o.get("emblem_glow", 0.0))
+    if o.get("belt"):
+        band(w, bp, o.get("belt_y", 15), o.get("belt_y", 15) + 2, o["belt"])
+    plate_finish(w, bp, {k: v for k, v in o.items() if k != "etch"}, shell, 9)
+
+
+def arm_chitin(w, bp, o):
+    """A shelled arm: plates over the shoulder and down the outside and front, the under layer on the inner side and at
+    the elbow joint, a forearm shell of plates to the wrist."""
+    under_layer(w, bp, o.get("under", "leather"), o.get("under_key"))
+    key = o.get("shell", "scale")
+    up = bp.rows(0, 11) & ~(bp.inner & bp.rows(3, 24))
+    shell_paint(w, bp, up, key, o.get("seg", 4), 0, -0.8, o.get("stripe"))
+    arm_top(w, bp, key, 0.7)
+    fore = bp.rows(12, 22) & ~bp.inner
+    shell_paint(w, bp, fore, key, 5, 12, -0.6)
+    bp.shade(bp.rows(11, 12), -1.0)
+    band(w, bp, 22, 24, o.get("cuff_key", key))
+
+
+def leg_chitin(w, bp, o):
+    """A shelled leg: thigh plates on the front and outside, a knee joint, shin plates; the under layer behind."""
+    under_layer(w, bp, o.get("under", "leather"), o.get("under_key"))
+    key = o.get("shell", "scale")
+    thigh = bp.rows(0, 10) & ~bp.inner
+    shell_paint(w, bp, thigh, key, 5, 0, 0.6, o.get("stripe"))
+    knee = bp.rows(10, 13) & bp.around(4.5)
+    plate(w, bp, knee, key, extra=np.where(bp.y == 10, 0.7, 0), edge=EDGE.get(w.c(key)[1]), ao=1.5)
+    shin = bp.rows(13, 24) & (bp.front | bp.outer)
+    shell_paint(w, bp, shin, key, 4, 13, 0.4)
+
+
+BODIES.update(hide=body_hide, chitin=body_chitin)
+ARMS.update(hide=arm_hide, chitin=arm_chitin)
+LEGS.update(chitin=leg_chitin)
+WAISTS.update(chitin=waist_leather, hide=waist_leather)
+
+
+# --- the creature sets' extra parts
+
+def p_pole(w, bp, key="leather", band_key="trim"):
+    """A wooden pole: grain along it, iron bands every so often."""
+    col, kind = w.c(key, "leather")
+    m = bp.S(True)
+    t = np.where(bp.ax < 0, 0.6, -0.5) + np.where(ak.hash01(bp.sx, (bp.y // 3).astype(int), 61) > 0.8, -0.6, 0)
+    bp.paint(m, col, kind, t, top=bp.T(True), top_tone=0.6, bottom=bp.T(True), bottom_tone=-1.2, edge=(0.6, 0.3, -0.8, -0.4))
+    if band_key:
+        for y in range(4, bp.H - 2, 12):
+            band(w, bp, y, y + 1, band_key)
+
+
+def p_flag(w, bp, key="cloth", trim="trim", emblem_=None, emblem_key=None, glow=0.0):
+    """A war banner's flag: cloth hanging in folds, a trim at the top where it is sewn round the crossbar, an emblem on
+    both faces, the bottom torn into tails."""
+    p_cloth_box(w, bp, key, None, None, None, 3.0, hem=False)
+    if trim:
+        band(w, bp, 0, 2, trim)
+        band(w, bp, 2, bp.H - 3, trim, where=(bp.front | bp.back) & ((bp.lx == 0) | (bp.lx == bp.W - 1)))
+    if emblem_:
+        ec, ek = w.c(emblem_key or trim or key)
+        stamp(bp, emblem_, 0, 4, ec, ek, 0.6, glow, 1, "front")
+        stamp(bp, emblem_, 0, 4, ec, ek, 0.6, glow, 1, "back")
+    cut = bp.rows(bp.H - 4, bp.H) & (np.abs(np.mod(bp.lx + 0.5, 4.0) - 2.0) < (bp.y - (bp.H - 4)) * 0.55)
+    bp.erase(cut, bottom=bp.T(True))
+
+
+def ex_banner(w, key="cloth", trim="trim", pole="leather", emblem_=None, emblem_key=None, glow=0.0, height=26):
+    """A war banner on a pole strapped to the back (on the left shoulder blade), rising well above the head, its flag
+    hanging from a crossbar towards the right."""
+    X(w, "pole", "body", (-0.5, -height, -0.5), (1, height, 1), (2.75, 10.5, 3.9), painter=_ex("pole"), key=pole)
+    X(w, "poletip", "body", (-0.5, -2.5, -0.5), (1, 2.5, 1), (2.75, 10.5 - height, 3.9), painter=_ex("spike"), key=trim)
+    X(w, "crossbar", "body", (-6.5, -0.5, -0.5), (7, 1, 1), (2.75, 12.0 - height, 3.9), painter=_ex("pole"), key=pole, band_key=None)
+    X(w, "flag", "body", (-6, 0, -0.25), (6, 9, 0.5), (2.5, 12.5 - height, 3.9), painter=_ex("flag"), key=key, trim=trim,
+      emblem_=emblem_, emblem_key=emblem_key, glow=glow)
+
+
+def p_strips(w, bp, key="leather", trim="trim", studs=None, kind_="leather"):
+    """A skirt of hanging strips (pteruges, a grass skirt): strips three pixels wide with gaps between them below the
+    waist band, a stud or a bead near each strip's end."""
+    m = bp.S(True)
+    if kind_ == "cloth":
+        cloth(w, bp, m, key, seed=63, period=3.0)
+    elif kind_ == "fur":
+        fur(w, bp, m, key, seed=65)
+    else:
+        leather(w, bp, m, key, seed=67, extra=np.where(np.mod(bp.sx, 4) == 0, 0.5, 0))
+    gap = (np.mod(bp.sx, 4) == 3) & bp.rows(2, bp.H)
+    jag = bp.rows(bp.H - 1, bp.H) & (ak.hash01(bp.sx // 4, 0, 71) > 0.5)
+    bp.erase(gap | jag, top=bp.T(True), bottom=bp.T(True))
+    if trim:
+        band(w, bp, 0, 2, trim)
+    if studs:
+        sc, sk = w.c(studs)
+        st = (np.mod(bp.sx, 4) == 1) & (bp.y == bp.H - 3)
+        bp.paint(st, sc, sk, 1.4, edge=(0.6, 0.3, -1.4, -0.8), ao=1.4)
+
+
+def ex_kilt(w, key="leather", trim="trim", length=6, studs=None, kind_="leather"):
+    X(w, "kilt", "right_leg", (-2.75, -0.5, -2.75), (5.5, length, 5.5), slot="legs", painter=_ex("strips"), key=key, trim=trim,
+      studs=studs, kind_=kind_)
+
+
+def p_boar_snout(w, bp, fur_key="fur", tooth="bone", nose="leather2"):
+    """A boar's snout: bristly hide, a flat round nose with two nostrils at the front, a dark mouth line below."""
+    p_fur_box(w, bp, fur_key, jag=False)
+    nc, nk = w.c(nose, "leather")
+    disc = bp.front & ((bp.ax ** 2) / max(1.0, (bp.W / 2.0 - 0.5) ** 2) + ((bp.y + 0.5 - bp.H * 0.45) ** 2) / max(1.0, (bp.H * 0.42) ** 2) <= 1)
+    bp.paint(disc, nc, nk, np.where(bp.y < bp.H * 0.3, 0.9, 0.0) + np.where(bp.ax < 0, 0.3, -0.2), edge=(0.8, 0.4, -1.0, -0.5), ao=1.2)
+    nostrils = disc & (np.abs(np.abs(bp.ax) - 1.5) < 0.6) & (np.abs(bp.y + 0.5 - bp.H * 0.5) < 1.0)
+    bp.paint(nostrils, "1a1214", "dark", -1.6, edge=(0, 0, 0, 0), ao=0)
+    bp.shade((bp.sides | bp.front) & (bp.y == bp.H - 1) & ~disc, -1.4)
+    bp.erase(bp.front & bp.rows(0, 1) & ~bp.around(bp.W / 2.0 - 1.5))
+
+
+def ex_boar(w, fur_key="fur", tooth="bone", nose="leather2"):
+    """A boar's head worn over the brow: the snout jutting forward, tusks curling up from its sides, short ears and a
+    bristling crest of fur along the crown."""
+    X(w, "snout", "head", (-3.0, 0, -5.0), (6, 4.0, 5.0), (0, -9.5, -4.0), (14, 0, 0), _ex("boar_snout"), fur_key=fur_key,
+      tooth=tooth, nose=nose)
+    X(w, "tusk", "head", (-0.75, -3.5, -0.75), (1.5, 3.5, 1.5), (-2.9, -4.6, -7.4), (-24, 0, 26), _ex("horn"), twin=True, key=tooth, tip=True)
+    X(w, "ear", "head", (-2.5, -1.0, -0.5), (2.5, 2.0, 1), (-4.25, -8.25, -1.5), (0, 10, 28), _ex("ear"), twin=True, fur_key=fur_key,
+      inner=nose)
+    X(w, "bristle", "head", (-0.75, -2.0, -4.0), (1.5, 2.0, 9.5), (0, -8.75, -0.5), (4, 0, 0), _ex("plume"), key=fur_key)
+
+
+def p_hoof(w, bp, key="dark", sole=None):
+    """A cloven hoof over the front of the foot: dark horn, lit along its top, split down the middle."""
+    col, kind = w.c(key)
+    m = bp.S(True)
+    t = form(bp, m, kind, amp=0.8, spec=0.6) + np.where(bp.y == 0, 0.9, 0) + np.where(np.mod(bp.y, 2) == 1, -0.25, 0)
+    bp.paint(m, col, kind, t, top=bp.T(True), top_tone=dome(bp, bp.D * 0.3, bp.W * 0.35, 0.3, 1.0),
+             bottom=bp.T(True), bottom_tone=-1.8, edge=EDGE.get(kind, EDGE["metal"]))
+    split = bp.front & (np.abs(bp.ax) < 0.6) & bp.rows(1, bp.H)
+    bp.paint(split, "120c0e", "dark", -1.8, edge=(0, 0, 0, 0), ao=0)
+    bp.erase(bp.front & (np.abs(bp.ax) < 0.6) & bp.rows(bp.H - 1, bp.H))
+
+
+def ex_hooves(w, key="dark", long=2.0):
+    X(w, "toe", "right_leg", (-2.25, 9.75, -2.9 - long), (4.5, 3.25, long), slot="feet", painter=_ex("hoof"), key=key)
+
+
+def p_blade(w, bp, key="scale", edge_key=None, glow=False):
+    """A scythe blade on a thin box (its big faces are the box's sides): broad at its root (the bottom), narrowing to a
+    point that hooks back at the top, the cutting edge along the front toothed, a ridge along the spine."""
+    col, kind = w.c(key)
+    D, H = max(1, bp.D), bp.H
+    side = bp.outer | bp.inner
+    r = np.where(bp.outer, 1.0 - (bp.lx + 0.5) / D, (bp.lx + 0.5) / D)     # 0 at the front edge, 1 at the back
+    v = (bp.y + 0.5) / H                                                    # 0 at the tip, 1 at the root
+    width = 0.14 + 0.86 * v ** 1.25
+    cut = side & (r < 1.0 - width)
+    teeth = side & ~cut & (r < 1.0 - width + 0.16) & (np.mod(bp.y, 4) == 0) & (v > 0.3)
+    m = bp.S(True) & ~cut
+    t = np.where(side, 0.8 - 1.2 * r, 0.0) + np.where(bp.outer, 0.3, -0.2) + 0.5 * (1 - v)
+    bp.paint(m, col, kind, t, top=bp.T(True), top_tone=1.2, bottom=bp.T(True), bottom_tone=-1.2, edge=EDGE.get(kind, EDGE["metal"]))
+    ek = edge_key or key
+    ec, ekk = w.c(ek)
+    edge_ = side & ~cut & (r < 1.0 - width + 0.2)
+    bp.paint(edge_, ec, ekk, 1.5, edge=(0.8, 0.4, -0.8, -0.4), ao=0.5, glow=0.7 if glow else 0.0)
+    bp.erase(teeth | cut | (bp.front & (width < 0.92)))
+
+
+def ex_arm_blades(w, key="scale", edge_key=None, glow=False, length=13.0, width=3.5, lean=-14):
+    """A mantis's scythe beside each forearm, its flat to the front: broad at the wrist, its toothed edge outwards,
+    narrowing up past the elbow to a point that leans out from the shoulder."""
+    X(w, "scythe", "right_arm", (-0.25, -length, -width / 2), (0.5, length, width), (-4.15 - width / 2, 9.5, 0), (0, 90, lean),
+      _ex("blade"), key=key, edge_key=edge_key, glow=glow)
+
+
+def p_eye(w, bp, key="gem", glow=0.8):
+    """A compound eye: a glossy dome of tiny facets, a white glint at its top front."""
+    col, kind = w.c(key)
+    m = bp.S(True)
+    fac = (np.mod(bp.sx + (bp.y.astype(int) % 2) * 2, 4) == 0) & (np.mod(bp.y, 2) == 0)
+    t = np.where(fac, 0.6, -0.2) + np.where(bp.y < bp.H / 2, 0.3, -0.6) + np.where(bp.front & (bp.ax < 0), 0.3, 0)
+    bp.paint(m, col, "crystal", t, top=bp.T(True), top_tone=1.0, bottom=bp.T(True), bottom_tone=-1.0, edge=(0.8, 0.4, -0.8, -0.4), glow=glow)
+    gl = bp.front & (bp.y == 1) & (np.abs(bp.ax + bp.W / 4.0) < 0.6)
+    bp.paint(gl, "ffffff", "glow", 2.4, edge=(0, 0, 0, 0), ao=0, glow=1.0)
+    corner = (bp.front | bp.back) & ((bp.y == 0) | (bp.y == bp.H - 1)) & ((bp.lx == 0) | (bp.lx == bp.W - 1))
+    corner |= bp.sides & ((bp.y == 0) | (bp.y == bp.H - 1)) & ((bp.lx == 0) | (bp.lx == bp.D - 1))
+    bp.erase(corner)
+
+
+def ex_compound_eyes(w, key="gem", glow=0.8, size=3.0):
+    """Two great compound eyes bulging from the helm's upper front corners."""
+    s = size
+    X(w, "ceye", "head", (-s / 2, -s / 2, -1.0), (s, s, 2.0), (-3.75, -6.25, -4.5), (0, 24, 0), _ex("eye"), twin=True, key=key, glow=glow)
+
+
+def ex_antennae(w, key="scale", length=5.0):
+    """Two feelers from the brow: up and out, then sweeping back."""
+    X(w, "ant1", "head", (-0.25, -length, -0.25), (0.5, length, 0.5), (-1.25, -8.75, -4.25), (-10, 0, -18), _ex("leg_seg"), twin=True, key=key)
+    a = math.radians(18)
+    tip = (-1.25 - length * math.sin(a), -8.75 - length * math.cos(a) * math.cos(math.radians(10)), -4.25 + length * math.sin(math.radians(10)))
+    X(w, "ant2", "head", (-0.25, -length, -0.25), (0.5, length, 0.5), tip, (-62, 0, -26), _ex("leg_seg"), twin=True, key=key)
+
+
+def p_wingcase(w, bp, key="scale", vein=None):
+    """A folded wing case lying on the back: a long glossy leaf, a rib along its middle and a few veins off it, its
+    tip rounded."""
+    col, kind = w.c(key)
+    m = bp.S(True)
+    u = (bp.lx + 0.5) / max(1, bp.W)
+    v = (bp.y + 0.5) / bp.H
+    round_ = (bp.front | bp.back) & (v > 0.78) & ((u - 0.5) ** 2 * 4 + ((v - 0.78) / 0.22) ** 2 > 1.0)
+    t = 0.7 * (1 - v) - 0.3 + np.where(bp.back & (u < 0.4), 0.4, 0) + np.where(bp.back & (u > 0.75), -0.4, 0)
+    bp.paint(m & ~round_, col, kind, t, top=bp.T(True), top_tone=0.8, bottom=bp.T(True), bottom_tone=-1.0, edge=EDGE.get(kind, EDGE["metal"]))
+    vc, vk = w.c(vein or "trim")
+    rib = (bp.back | bp.front) & (np.abs(u - 0.45 - 0.1 * v) < 0.07) & (v < 0.9)
+    veins = (bp.back | bp.front) & (np.abs(np.mod(bp.y + bp.lx * 0.8, 6.0) - 3.0) < 0.5) & (u > 0.5) & (v > 0.1) & (v < 0.85)
+    bp.paint(rib | veins, vc, vk, 0.6, edge=(0.4, 0.2, -0.4, -0.2), ao=0.4)
+    bp.erase(round_, bottom=bp.T(True))
+
+
+def ex_wing_covers(w, key="scale", vein=None, length=15):
+    """Two folded wing cases lying side by side down the back, from the shoulders to below the waist."""
+    X(w, "wcase", "body", (-4.0, 0, 0), (4.0, length, 0.5), (0, 0.25, 3.15), (5, 0, 3), _ex("wingcase"), twin=True, key=key, vein=vein)
+
+
+def ex_single_pauldron(w, **o):
+    """One great pauldron on the right shoulder only, the left left bare (single parts are not mirrored)."""
+    before = len(w.extras[1])
+    ex_pauldrons(w, **o)
+    for b in w.extras[1][before:]:
+        b.single = True
+
+
+PAINTERS.update(pole=p_pole, flag=p_flag, strips=p_strips, boar_snout=p_boar_snout, hoof=p_hoof, blade=p_blade, eye=p_eye,
+                wingcase=p_wingcase)
+EXTRAS.update(banner=ex_banner, kilt=ex_kilt, boar=ex_boar, hooves=ex_hooves, arm_blades=ex_arm_blades,
+              compound_eyes=ex_compound_eyes, antennae=ex_antennae, wing_covers=ex_wing_covers, single_pauldron=ex_single_pauldron)
+
+
+def head_carapace(w, bp, o):
+    """An insect's head: a smooth closed shell (its eyes are extra parts), plates over the back of the head, a ridge
+    down the crown, the face narrowing in a V of a second colour (face_key) to the mouthparts at the chin: two hooked
+    jaws (mandibles) round a dark mouth; stripes: bands of the stripe key across the back (a wasp's)."""
+    key = o.get("shell", "scale")
+    col, kind = w.c(key)
+    m = bp.S(True)
+    back = m & ~bp.front & bp.rows(5, 16)
+    st, idx = segs(bp, back, 4, 5, 0.6)
+    t = form(bp, m, "metal", amp=0.8, spec=0.8) * 0.8 + st * 0.8
+    bp.paint(m, col, kind, t, top=bp.T(True), top_tone=top_form(bp, "metal", cy=0.75))
+    head_rim_bottom(w, bp, key)
+    if o.get("stripe"):
+        sc, sk = w.c(o["stripe"])
+        bp.paint(back & (idx % 2 == 1), sc, sk, t, edge=EDGE.get(sk))
+    face = bp.front_poly([(-8, 3), (8, 3), (8, 6), (3, 15.5), (-3, 15.5), (-8, 6)])
+    fc, fk = w.c(o.get("face_key", key))
+    bp.paint(face, fc, fk, form(bp, face, "metal", amp=0.6, spec=0.6) + np.where(bp.y == 3, 0.8, 0), edge=EDGE.get(fk), ao=1.3)
+    bp.shade(face & bp.around(0.6) & bp.rows(4, 12), 0.9)
+    void = w.c("dark")[0] if w.has("dark") else "100e16"
+    mouth = bp.front_poly([(-1.5, 12.5), (1.5, 12.5), (1, 16), (-1, 16)])
+    bp.paint(mouth, void, "dark", -2.0, edge=(0, 0, 0, 0), ao=0)
+    if o.get("mandibles", True):
+        mk, mkk = w.c(o.get("jaw_key", "trim"))
+        jaw = bp.front_poly([(-4.5, 11), (-2.5, 11.5), (-1.0, 14.5), (-0.5, 16), (-2.5, 15), (-4, 13)])
+        jaw |= bp.front_poly([(4.5, 11), (2.5, 11.5), (1.0, 14.5), (0.5, 16), (2.5, 15), (4, 13)])
+        bp.paint(jaw, mk, mkk, np.where(bp.y < 13, 0.8, -0.2) + np.where(bp.ax < 0, 0.3, -0.2), edge=(0.9, 0.4, -1.1, -0.5), ao=1.4)
+    ridge = (bp.around(1.01) | bp.around_back(1.01)) & bp.rows(0, 4)
+    rc, rk = w.c(o.get("ridge_key", key))
+    bp.paint(ridge, rc, rk, np.where(bp.ax < 0, 1.1, -0.3), top=np.abs(bp.tx + 0.5 - bp.W / 2) < 1.01,
+             top_tone=np.where(bp.tx < bp.W / 2, 1.6, 0.3), edge=(1.0, 0.6, -1.0, -0.8))
+
+
+def boot_chitin(w, bp, o):
+    """A shelled shin and foot: plates down the front and outside, the under layer behind, a sole."""
+    top = o.get("top", 11)
+    key = o.get("shell", "scale")
+    under_layer(w, bp, o.get("under", "leather"), o.get("under_key", "leather"), rows=(top, 24))
+    shin = bp.rows(top, 22) & ~bp.inner
+    shell_paint(w, bp, shin, key, 4, top, 0.4, o.get("stripe"))
+    band(w, bp, top, top + 1, o.get("trim", key))
+    boot_sole(w, bp, o.get("sole", "leather2" if w.has("leather2") else "leather"))
+
+
+HEADS.update(carapace=head_carapace)
+BOOTS.update(chitin=boot_chitin)
+
+
+def head_cap(w, bp, o):
+    """A cap over the crown, its flaps down over the ears (flaps), the face open: leather (or cloth), stitched, with a
+    band round it where goggles' strap sits (band key)."""
+    key = o.get("cloth", "leather")
+    col, kind = w.c(key)
+    rows = o.get("rows", 6)
+    cap = bp.rows(0, rows)
+    if o.get("flaps", True):
+        cap |= bp.sides & bp.rows(rows, 13) & (np.abs(np.abs(bp.ax) - 16.0) < 4.5)
+        cap |= bp.back & bp.rows(rows, 10)
+    if kind in ("leather", "fur"):
+        leather(w, bp, cap, key, seed=69, extra=np.where(bp.y == 0, 0.4, 0))
+    else:
+        cloth(w, bp, cap, key, seed=69, period=4.0)
+    bp.paint(None, col, kind, top=bp.T(True), top_tone=top_form(bp, kind, cy=0.75, amp=0.7))
+    th = w.pal.get("thread") or "d8c49a"
+    stitches(bp, (bp.around(0.6) | bp.around_back(0.6)) & bp.rows(0, rows), th, "cloth", 2)
+    stitches(bp, cap & ~ak.shrink(cap, 1) & (bp.y > 1), th, "cloth", 3)
+    if o.get("band"):
+        band(w, bp, rows - 2, rows, o["band"], where=bp.S(True))
+    if o.get("fur_rim"):
+        fur(w, bp, bp.rows(rows - 1, rows + 1) & bp.front, o["fur_rim"])
+
+
+def p_lens(w, bp, key="glow", rim="trim"):
+    """A goggle's eyepiece: a metal rim round a round glass lens with a glint."""
+    rc, rk = w.c(rim)
+    paint_box_metal(w, bp, rim)
+    gc, gk = w.c(key)
+    lens = bp.front & ~((bp.y == 0) | (bp.y == bp.H - 1) | (bp.lx == 0) | (bp.lx == bp.W - 1))
+    bp.paint(lens, gc, "crystal", np.where((bp.y == 1) & (bp.lx == 1), 2.4, np.where(bp.y < bp.H / 2, 0.6, -0.4)),
+             edge=(0, 0, 0, 0), ao=0.6, glow=0.5)
+    corner = (bp.front | bp.back) & ((bp.y == 0) | (bp.y == bp.H - 1)) & ((bp.lx == 0) | (bp.lx == bp.W - 1))
+    bp.erase(corner)
+
+
+def ex_goggles(w, key="glow", rim="trim", y=-6.5):
+    """Goggles pushed up on the brow: two round eyepieces (their strap is the cap's band)."""
+    X(w, "goggle", "head", (-1.25, -1.25, -0.75), (2.5, 2.5, 1.5), (-2.0, y, -5.1), painter=_ex("lens"), twin=True, key=key, rim=rim)
+
+
+def p_lid(w, bp, key="metal", trim=None):
+    """A round metal lid (a pot lid for a shoulder guard): a disc seen from above, beaten and dented, a raised ring."""
+    col, kind = w.c(key)
+    r = np.hypot(bp.tx + 0.5 - bp.W / 2.0, bp.ty + 0.5 - bp.D / 2.0) / (bp.W / 2.0)
+    disc = r <= 1.0
+    dents = ak.hash01((bp.tx // 2).astype(int), (bp.ty // 2).astype(int), 73) > 0.8
+    tt = 0.9 - 0.9 * r + np.where((bp.tx < bp.W / 2) & (bp.ty > bp.D / 2), 0.5, 0) + np.where(np.abs(r - 0.62) < 0.08, -1.0, 0)
+    tt = tt + np.where(np.abs(r - 0.55) < 0.07, 0.9, 0) + np.where(dents, -0.6, 0)
+    side = (np.abs(bp.lx + 0.5 - bp.fw / 2.0) < bp.fw * 0.36)
+    bp.paint(side, col, kind, np.where(bp.ax < 0, 0.4, -0.6), top=disc, top_tone=tt, bottom=disc, bottom_tone=-1.6,
+             edge=EDGE.get(kind, EDGE["metal"]))
+    if trim:
+        tc, tk = w.c(trim)
+        bp.paint(None, tc, tk, top=disc & (r > 0.86), top_tone=np.where(bp.tx < bp.W / 2, 1.0, -0.2), edge=(0, 0, 0, 0))
+
+
+def ex_pot_lid(w, key="metal", trim=None, knob="trim"):
+    """A pot lid tied on as a guard for the right shoulder only, its knob still on."""
+    X(w, "potlid", "right_arm", (-3.0, -0.5, -3.0), (6, 1, 6), (-4.6, 0.5, -0.3), (35, 0, -88), _ex("lid"), single=True, key=key, trim=trim)
+    X(w, "lidknob", "right_arm", (-0.75, -1.5, -0.75), (1.5, 1, 1.5), (-4.6, 0.5, -0.3), (35, 0, -88), _ex("metal"), single=True, key=knob)
+
+
+def ex_arm_membrane(w, key="leather", bone="bone", length=11, width=4.5):
+    """A bat's wing skin hanging from the back of each arm, from the shoulder to the wrist, its trailing edge
+    scalloped."""
+    X(w, "membrane", "right_arm", (-0.25, 0, 0), (0.5, length, width), (-3.9, -2.0, 2.6), (0, -62, 0), _ex("feathers"), key=key,
+      key2=bone, membrane=True)
+
+
+def p_snake_head(w, bp, key="scale", belly="bone", eye="glow", pattern=None, snout=True):
+    """A great snake's head worn over the brow: scales over the top with a chain of dark diamonds (pattern key) down
+    it, pale belly scales along the jaw and underneath, slit eyes glowing at its sides, nostrils at the front, the
+    mouth line along the jaw."""
+    col, kind = w.c(key)
+    bc, bk = w.c(belly)
+    m = bp.S(True)
+    jaw = bp.rows(int(bp.H * 0.6), bp.H) & ~bp.back
+    t = ak.scale_tone(bp.H, bp.SW, 3) * 0.8 + np.where(bp.ax < 0, 0.4, -0.3) + np.where(bp.y == 0, 0.6, 0)
+    tt = ak.scale_tone(bp.D, bp.W, 3) * 0.7 + np.where(bp.tx < bp.W / 2, 0.5, -0.1) + np.where(bp.ty > bp.D * 0.75, 0.3, 0)
+    bp.paint(m & ~jaw, col, kind, t, top=bp.T(True), top_tone=tt, edge=EDGE.get(kind, EDGE["scale"]))
+    bp.paint(jaw, bc, bk, np.where(np.mod(bp.sx, 2) == 0, 0.4, -0.2) - 0.2, edge=(0.6, 0.3, -1.0, -0.4), ao=1.2)
+    bp.paint(None, bc, bk, bottom=bp.T(True), bottom_tone=np.where(np.mod(bp.ty, 2) == 0, 0.3, -0.5) - 0.6, edge=(0, 0, 0, 0))
+    bp.shade(jaw & (bp.y == int(bp.H * 0.6)), -1.6)
+    if pattern:
+        pc, pk = w.c(pattern)
+        dia = (np.abs(bp.tx + 0.5 - bp.W / 2.0) + np.abs(np.mod(bp.ty, 6.0) - 3.0)) < 2.6
+        bp.paint(None, pc, pk, top=dia & (bp.ty < bp.D - 3), top_tone=-0.2, edge=(0, 0, 0, 0))
+    if snout:
+        nos = bp.front & (bp.y == 1) & (np.abs(np.abs(bp.ax) - 1.5) < 0.6)
+        bp.paint(nos, "0c0a08", "dark", -1.6, edge=(0, 0, 0, 0), ao=0)
+
+
+def ex_snake_head(w, key="scale", belly="bone", eye="glow", fang="bone", pattern=None):
+    """A snake's head over the brow like a hood's peak, the wearer's face in its jaws: the broad skull over the crown,
+    the snout lower and narrower over the brow, glowing eyes bulging at the sides, two long fangs hanging in front."""
+    X(w, "snakeskull", "head", (-4.0, 0, -4.5), (8, 3.0, 7.0), (0, -11.25, 1.5), (6, 0, 0), _ex("snake_head"), key=key, belly=belly,
+      eye=eye, pattern=pattern, snout=False)
+    X(w, "snakesnout", "head", (-2.75, 0, -5.5), (5.5, 2.5, 5.5), (0, -10.6, -2.6), (14, 0, 0), _ex("snake_head"), key=key, belly=belly,
+      eye=eye, pattern=pattern)
+    X(w, "snakeeye", "head", (-0.75, -0.75, -0.75), (1.5, 1.5, 1.5), (-4.0, -10.4, -2.2), painter=_ex("eye"), twin=True, key=eye, glow=1.0)
+    X(w, "fang", "head", (-0.25, 0, -0.25), (0.5, 2.5, 0.5), (-1.6, -8.3, -7.4), (-8, 0, 0), _ex("horn"), twin=True, key=fang, tip=True)
+
+
+def body_scalecoat(w, bp, o):
+    """A coat of small scales (a snake's skin): scales all round, a belly of broad pale plates down the front, a
+    dark diamond pattern down the back (diamonds key), a sash at the waist."""
+    under_layer(w, bp, o.get("under", "cloth"), o.get("under_key"))
+    key = o.get("scale_key", "scale")
+    scales(w, bp, bp.S(True), key, size=o.get("size", 3))
+    body_top(w, bp, key, 0.5)
+    if o.get("diamonds"):
+        dc, dk = w.c(o["diamonds"])
+        dm = (bp.back & ((np.abs(bp.bx) + np.abs(np.mod(bp.y + 2, 8.0) - 4.0)) < 3.6)) | \
+             (bp.sides & ((np.abs(np.abs(bp.ax) - 12.0) + np.abs(np.mod(bp.y + 6, 8.0) - 4.0)) < 2.6))
+        bp.paint(dm, dc, dk, ak.scale_tone(bp.H, bp.SW, 3) * 0.6, edge=(0, 0, 0, 0), ao=0.4)
+    belly = bp.front & bp.around(o.get("belly_w", 4.5)) & bp.rows(1, 24)
+    shell_paint(w, bp, belly, o.get("belly_key", "bone"), 2, 1, 0.5)
+    sy = o.get("sash_y", 15)
+    sk = o.get("sash_key", "cloth2" if w.has("cloth2") else "leather")
+    sc, skk = w.c(sk, "cloth")
+    bp.paint(bp.rows(sy, sy + 3), sc, skk, np.where(bp.y == sy, 0.8, np.where(bp.y == sy + 2, -0.8, 0)) +
+             ak.cloth_folds(bp.H, bp.SW, 5, 3, 0.4, 0.6), edge=(0.9, 0.4, -1.1, -0.5), ao=1.2)
+    knot = bp.front_poly([(4, sy - 0.5), (7, sy - 0.5), (6.5, sy + 7), (5.5, sy + 8), (4.5, sy + 7)])
+    bp.paint(knot, sc, skk, np.where(bp.y > sy + 3, -0.4, 0.6), edge=(0.9, 0.5, -1.1, -0.6), ao=1.3)
+    col, kind = w.c(o.get("collar_key", key))
+    bp.paint(bp.rows(0, 2), col, kind, np.where(bp.y == 0, 1.2, -0.6), edge=EDGE.get(kind))
+
+
+def arm_scalecoat(w, bp, o):
+    """A scaled sleeve to the elbow, the forearm bound in wraps (wraps key) or a scale bracer."""
+    key = o.get("scale_key", "scale")
+    under_layer(w, bp, o.get("under", "cloth"), o.get("under_key"))
+    scales(w, bp, bp.rows(0, 13), key, size=o.get("size", 3))
+    arm_top(w, bp, key, 0.6)
+    if o.get("wraps"):
+        wc, wk = w.c(o["wraps"], "cloth")
+        wr = bp.rows(13, 22)
+        bp.paint(wr, wc, wk, np.where(((bp.sx + bp.y.astype(int)) % 4) == 0, 0.8, np.where(((bp.sx + bp.y.astype(int)) % 4) == 3, -0.8, 0)),
+                 edge=(0.6, 0.3, -1.0, -0.4), ao=1.0)
+    else:
+        shell_paint(w, bp, bp.rows(13, 22) & ~bp.inner, key, 3, 13, -0.5)
+    band(w, bp, 22, 24, o.get("cuff_key", key))
+
+
+def ex_ice_claws(w, key="crystal", length=4.0):
+    """Three long ice blades from each hand's knuckles."""
+    for i, x in enumerate((-2.4, -1.1, 0.2)):
+        X(w, "iclaw%d" % i, "right_arm", (-0.3, 0, -0.3), (0.6, length, 0.6), (x, 9.6, -1.6), (-22, 0, 0), _ex("crystal"), key=key)
+
+
+BODIES.update(scalecoat=body_scalecoat)
+ARMS.update(scalecoat=arm_scalecoat)
+WAISTS.update(scalecoat=waist_leather)
+HEADS.update(cap=head_cap)
+PAINTERS.update(lens=p_lens, lid=p_lid, snake_head=p_snake_head)
+EXTRAS.update(goggles=ex_goggles, pot_lid=ex_pot_lid, arm_membrane=ex_arm_membrane, snake_head=ex_snake_head, ice_claws=ex_ice_claws)
+
+
+def chain(w, name, part, start, links, painter, **opts):
+    """A chain of boxes, each standing up (-y) from the end of the one before and leaning back by its own angle
+    (degrees about x): a drooping hood's tail, a tail, a lure's stalk. links: [(width, length, angle)]."""
+    p = start
+    for k, (wd, ln, ang) in enumerate(links):
+        X(w, "%s%d" % (name, k + 1), part, (-wd / 2.0, -ln, -wd / 2.0), (wd, ln, wd), p, (ang, 0, 0), painter, **opts)
+        r = math.radians(ang)
+        p = (p[0], p[1] - ln * math.cos(r), p[2] - ln * math.sin(r))
+    return p
+
+
+def ex_tail(w, key="leather", tip="trim"):
+    """An imp's tail from the small of the back: out and down, then curling up, ending in a spade."""
+    end = chain(w, "tail", "body", (0, 11.0, 2.6), [(1.5, 3.5, -120), (1.0, 3.5, -70), (1.0, 3.0, -35)], _ex("leg_seg"), key=key)
+    X(w, "tailtip", "body", (-1.5, -2.5, -0.25), (3, 2.5, 0.5), end, (-30, 0, 0), _ex("spade"), key=tip)
+
+
+def p_spade(w, bp, key="trim"):
+    """A spade-shaped barb (a tail's tip): a pointed heart cut from a flat box."""
+    col, kind = w.c(key)
+    u = (bp.lx + 0.5) / max(1, bp.W) - 0.5
+    v = (bp.y + 0.5) / bp.H
+    keep = (bp.front | bp.back) & (np.abs(u) * 2 <= np.clip(1.0 - v, 0, 1) * 1.6) & ~((v > 0.75) & (np.abs(u) > 0.12))
+    m = bp.S(True)
+    bp.paint(m, col, kind, np.where(u < 0, 0.7, -0.3) + 0.6 * (1 - v), edge=EDGE.get(kind, EDGE["metal"]))
+    bp.erase(((bp.front | bp.back) & ~keep) | (bp.sides & (bp.y < bp.H * 0.4)), top=bp.T(True))
+
+
+def p_bell(w, bp, key="crystal", glow_key="glow", hem=True):
+    """A jellyfish's bell of light: pale and glassy, brighter towards the crown, glowing ribs running down it, a
+    frilled hem; hollow underneath."""
+    col, kind = w.c(key)
+    gc, gk = w.c(glow_key)
+    m = bp.S(True)
+    v = (bp.y + 0.5) / bp.H
+    t = 0.9 - 1.1 * v + np.where(bp.ax < 0, 0.3, -0.1) + np.where(np.mod(bp.sx, 2) == 0, 0.15, -0.15)
+    u = (bp.tx + 0.5) / bp.W - 0.5
+    ww = (bp.ty + 0.5) / bp.D - 0.5
+    rr = np.hypot(u, ww)
+    tt = 1.2 - 1.6 * rr + np.where((u < 0) & (ww > 0), 0.3, 0)
+    bp.paint(m, col, kind, t, top=bp.T(True), top_tone=tt, edge=(1.2, 0.6, -0.8, -0.4), glow=0.25)
+    ribs = (np.mod(bp.sx, 5) == 2) & bp.rows(1, bp.H - 1)
+    bp.paint(ribs, gc, "glow", 1.0, edge=(0, 0, 0, 0), ao=0, glow=0.9)
+    spokes = (np.abs(np.arctan2(ww, u) * 8 / np.pi % 2 - 1) < 0.18) & (rr > 0.12)
+    bp.paint(None, gc, "glow", top=spokes, top_tone=1.0, edge=(0, 0, 0, 0), glow=0.9)
+    if hem:
+        bp.paint(bp.rows(bp.H - 2, bp.H - 1), gc, "glow", 0.6, edge=(0, 0, 0, 0), ao=0, glow=0.7)
+        bp.erase(bp.rows(bp.H - 1, bp.H) & (np.mod(bp.sx, 2) == 0))
+    inner = (bp.tx >= 1) & (bp.tx < bp.W - 1) & (bp.ty >= 1) & (bp.ty < bp.D - 1)
+    bp.erase(bottom=inner)
+
+
+def ex_bell(w, key="crystal", glow_key="glow"):
+    """A great glowing bell over the head like a jellyfish's, its rim at the brow, a smaller dome on its crown."""
+    X(w, "bell", "head", (-5.75, -4.5, -5.75), (11.5, 4.5, 11.5), (0, -8.25, 0), painter=_ex("bell"), key=key, glow_key=glow_key)
+    X(w, "bellcap", "head", (-4.0, -2.0, -4.0), (8, 2, 8), (0, -12.75, 0), painter=_ex("bell"), key=key, glow_key=glow_key, hem=False)
+
+
+def p_thread(w, bp, key="glow"):
+    """A glowing thread: light beads along it."""
+    col, kind = w.c(key)
+    t = np.where(np.mod(bp.y, 4) == 0, 1.4, 0.2)
+    bp.paint(bp.S(True), col, "glow", t, top=bp.T(True), top_tone=0.8, bottom=bp.T(True), bottom_tone=0.8, edge=(0, 0, 0, 0), ao=0, glow=1.0)
+
+
+def ex_tendrils(w, key="glow"):
+    """Stinging threads trailing from the shoulders and down the back, to the knees."""
+    for k, (x, z, ln, rx, rz) in enumerate(((-4.6, 2.0, 15, 6, 4), (-2.4, 3.3, 18, 9, 2), (0.2, 3.4, 20, 7, 0), (2.6, 3.3, 17, 10, -3),
+                                            (4.6, 2.2, 14, 5, -5))):
+        X(w, "tendril%d" % k, "body", (-0.25, 0, -0.25), (0.5, ln, 0.5), (x, -0.5, z), (rx, 0, rz), _ex("thread"), key=key)
+
+
+def ex_liripipe(w, key="cloth", length=1.0):
+    """A hood's long tail: from the crown it droops back over the head and falls down the back."""
+    L = length
+    chain(w, "liri", "head", (0, -8.75, 1.5), [(5.5, 3.0 * L, -40), (4.0, 3.5 * L, -95), (3.0, 4.5 * L, -150), (2.0, 4.0 * L, -172)],
+          _ex("cloth"), key=key, hem=False, fold=3.0)
+
+
+def p_tatters(w, bp, key="cloth", glow_key=None):
+    """A long torn sleeve or shroud: cloth falling in folds, ripped into long ragged tails at its end, a few holes."""
+    p_cloth_box(w, bp, key, None, None, None, 3.0, hem=False)
+    deep = bp.H * 0.55
+    cut = (bp.y > bp.H - deep) & (np.abs(np.mod(bp.sx + 0.5, 4.0) - 2.0) < (bp.y - (bp.H - deep)) / deep * 2.2)
+    holes = (ak.hash01(bp.sx // 2, (bp.y // 2).astype(int), 91) > 0.93) & bp.rows(2, bp.H - 3)
+    bp.erase(cut | holes, bottom=bp.T(True))
+    if glow_key and w.has(glow_key):
+        glow_line(w, bp, (bp.y == bp.H - deep) & (np.mod(bp.sx, 3) == 0), glow_key, 0.5)
+
+
+def ex_tatters(w, key="cloth", glow_key=None, length=9):
+    """Long torn sleeves hanging from the forearms past the hands."""
+    X(w, "tatter", "right_arm", (-2.5, 0, -0.25), (5, length, 0.5), (-1.0, 3.5, 2.7), (10, 0, 0), _ex("tatters"), key=key, glow_key=glow_key)
+
+
+def p_fin(w, bp, key="scale", spine="bone", glow=False):
+    """A fish's fin on a thin box (its big faces are the box's sides): a webbed membrane between bony rays, the free
+    edge scalloped between the rays' tips."""
+    col, kind = w.c(key)
+    D, H = max(1, bp.D), bp.H
+    side = bp.outer | bp.inner
+    r = np.where(bp.outer, 1.0 - (bp.lx + 0.5) / D, (bp.lx + 0.5) / D)
+    v = (bp.y + 0.5) / H
+    ray = np.mod(r * D, 3.0) < 1.0
+    edge = 0.12 + 0.3 * np.abs(np.mod(r * D, 3.0) - 1.5) / 1.5
+    cut = side & (v < edge) & ~ray
+    m = bp.S(True) & ~cut
+    t = 0.5 * v - 0.2 + np.where(ray, 0.6, -0.3)
+    bp.paint(m, col, kind, t, top=bp.T(True), top_tone=0.6, bottom=bp.T(True), bottom_tone=-1.0, edge=(0.8, 0.4, -0.8, -0.4),
+             glow=0.3 if glow else 0.0)
+    sc, sk = w.c(spine)
+    bp.paint(side & ray & ~cut, sc, sk, 0.8 - 0.6 * v, edge=(0.4, 0.2, -0.4, -0.2), ao=0.4)
+    bp.erase(cut, top=bp.T(True))
+
+
+def ex_fin_crest(w, key="scale", spine="bone", tall=4.0):
+    """A fish's fin standing along the crown of the helm, from the brow to the nape."""
+    X(w, "fincrest", "head", (-0.25, -tall, -5.0), (0.5, tall, 10), (0, -8.75, 0), (6, 0, 0), _ex("fin"), key=key, spine=spine)
+
+
+def ex_arm_fins(w, key="scale", spine="bone"):
+    """A fin along the outside of each forearm, sweeping back."""
+    X(w, "armfin", "right_arm", (-0.25, -4.0, 0), (0.5, 4.0, 4.0), (-4.2, 8.5, -0.5), (35, 0, 0), _ex("fin"), key=key, spine=spine)
+
+
+def ex_calf_fins(w, key="scale", spine="bone"):
+    X(w, "calffin", "right_leg", (-0.25, -3.5, 0), (0.5, 3.5, 3.5), (-3.0, 7.5, 0.0), (35, 0, 0), _ex("fin"), slot="feet", key=key, spine=spine)
+
+
+def ex_lure(w, key="leather", bulb="glow"):
+    """An angler's lure: a stalk rising from the brow and arching forward, a glowing bulb hanging at its end."""
+    end = chain(w, "lure", "head", (0, -8.75, -3.5), [(0.5, 3.5, 18), (0.5, 3.0, 62), (0.5, 2.0, 128)], _ex("leg_seg"), key=key)
+    X(w, "lurebulb", "head", (-0.9, -0.4, -0.9), (1.8, 1.8, 1.8), end, painter=_ex("eye"), key=bulb, glow=1.0)
+
+
+def p_shell(w, bp, key="bone", rib=None):
+    """A scallop shell (a pauldron): ribs fanning out across it, each lit along one side, the lower edge scalloped
+    where the ribs end."""
+    col, kind = w.c(key)
+    m = bp.S(True)
+    ribs = np.mod(bp.sx, 3)
+    t = np.where(ribs == 0, 0.9, np.where(ribs == 1, 0.1, -0.7)) + np.interp((bp.y + 0.5) / bp.H, [0, 1], [0.5, -0.5])
+    u = (bp.tx + 0.5) / bp.W
+    ww = (bp.ty + 0.5) / bp.D
+    ang = np.arctan2(ww - 0.5, u - 1.05)
+    tt = np.where(np.mod(ang * 9 / np.pi, 1.0) < 0.35, 0.9, -0.2) + 0.6 * (1 - u)
+    bp.paint(m, col, kind, t, top=bp.T(True), top_tone=tt, bottom=bp.T(True), bottom_tone=-1.6, edge=EDGE.get(kind, EDGE["bone"]))
+    bp.erase(bp.rows(bp.H - 1, bp.H) & (ribs == 2))
+    if rib:
+        rc, rk = w.c(rib)
+        bp.paint(bp.rows(0, bp.H - 1) & (ribs == 0) & ~bp.inner, rc, rk, 0.6, edge=(0, 0, 0, 0), ao=0.3)
+
+
+def ex_shell_pauldrons(w, key="bone", rib=None, size=1.0, tilt=-12):
+    s = size
+    sz = (round(6.5 * s * 2) / 2, round(4.0 * s * 2) / 2, round(7.5 * s * 2) / 2)
+    X(w, "pauldron", "right_arm", (1.75 - sz[0], -3.25, -sz[2] / 2), sz, (0, -2, 0), (0, 0, tilt), _ex("shell"), key=key, rib=rib)
+
+
+def p_rock_shell(w, bp, key="stone", spike=None, hollow=False):
+    """A crab's rocky shell: knobbly stone, domed on top, a dark rim, a row of spines along its front edge."""
+    col, kind = w.c(key)
+    m = bp.S(True)
+    knobs = ak.hash01(bp.sx // 2, (bp.y // 2).astype(int), 97)
+    t = form(bp, m, kind, amp=0.6, spec=0) + np.where(knobs > 0.75, 0.6, np.where(knobs < 0.2, -0.5, 0)) + np.where(bp.y == bp.H - 1, -0.9, 0)
+    tk = ak.hash01((bp.tx // 2).astype(int), (bp.ty // 2).astype(int), 99)
+    tt = top_form(bp, kind, amp=0.9, cy=0.6) + np.where(tk > 0.75, 0.5, np.where(tk < 0.2, -0.5, 0))
+    bp.paint(m, col, kind, t, top=bp.T(True), top_tone=tt, bottom=bp.T(True), bottom_tone=-2.0, edge=EDGE.get(kind, EDGE["stone"]))
+    if spike:
+        sc, sk = w.c(spike)
+        sp = bp.front & (bp.y < 2) & (np.mod(bp.lx, 3) == 1)
+        bp.paint(sp, sc, sk, 1.2, edge=(0.6, 0.3, -0.8, -0.4), ao=1.0)
+        bp.paint(None, sc, sk, top=(bp.ty > bp.D - 2) & (np.mod(bp.tx, 3) == 1), top_tone=1.4, edge=(0, 0, 0, 0))
+    if hollow:
+        inner = (bp.tx >= 1) & (bp.tx < bp.W - 1) & (bp.ty >= 1) & (bp.ty < bp.D - 1)
+        bp.erase(bottom=inner)
+
+
+def ex_crab_shell(w, key="stone", spike="trim"):
+    """A crab's shell worn over the head like a broad helm, overhanging the brow and the sides."""
+    X(w, "crabshell", "head", (-6.0, -2.5, -7.0), (12, 2.5, 11.5), (0, -8.5, 0.5), (6, 0, 0), _ex("rock_shell"), key=key, spike=spike)
+
+
+def ex_eye_stalks(w, key="stone", eye="glow"):
+    """A crab's eyes on stalks rising from the front of the shell."""
+    X(w, "stalk", "head", (-0.4, -3.0, -0.4), (0.8, 3.0, 0.8), (-2.5, -10.75, -5.25), (-10, 0, -10), _ex("leg_seg"), twin=True, key=key)
+    X(w, "stalkeye", "head", (-0.8, -1.4, -0.8), (1.6, 1.6, 1.6), (-3.0, -13.4, -4.75), painter=_ex("eye"), twin=True, key=eye, glow=0.7)
+
+
+def p_claw(w, bp, key="stone", tooth="bone"):
+    """A crab claw's finger: knobbly shell, teeth along its inner (back) edge, its tip dark."""
+    p_rock_shell(w, bp, key)
+    tc, tk = w.c(tooth)
+    teeth = bp.back & (np.mod(bp.y, 2) == 0) & (bp.y > 1)
+    bp.paint(teeth, tc, tk, 1.0, edge=(0.4, 0.2, -0.6, -0.3), ao=0.8)
+    bp.shade(bp.rows(bp.H - 2, bp.H), -0.8)
+
+
+def ex_claw(w, key="stone", tooth="bone", spike="trim"):
+    """One giant crab claw over the right forearm and hand (the left arm stays free): a heavy shell to the wrist, a
+    thick fixed finger and a hinged one, open."""
+    X(w, "clawbase", "right_arm", (-4.25, 3.5, -3.25), (6.5, 7.0, 6.5), painter=_ex("rock_shell"), single=True, key=key, spike=spike,
+      hollow=True)
+    X(w, "clawfix", "right_arm", (-1.5, 0, -1.5), (3, 6.0, 3), (-1.25, 10.25, -1.25), (-28, 0, 6), _ex("claw"), single=True, key=key,
+      tooth=tooth)
+    X(w, "clawmov", "right_arm", (-1.0, 0, -1.0), (2.0, 4.5, 2.0), (-1.25, 10.25, 1.75), (24, 0, 6), _ex("claw"), single=True, key=key,
+      tooth=tooth)
+
+
+def ex_back_shell(w, key="stone", spike="trim"):
+    """A great rock shell on the back, spined along its top."""
+    X(w, "backshell", "body", (-5.25, 0, 0), (10.5, 11.5, 2.5), (0, 0.0, 3.0), (5, 0, 0), _ex("rock_shell"), key=key, spike=spike)
+
+
+def ex_bear(w, fur_key="fur", tooth="bone", inner="leather"):
+    """A great bear's head worn as a helm: a broad snout over the brow, small round ears."""
+    X(w, "snout", "head", (-3.0, 0, -4.5), (6, 3.5, 4.5), (0, -9.5, -4.25), (10, 0, 0), _ex("snout"), fur_key=fur_key, tooth=tooth)
+    X(w, "ear", "head", (-1.5, -2.5, -0.75), (3, 2.5, 1.5), (-3.75, -8.75, 0.5), (-5, 0, -15), _ex("ear"), twin=True, fur_key=fur_key,
+      inner=inner)
+
+
+def p_slab(w, bp, key="stone", glow_key="glow", rune="rune"):
+    """A standing slab of rune-cut stone: rough blocks, a glowing rune carved on its outer face, cracks."""
+    col, kind = w.c(key)
+    m = bp.S(True)
+    t = form(bp, m, kind, amp=0.6, spec=0) + material_tone(w, bp, m, kind)
+    bp.paint(m, col, kind, t, top=bp.T(True), top_tone=0.9, bottom=bp.T(True), bottom_tone=-1.6, edge=EDGE.get(kind, EDGE["stone"]))
+    if glow_key and w.has(glow_key):
+        gc, gk = w.c(glow_key)
+        stamp(bp, rune, -bp.W / 2.0 - bp.D / 2.0, bp.H // 3, gc, "glow", 1.0, 1.0, 2, "front")
+        cr = ak.cracks(m & bp.outer, 7, n=2, length=6)
+        glow_line(w, bp, cr, glow_key, 0.8)
+
+
+def ex_slabs(w, key="stone", glow_key="glow"):
+    """Two monoliths of rune-cut stone standing beside the head, rising above it."""
+    X(w, "slab", "head", (-1.25, -12.0, -2.5), (2.5, 12.0, 5), (-5.75, -0.5, 0.5), (0, 0, -6), _ex("slab"), twin=True, key=key,
+      glow_key=glow_key)
+
+
+def p_hat_crown(w, bp, key="cloth", trim="trim", buckle_key="metal"):
+    """A tall hat's crown: felt, a band round its foot with a square buckle at the front."""
+    p_cloth_box(w, bp, key, None, None, None, 3.0, hem=False)
+    band(w, bp, bp.H - 3, bp.H - 1, trim)
+    bc, bk = w.c(buckle_key)
+    outer = bp.front & bp.around(2.0) & bp.rows(bp.H - 4, bp.H)
+    hole = bp.front & bp.around(0.9) & bp.rows(bp.H - 3, bp.H - 1)
+    bp.paint(outer & ~hole, bc, bk, np.where(bp.y == bp.H - 4, 1.2, 0.2), edge=(0.8, 0.4, -1.0, -0.6), ao=1.3)
+
+
+def ex_pilgrim_hat(w, key="cloth", trim="trim", buckle="metal", width=3.0):
+    """A wide-brimmed pilgrim's hat with a tall crown and a buckled band."""
+    ex_brim(w, key=key, trim=None, width=width, y=-8.25)
+    X(w, "hatcrown", "head", (-4.0, -4.5, -4.0), (8, 4.5, 8), (0, -8.25, 0), painter=_ex("hat_crown"), key=key, trim=trim, buckle_key=buckle)
+
+
+def p_lantern(w, bp, key="metal", glow_key="glow"):
+    """A lantern: an iron frame round glowing panes, a cap and a ring on top."""
+    col, kind = w.c(key)
+    gc, gk = w.c(glow_key)
+    m = bp.S(True)
+    frame = (bp.lx == 0) | (bp.lx == bp.fw - 1) | (bp.y < 2) | (bp.y >= bp.H - 2)
+    bp.paint(m & frame, col, kind, np.where(bp.y < 2, 0.8, -0.2), top=bp.T(True), top_tone=0.6, bottom=bp.T(True), bottom_tone=-1.2,
+             edge=EDGE.get(kind, EDGE["metal"]))
+    pane = m & ~frame
+    bp.paint(pane, gc, "glow", np.where(np.mod(bp.y, 3) == 0, 1.4, 0.8), edge=(0, 0, 0, 0), ao=0, glow=1.0)
+
+
+def ex_lantern(w, key="metal", glow_key="glow"):
+    """A lantern hanging from the belt at the right hip."""
+    X(w, "lantern", "body", (-1.25, 0, -1.25), (2.5, 3.5, 2.5), (-3.6, 10.25, -3.6), (0, 20, 0), _ex("lantern"), key=key, glow_key=glow_key)
+    X(w, "lanternring", "body", (-0.5, -1.0, -0.25), (1.0, 1.0, 0.5), (-3.6, 10.25, -3.6), (0, 20, 0), _ex("metal"), key=key)
+
+
+def p_petal(w, bp, key="cloth", tip=None, vein=None):
+    """A flower's petal on a flat box (its big faces front and back): pointed at its tip (the top), its base deep in
+    colour, a vein up its middle."""
+    col, kind = w.c(key)
+    u = (bp.lx + 0.5) / max(1, bp.W) - 0.5
+    v = (bp.y + 0.5) / bp.H
+    width = 0.5 * np.sin(np.pi * np.clip(v, 0, 1) ** 0.8) + 0.08
+    keep = np.abs(u) <= width
+    m = bp.S(True)
+    t = 0.8 - 1.4 * v + np.where(u < 0, 0.3, -0.1)
+    bp.paint(m, col, kind, t, edge=(0.6, 0.3, -0.8, -0.4))
+    if tip:
+        tc, tk = w.c(tip)
+        bp.paint((bp.front | bp.back) & (v < 0.35) & keep, tc, tk, 0.6 - v, edge=(0, 0, 0, 0), ao=0.3)
+    if vein:
+        vc, vk = w.c(vein)
+        bp.paint((bp.front | bp.back) & (np.abs(u) < 0.08) & (v > 0.2), vc, vk, 0.2, edge=(0, 0, 0, 0), ao=0.3)
+    bp.erase(((bp.front | bp.back) & ~keep) | (bp.sides & (v < 0.3)), top=bp.T(True))
+
+
+def ex_bloom(w, key="cloth", tip=None, heart="glow", n=7, size=1.0):
+    """A great flower opening behind the head: petals in a ring round a glowing heart."""
+    s = size
+    c = (0, -4.5, 5.6)
+    for k in range(n):
+        a = k * 360.0 / n
+        X(w, "petal%d" % k, "head", (-1.5 * s, -6.5 * s, -0.25), (3 * s, 5 * s, 0.5), c, (0, 0, a), _ex("petal"), key=key, tip=tip,
+          vein=heart)
+    X(w, "bloomheart", "head", (-1.5, -1.5, -0.5), (3, 3, 1), c, painter=_ex("eye"), key=heart, glow=0.8)
+
+
+def p_leaf(w, bp, key="cloth", vein=None):
+    """A broad leaf lying over the shoulder: its top face cut to a leaf, a midrib and veins."""
+    col, kind = w.c(key)
+    u = (bp.tx + 0.5) / bp.W
+    ww = (bp.ty + 0.5) / bp.D - 0.5
+    leafm = np.abs(ww) * 2 <= np.sin(np.pi * np.clip(u, 0, 1)) ** 0.7
+    vc, vk = w.c(vein or key)
+    rib = np.abs(ww) < 0.06
+    vn = (np.abs(np.mod(u * 10 + np.abs(ww) * 6, 2.0) - 1.0) < 0.2) & (np.abs(ww) < 0.4)
+    tt = 0.5 - 0.5 * u + np.where(ww > 0, 0.3, -0.2)
+    m = bp.S(True)
+    bp.paint(m & (np.abs(bp.lx + 0.5 - bp.fw / 2.0) < bp.fw * 0.3), col, kind, -0.4, top=leafm, top_tone=tt, bottom=leafm, bottom_tone=-1.4,
+             edge=(0.6, 0.3, -0.8, -0.4))
+    bp.paint(None, vc, vk, top=leafm & (rib | vn), top_tone=0.6, edge=(0, 0, 0, 0))
+
+
+def ex_leaf_pauldrons(w, key="cloth", vein=None):
+    """Two broad leaves overlapping on each shoulder."""
+    X(w, "leaf", "right_arm", (-5.0, -0.25, -3.5), (7, 0.5, 7), (0.5, -3.0, 0), (0, 0, -22), _ex("leaf"), key=key, vein=vein)
+    X(w, "leaf2", "right_arm", (-4.0, -0.25, -2.5), (5, 0.5, 5), (0.0, -1.5, 1.0), (0, 30, -40), _ex("leaf"), key=key, vein=vein)
+
+
+def ex_thorns(w, key="bone"):
+    """Thorns along the outside of each forearm."""
+    for k, (y, z) in enumerate(((5.0, -1.0), (6.8, 0.6), (8.4, -0.6))):
+        X(w, "thorn%d" % k, "right_arm", (-0.3, -1.4, -0.3), (0.6, 1.4, 0.6), (-4.1, y, z), (0, 0, 68), _ex("spike"), key=key)
+
+
+def ex_tusks(w, key="bone"):
+    """Two tusks rising from a mask's jaw."""
+    X(w, "mtusk", "head", (-0.5, -3.0, -0.5), (1, 3.0, 1), (-2.4, -1.25, -5.6), (-18, 0, 16), _ex("horn"), twin=True, key=key, tip=True)
+
+
+def ex_mane(w, key="fur"):
+    """A mane of straw or hair from the crown, hanging down the back of the head to the shoulders."""
+    X(w, "mane", "head", (-5.25, 0, -1.0), (10.5, 9.5, 2), (0, -9.25, 5.25), (6, 0, 0), _ex("fur"), key=key)
+
+
+def ex_antlers(w, key="bone"):
+    """Antlers from the temples of a skull: a beam rising and leaning out, a tine forward from its middle and one out
+    near its top."""
+    X(w, "antler", "head", (-0.5, -6.0, -0.5), (1, 6.0, 1), (-3.0, -8.75, -0.5), (-10, 0, -28), _ex("horn"), twin=True, key=key)
+    X(w, "tine1", "head", (-0.4, -2.5, -0.4), (0.8, 2.5, 0.8), (-4.4, -11.4, 0.0), (28, 0, -6), _ex("horn"), twin=True, key=key, tip=True)
+    X(w, "tine2", "head", (-0.4, -2.5, -0.4), (0.8, 2.5, 0.8), (-5.5, -13.5, 0.45), (0, 0, -62), _ex("horn"), twin=True, key=key, tip=True)
+
+
+def body_ribcage(w, bp, o):
+    """A dark jerkin with a ribcage of bone over it: a breastbone down the front, ribs curving round from it."""
+    body_leather(w, bp, o)
+    bc, bk = w.c(o.get("bone", "bone"))
+    st = bp.front & bp.around(0.99) & bp.rows(2, 13)
+    ribs = bp.S()
+    for y0 in (3, 6, 9, 12):
+        ribs |= (np.abs(bp.y + 0.5 - (y0 + 0.08 * np.abs(bp.ax) ** 1.3)) < 0.75) & bp.around(9.5) & ~bp.around(0.99)
+        ribs |= bp.back & (np.abs(bp.y + 0.5 - (y0 + 1 + 0.05 * np.abs(bp.bx) ** 1.3)) < 0.75) & ~bp.around_back(1.5)
+    bp.paint(st | ribs, bc, bk, np.where(bp.ax < 0, 0.8, 0.0) + np.where(st, 0.4, 0), edge=(0.9, 0.4, -1.2, -0.6), ao=1.5)
+    spine = bp.back & bp.around_back(1.01) & bp.rows(1, 15) & (np.mod(bp.y, 3) != 2)
+    bp.paint(spine, bc, bk, 0.6, edge=(0.8, 0.4, -1.1, -0.5), ao=1.4)
+
+
+def p_insect_wing(w, bp, key="glow", vein="dark"):
+    """An insect's wing on a thin box (its big faces are the sides): a long rounded glassy blade, a strong vein along
+    its leading edge and a net of veins across it."""
+    col, kind = w.c(key)
+    D, H = max(1, bp.D), bp.H
+    side = bp.outer | bp.inner
+    r = np.where(bp.outer, 1.0 - (bp.lx + 0.5) / D, (bp.lx + 0.5) / D)
+    v = (bp.y + 0.5) / H
+    hw = 0.5 * np.sqrt(np.clip(1.0 - ((r - 0.55) / 0.55) ** 2, 0, 1))
+    keep = np.abs(v - 0.5) <= hw
+    m = bp.S(True)
+    bp.paint(m, col, "crystal", 0.8 - 0.6 * v + np.where(np.mod(bp.lx + bp.y, 3) == 0, 0.3, 0), top=bp.T(True), top_tone=0.6,
+             bottom=bp.T(True), bottom_tone=0.0, edge=(0.6, 0.3, -0.4, -0.2), glow=0.25)
+    vc, vk = w.c(vein)
+    veins = side & keep & ((np.abs(v - (0.5 - hw + 0.08)) < 0.07) | (np.mod(r * D, 3.0) < 0.6) | (np.abs(v - 0.55) < 0.05))
+    bp.paint(veins, vc, vk, -0.2, edge=(0, 0, 0, 0), ao=0.2)
+    bp.erase((side & ~keep) | ((bp.front | bp.back) & (bp.y != H // 2)), top=bp.T(True), bottom=bp.T(True))
+
+
+def ex_insect_wings(w, key="glow", vein="dark", size=1.0):
+    """Two pairs of glassy wings from the upper back, spread out to the sides."""
+    s = size
+    X(w, "iwing", "body", (-0.25, -2.5 * s, 0), (0.5, 5.0 * s, 10.0 * s), (-1.25, 3.0, 3.4), (0, -62, 26), _ex("iwing"), twin=True, key=key,
+      vein=vein)
+    X(w, "iwing2", "body", (-0.25, -2.0 * s, 0), (0.5, 4.0 * s, 7.0 * s), (-1.25, 5.5, 3.4), (0, -55, -12), _ex("iwing"), twin=True, key=key,
+      vein=vein)
+
+
+def ex_stinger(w, key="dark"):
+    X(w, "stinger", "body", (-0.6, -0.6, 0), (1.2, 1.2, 3.5), (0, 11.5, 2.8), (35, 0, 0), _ex("spike"), key=key)
+
+
+def p_cobra_hood(w, bp, key="scale", belly="bone", spot="trim", band_key=None):
+    """A cobra's hood spread behind the head: broad and rounded, narrowing to the neck; its back scaled with two great
+    eye-spots, its front pale with dark bands across the throat."""
+    col, kind = w.c(key)
+    u = (bp.lx + 0.5) / max(1, bp.W) - 0.5
+    v = (bp.y + 0.5) / bp.H
+    hw = 0.5 * np.sqrt(np.clip(1.0 - ((v - 0.42) / 0.62) ** 2, 0, 1)) * np.where(v > 0.42, 1.0 - 0.55 * (v - 0.42) / 0.58, 1.0)
+    keep = np.abs(u) <= hw
+    m = bp.S(True)
+    t = ak.scale_tone(bp.H, bp.SW, 3) * 0.7 + np.where(np.abs(u) > hw - 0.08, -0.6, 0.2)
+    bp.paint(m, col, kind, t, edge=EDGE.get(kind, EDGE["scale"]))
+    bc, bk = w.c(belly)
+    fr = bp.front & keep
+    bp.paint(fr, bc, bk, np.where(np.mod(bp.y, 2) == 0, 0.4, -0.2) + np.where(np.abs(u) > hw - 0.1, -0.8, 0), edge=(0.6, 0.3, -0.8, -0.4))
+    if band_key:
+        dc, dk = w.c(band_key)
+        bp.paint(fr & (((v > 0.55) & (v < 0.62)) | ((v > 0.7) & (v < 0.76))) & (np.abs(u) < hw - 0.08), dc, dk, 0.0, edge=(0, 0, 0, 0))
+    sc, sk = w.c(spot)
+    for cx in (-0.2, 0.2):
+        ring = bp.back & (np.abs(np.hypot((u - cx) * 1.0, (v - 0.36) * 0.9) - 0.09) < 0.035)
+        dot = bp.back & (np.hypot((u - cx) * 1.0, (v - 0.36) * 0.9) < 0.045)
+        bp.paint(ring, sc, sk, 0.8, edge=(0, 0, 0, 0), ao=0.4)
+        bp.paint(dot, "0c0a08", "dark", -1.4, edge=(0, 0, 0, 0), ao=0)
+    bp.erase(((bp.front | bp.back) & ~keep) | (bp.sides & ((v < 0.06) | (v > 0.96))), top=bp.T(True), bottom=bp.T(True))
+
+
+def ex_cobra_hood(w, key="scale", belly="bone", spot="trim", band_key=None):
+    """A cobra's hood spread wide behind the head, from above the crown down to the shoulders."""
+    X(w, "cobra", "head", (-7.0, -12.0, -0.25), (14, 13, 0.5), (0, 0.75, 5.4), (-8, 0, 0), _ex("cobra"), key=key, belly=belly, spot=spot,
+      band_key=band_key)
+
+
+BODIES.update(ribcage=body_ribcage)
+ARMS.update(ribcage=arm_leather)
+PAINTERS.update(spade=p_spade, bell=p_bell, thread=p_thread, tatters=p_tatters, fin=p_fin, shell=p_shell, rock_shell=p_rock_shell,
+                claw=p_claw, slab=p_slab, hat_crown=p_hat_crown, lantern=p_lantern, petal=p_petal, leaf=p_leaf, iwing=p_insect_wing,
+                cobra=p_cobra_hood)
+EXTRAS.update(tail=ex_tail, bell=ex_bell, tendrils=ex_tendrils, liripipe=ex_liripipe, tatters=ex_tatters, fin_crest=ex_fin_crest,
+              arm_fins=ex_arm_fins, calf_fins=ex_calf_fins, lure=ex_lure, shell_pauldrons=ex_shell_pauldrons, crab_shell=ex_crab_shell,
+              eye_stalks=ex_eye_stalks, claw=ex_claw, back_shell=ex_back_shell, bear=ex_bear, slabs=ex_slabs,
+              pilgrim_hat=ex_pilgrim_hat, lantern=ex_lantern, bloom=ex_bloom, leaf_pauldrons=ex_leaf_pauldrons, thorns=ex_thorns,
+              tusks=ex_tusks, mane=ex_mane, antlers=ex_antlers, insect_wings=ex_insect_wings, stinger=ex_stinger,
+              cobra_hood=ex_cobra_hood)

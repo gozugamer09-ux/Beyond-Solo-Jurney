@@ -1,0 +1,323 @@
+{
+ "texture_height": {
+  "1": 96,
+  "2": 64
+ },
+ "parts": [
+  {
+   "name": "crabshell",
+   "part": "head",
+   "origin": [
+    -6.0,
+    -2.5,
+    -7.0
+   ],
+   "size": [
+    12,
+    2.5,
+    11.5
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -8.5,
+    0.5
+   ],
+   "rotation": [
+    6,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "stalk",
+   "part": "head",
+   "origin": [
+    -0.4,
+    -3.0,
+    -0.4
+   ],
+   "size": [
+    0.8,
+    3.0,
+    0.8
+   ],
+   "uv": [
+    59,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -2.5,
+    -10.75,
+    -5.25
+   ],
+   "rotation": [
+    -10,
+    0,
+    -10
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "stalk_l",
+   "part": "head",
+   "origin": [
+    -0.4,
+    -3.0,
+    -0.4
+   ],
+   "size": [
+    0.8,
+    3.0,
+    0.8
+   ],
+   "uv": [
+    59,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    2.5,
+    -10.75,
+    -5.25
+   ],
+   "rotation": [
+    -10,
+    0,
+    10
+   ],
+   "mirror": true,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "stalkeye",
+   "part": "head",
+   "origin": [
+    -0.8,
+    -1.4,
+    -0.8
+   ],
+   "size": [
+    1.6,
+    1.6,
+    1.6
+   ],
+   "uv": [
+    13,
+    60
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -3.0,
+    -13.4,
+    -4.75
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "stalkeye_l",
+   "part": "head",
+   "origin": [
+    -0.8,
+    -1.4,
+    -0.8
+   ],
+   "size": [
+    1.6,
+    1.6,
+    1.6
+   ],
+   "uv": [
+    13,
+    60
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    3.0,
+    -13.4,
+    -4.75
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": true,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "clawbase",
+   "part": "right_arm",
+   "origin": [
+    -4.25,
+    3.5,
+    -3.25
+   ],
+   "size": [
+    6.5,
+    7.0,
+    6.5
+   ],
+   "uv": [
+    26,
+    46
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "single": true,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "clawfix",
+   "part": "right_arm",
+   "origin": [
+    -1.5,
+    0,
+    -1.5
+   ],
+   "size": [
+    3,
+    6.0,
+    3
+   ],
+   "uv": [
+    47,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -1.25,
+    10.25,
+    -1.25
+   ],
+   "rotation": [
+    -28,
+    0,
+    6
+   ],
+   "mirror": false,
+   "single": true,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "clawmov",
+   "part": "right_arm",
+   "origin": [
+    -1.0,
+    0,
+    -1.0
+   ],
+   "size": [
+    2.0,
+    4.5,
+    2.0
+   ],
+   "uv": [
+    52,
+    46
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -1.25,
+    10.25,
+    1.75
+   ],
+   "rotation": [
+    24,
+    0,
+    6
+   ],
+   "mirror": false,
+   "single": true,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "backshell",
+   "part": "body",
+   "origin": [
+    -5.25,
+    0,
+    0
+   ],
+   "size": [
+    10.5,
+    11.5,
+    2.5
+   ],
+   "uv": [
+    0,
+    46
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    0.0,
+    3.0
+   ],
+   "rotation": [
+    5,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "toe",
+   "part": "right_leg",
+   "origin": [
+    -2.25,
+    10.5,
+    -4.65
+   ],
+   "size": [
+    4.5,
+    2.5,
+    1.75
+   ],
+   "uv": [
+    0,
+    60
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "feet",
+   "layer": 1
+  }
+ ]
+}

@@ -37,8 +37,9 @@ class Box:
     (U, V+D, 2(W+D), H): right side, front, left side, back - continuous all the way round."""
 
     def __init__(self, name, part, origin, size, uv, inflate=0.0, pivot=None, rotation=(0, 0, 0), mirror=False,
-                 slot="chest", layer=1, kind="", base=False):
+                 slot="chest", layer=1, kind="", base=False, single=False):
         self.name, self.part = name, part
+        self.single = single
         self.origin, self.size = tuple(origin), tuple(size)
         self.uv = tuple(uv)
         self.inflate = inflate
@@ -105,9 +106,12 @@ class Box:
         return 2 * (w + d), h + d
 
     def to_json(self):
-        return dict(name=self.name, part=self.part, origin=list(self.origin), size=list(self.size), uv=list(self.uv),
-                    inflate=self.inflate, pivot=list(self.pivot) if self.pivot else None, rotation=list(self.rotation),
-                    mirror=self.mirror)
+        out = dict(name=self.name, part=self.part, origin=list(self.origin), size=list(self.size), uv=list(self.uv),
+                   inflate=self.inflate, pivot=list(self.pivot) if self.pivot else None, rotation=list(self.rotation),
+                   mirror=self.mirror)
+        if self.single:
+            out["single"] = True
+        return out
 
 
 # ------------------------------------------------------------------------------------------------- the vanilla boxes
@@ -162,12 +166,12 @@ def pack(extras, top=32, width=UVS, height=UVS):
     return used
 
 
-def extra(name, part, origin, size, inflate=0.0, pivot=None, rotation=(0, 0, 0), kind="", slot=None):
+def extra(name, part, origin, size, inflate=0.0, pivot=None, rotation=(0, 0, 0), kind="", slot=None, single=False):
     """An extra part on a right-hand or central part; arms and legs get a mirrored twin on the left automatically
-    when the model is built (see ArmorModels.java)."""
+    when the model is built (see ArmorModels.java), unless single (one shoulder only)."""
     layer = 2 if slot == "legs" else 1
     b = Box(name, part, origin, size, (None, None), inflate, pivot, rotation, False, slot or {"head": "head", "body": "chest",
-            "right_arm": "chest", "right_leg": "feet"}[part], layer, kind)
+            "right_arm": "chest", "right_leg": "feet"}[part], layer, kind, single=single)
     b.uv = None
     return b
 

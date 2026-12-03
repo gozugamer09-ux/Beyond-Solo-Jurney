@@ -48,8 +48,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The textures are 128 pixels wide: the model's UV space is 64 units wide at two pixels a unit, the vanilla boxes
  * in their usual places and the extra parts packed below them; a set with many parts gets a taller texture (the file
- * gives each layer's UV height). Extra parts on the right arm or leg are mirrored onto the left one here; parts on the
- * head and body come with their own mirrored twins in the file.
+ * gives each layer's UV height). Extra parts on the right arm or leg are mirrored onto the left one here, unless the
+ * file marks them single (a piece worn on one shoulder only); parts on the head and body come with their own mirrored
+ * twins in the file.
  *
  * <p>Every armor item of the mod renders with its set's model (found from its material's texture name). NeoForge copies
  * the vanilla armor model's pose and part visibility onto it, so the parts on the head only show with the helmet, those
@@ -187,7 +188,7 @@ public final class ArmorModels {
         return mesh;
     }
 
-    /** One extra part, hung on its body part; on the right arm or leg, also its mirror image on the left one. */
+    /** One extra part, hung on its body part; on the right arm or leg, also its mirror image on the left one (unless single). */
     static void add(PartDefinition root, JsonObject p) {
         String name = "x_" + GsonHelper.getAsString(p, "name");
         String on = GsonHelper.getAsString(p, "part");
@@ -204,7 +205,7 @@ public final class ArmorModels {
             case "right_leg" -> "left_leg";
             default -> null;
         };
-        if (twin != null) {
+        if (twin != null && !GsonHelper.getAsBoolean(p, "single", false)) {
             attach(root.getChild(twin), name, new float[]{-o[0] - s[0], o[1], o[2]}, s, uv, inflate,
                     pivot == null ? null : new float[]{-pivot[0], pivot[1], pivot[2]}, new float[]{r[0], -r[1], -r[2]}, !mirror);
         }

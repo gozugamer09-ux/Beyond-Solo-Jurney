@@ -103,7 +103,7 @@ def load_geo(name, parts=None):
     for e in parts:
         b = rig.Box(e["name"], e["part"], e["origin"], e["size"], e["uv"], e.get("inflate", 0), e.get("pivot"),
                     e.get("rotation", (0, 0, 0)), mirror=e.get("mirror", False), slot=e.get("slot", "chest"),
-                    layer=e.get("layer", 1))
+                    layer=e.get("layer", 1), single=e.get("single", False))
         out.append(b)
     return out
 
@@ -174,7 +174,7 @@ def scene_quads(name, slots=("head", "chest", "legs", "feet"), pose=None, skin=T
             quads += rig.box_quads(orig, rig.part_pose(b.part, pose), mirror=True, atlas_off=off)
             continue
         quads += rig.box_quads(b, moved(b.part, rig.part_pose(b.part, pose)), atlas_off=off)
-        if b.part in rig.MIRROR_OF:
+        if b.part in rig.MIRROR_OF and not b.single:
             twin = rig.MIRROR_OF[b.part]
             quads += rig.box_quads(b, moved(twin, (mirror_pivot(rig.PART_PIVOT[b.part]), mirror_rot((pose or {}).get(twin, (0, 0, 0)))), True),
                                    mirror=True, atlas_off=off)

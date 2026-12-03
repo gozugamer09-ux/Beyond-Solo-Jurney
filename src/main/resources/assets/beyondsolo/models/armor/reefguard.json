@@ -1,0 +1,292 @@
+{
+ "texture_height": {
+  "1": 64,
+  "2": 64
+ },
+ "parts": [
+  {
+   "name": "fincrest",
+   "part": "head",
+   "origin": [
+    -0.25,
+    -4.0,
+    -5.0
+   ],
+   "size": [
+    0.5,
+    4.0,
+    10
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -8.75,
+    0
+   ],
+   "rotation": [
+    6,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "lure1",
+   "part": "head",
+   "origin": [
+    -0.25,
+    -3.5,
+    -0.25
+   ],
+   "size": [
+    0.5,
+    3.5,
+    0.5
+   ],
+   "uv": [
+    60,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -8.75,
+    -3.5
+   ],
+   "rotation": [
+    18,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "lure2",
+   "part": "head",
+   "origin": [
+    -0.25,
+    -3.0,
+    -0.25
+   ],
+   "size": [
+    0.5,
+    3.0,
+    0.5
+   ],
+   "uv": [
+    62,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -12.078697807033038,
+    -4.581559480312316
+   ],
+   "rotation": [
+    62,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "lure3",
+   "part": "head",
+   "origin": [
+    -0.25,
+    -2.0,
+    -0.25
+   ],
+   "size": [
+    0.5,
+    2.0,
+    0.5
+   ],
+   "uv": [
+    28,
+    46
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -13.487112495390711,
+    -7.230402258889097
+   ],
+   "rotation": [
+    128,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "lurebulb",
+   "part": "head",
+   "origin": [
+    -0.9,
+    -0.4,
+    -0.9
+   ],
+   "size": [
+    1.8,
+    1.8,
+    1.8
+   ],
+   "uv": [
+    20,
+    46
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -12.255789544739395,
+    -8.80642376610254
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "pauldron",
+   "part": "right_arm",
+   "origin": [
+    -5.25,
+    -3.25,
+    -4.0
+   ],
+   "size": [
+    7.0,
+    4.5,
+    8.0
+   ],
+   "uv": [
+    21,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -2,
+    0
+   ],
+   "rotation": [
+    0,
+    0,
+    -12
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "armfin",
+   "part": "right_arm",
+   "origin": [
+    -0.25,
+    -4.0,
+    0
+   ],
+   "size": [
+    0.5,
+    4.0,
+    4.0
+   ],
+   "uv": [
+    51,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -4.2,
+    8.5,
+    -0.5
+   ],
+   "rotation": [
+    35,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "calffin",
+   "part": "right_leg",
+   "origin": [
+    -0.25,
+    -3.5,
+    0
+   ],
+   "size": [
+    0.5,
+    3.5,
+    3.5
+   ],
+   "uv": [
+    0,
+    46
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -3.0,
+    7.5,
+    0.0
+   ],
+   "rotation": [
+    35,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "feet",
+   "layer": 1
+  },
+  {
+   "name": "toe",
+   "part": "right_leg",
+   "origin": [
+    -2.25,
+    10.5,
+    -4.15
+   ],
+   "size": [
+    4.5,
+    2.5,
+    1.25
+   ],
+   "uv": [
+    8,
+    46
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "feet",
+   "layer": 1
+  }
+ ]
+}

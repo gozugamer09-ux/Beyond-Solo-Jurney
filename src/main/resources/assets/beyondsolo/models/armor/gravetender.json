@@ -1,0 +1,160 @@
+{
+ "texture_height": {
+  "1": 64,
+  "2": 64
+ },
+ "parts": [
+  {
+   "name": "brim",
+   "part": "head",
+   "origin": [
+    -7.0,
+    -8.25,
+    -7.0
+   ],
+   "size": [
+    14.0,
+    0.5,
+    14.0
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "hatcrown",
+   "part": "head",
+   "origin": [
+    -4.0,
+    -4.5,
+    -4.0
+   ],
+   "size": [
+    8,
+    4.5,
+    8
+   ],
+   "uv": [
+    0,
+    47
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -8.25,
+    0
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "lantern",
+   "part": "body",
+   "origin": [
+    -1.25,
+    0,
+    -1.25
+   ],
+   "size": [
+    2.5,
+    3.5,
+    2.5
+   ],
+   "uv": [
+    32,
+    47
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -3.6,
+    10.25,
+    -3.6
+   ],
+   "rotation": [
+    0,
+    20,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "lanternring",
+   "part": "body",
+   "origin": [
+    -0.5,
+    -1.0,
+    -0.25
+   ],
+   "size": [
+    1.0,
+    1.0,
+    0.5
+   ],
+   "uv": [
+    56,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -3.6,
+    10.25,
+    -3.6
+   ],
+   "rotation": [
+    0,
+    20,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "toe",
+   "part": "right_leg",
+   "origin": [
+    -2.25,
+    10.5,
+    -4.15
+   ],
+   "size": [
+    4.5,
+    2.5,
+    1.25
+   ],
+   "uv": [
+    42,
+    47
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "feet",
+   "layer": 1
+  }
+ ]
+}

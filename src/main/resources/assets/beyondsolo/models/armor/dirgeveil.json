@@ -1,0 +1,224 @@
+{
+ "texture_height": {
+  "1": 64,
+  "2": 64
+ },
+ "parts": [
+  {
+   "name": "liri1",
+   "part": "head",
+   "origin": [
+    -2.75,
+    -3.0,
+    -2.75
+   ],
+   "size": [
+    5.5,
+    3.0,
+    5.5
+   ],
+   "uv": [
+    11,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -8.75,
+    1.5
+   ],
+   "rotation": [
+    -40,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "liri2",
+   "part": "head",
+   "origin": [
+    -2.0,
+    -3.5,
+    -2.0
+   ],
+   "size": [
+    4.0,
+    3.5,
+    4.0
+   ],
+   "uv": [
+    33,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -11.048133329356935,
+    3.4283628290596178
+   ],
+   "rotation": [
+    -95,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "liri3",
+   "part": "head",
+   "origin": [
+    -1.5,
+    -4.5,
+    -1.5
+   ],
+   "size": [
+    3.0,
+    4.5,
+    3.0
+   ],
+   "uv": [
+    49,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -10.743088229740131,
+    6.915044272380728
+   ],
+   "rotation": [
+    -150,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "liri4",
+   "part": "head",
+   "origin": [
+    -1.0,
+    -4.0,
+    -1.0
+   ],
+   "size": [
+    2.0,
+    4.0,
+    2.0
+   ],
+   "uv": [
+    0,
+    42
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -6.845973912710157,
+    9.165044272380728
+   ],
+   "rotation": [
+    -172,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "tatter",
+   "part": "right_arm",
+   "origin": [
+    -2.5,
+    0,
+    -0.25
+   ],
+   "size": [
+    5,
+    9,
+    0.5
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -1.0,
+    3.5,
+    2.7
+   ],
+   "rotation": [
+    10,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "toe",
+   "part": "right_leg",
+   "origin": [
+    -2.25,
+    10.5,
+    -4.15
+   ],
+   "size": [
+    4.5,
+    2.5,
+    1.25
+   ],
+   "uv": [
+    8,
+    42
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "feet",
+   "layer": 1
+  },
+  {
+   "name": "skirt",
+   "part": "right_leg",
+   "origin": [
+    -2.75,
+    -0.5,
+    -2.75
+   ],
+   "size": [
+    5.5,
+    9,
+    5.5
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "legs",
+   "layer": 2
+  }
+ ]
+}
