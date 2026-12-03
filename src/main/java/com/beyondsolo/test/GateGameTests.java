@@ -2,6 +2,8 @@ package com.beyondsolo.test;
 
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.combat.Buildups;
+import com.beyondsolo.economy.Economy;
+import com.beyondsolo.economy.SellPrices;
 import com.beyondsolo.gate.DungeonLayout;
 import com.beyondsolo.gate.GateBlockEntity;
 import com.beyondsolo.gate.GateBossEntity;
@@ -11,6 +13,7 @@ import com.beyondsolo.gate.GateLoot;
 import com.beyondsolo.gate.GateService;
 import com.beyondsolo.gate.GateTheme;
 import com.beyondsolo.gate.RewardCacheBlockEntity;
+import com.beyondsolo.network.CacheActionPayload;
 import com.beyondsolo.quest.ObjectiveType;
 import com.beyondsolo.quest.Quest;
 import com.beyondsolo.quest.QuestEngine;
@@ -32,11 +35,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -73,6 +79,48 @@ public final class GateGameTests {
         ServerLevel d = GateService.dungeon(helper.getLevel().getServer());
         helper.assertTrue(d != null, "the gate dimension exists");
         return d;
+    }
+
+    /**
+     * A cache keeps its loot for its window (Yordan, 2026-12-03: thrown out in a ring, it fell in lava): nothing lands
+     * on the ground; a pick is taken or sold, a pick made on an older list is refused, what does not fit stays inside,
+     * and once it is all taken the cache goes.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void cacheKeepsItsLootForItsWindow(GameTestHelper helper) {
+        ServerPlayer p = player(helper, PlayerRank.C);
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlock(at, ModBlocks.REWARD_CACHE.get().defaultBlockState(), 3);
+        RewardCacheBlockEntity cache = (RewardCacheBlockEntity) level.getBlockEntity(at);
+        cache.setup(PlayerRank.C, -1);
+        cache.open(p);
+        helper.runAfterDelay(RewardCacheBlockEntity.BURST_DELAY + 4, () -> {
+            List<ItemStack> loot = cache.loot();
+            helper.assertTrue(loot.size() >= 4, "the cache holds its loot: " + loot.size());
+            helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(4)).isEmpty(), "nothing is thrown out");
+            int v = cache.version();
+            helper.assertTrue(!cache.act(p, v - 1, CacheActionPayload.TAKE, List.of(0)) && cache.loot().size() == loot.size(), "a stale pick is refused");
+            ItemStack first = loot.get(0);
+            int had = p.getInventory().countItem(first.getItem());
+            helper.assertTrue(cache.act(p, v, CacheActionPayload.TAKE, List.of(0, 0)), "taken");
+            helper.assertTrue(p.getInventory().countItem(first.getItem()) == had + first.getCount() && cache.loot().size() == loot.size() - 1,
+                    "into the inventory, once");
+            List<ItemStack> left = cache.loot();
+            int sell = -1;
+            for (int i = 0; i < left.size() && sell < 0; i++) if (SellPrices.of(left.get(i)) > 0) sell = i;
+            helper.assertTrue(sell >= 0, "something in it sells");
+            long gold = Economy.gold(p), worth = SellPrices.of(left.get(sell));
+            helper.assertTrue(cache.act(p, cache.version(), CacheActionPayload.SELL, List.of(sell)) && Economy.gold(p) == gold + worth,
+                    "sold for " + worth + ": " + (Economy.gold(p) - gold));
+            for (int i = 0; i < p.getInventory().items.size(); i++) p.getInventory().items.set(i, new ItemStack(Items.BEDROCK, 64));
+            int stays = cache.loot().size();
+            helper.assertTrue(!cache.act(p, cache.version(), CacheActionPayload.TAKE_ALL, List.of()) && cache.loot().size() == stays,
+                    "nothing fits, so it all stays");
+            p.getInventory().clearContent();
+            helper.assertTrue(cache.act(p, cache.version(), CacheActionPayload.TAKE_ALL, List.of()) && cache.loot().isEmpty(), "taken all");
+        });
+        helper.succeedWhen(() -> helper.assertTrue(!(level.getBlockEntity(at) instanceof RewardCacheBlockEntity), "an empty cache goes"));
     }
 
     /** The original caves (every realm and shape is checked in {@link DungeonGameTests}). */
@@ -178,10 +226,20 @@ public final class GateGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(boss.introTicks() <= 0, "the intro is over: " + boss.introTicks()))
                 .thenExecute(() -> {
+                    // it falls off to one side, by a wall: the way out still opens in the middle of its room
+                    BlockPos c = g.bossRoomCenter();
+                    boss.teleportTo(c.getX() + 6.5, c.getY(), c.getZ() + 0.5);
                     boss.hurt(d.damageSources().generic(), 10_000f);
                     helper.assertTrue(g.bossDefeated() && g.state() == GateInstance.State.CLEARED, "the gate is cleared: hp " + boss.getHealth());
                 })
                 .thenWaitUntil(() -> helper.assertTrue(g.exitPos() != null && d.getBlockEntity(g.exitPos()) instanceof GateBlockEntity exit && exit.isExit(), "the way out opened"))
+                .thenExecute(() -> {
+                    BlockPos c = g.bossRoomCenter();
+                    net.minecraft.world.phys.Vec3 in = GateService.doorward(g, net.minecraft.world.phys.Vec3.atBottomCenterOf(c));
+                    BlockPos want = c.relative(net.minecraft.core.Direction.getNearest(in.x, 0, in.z).getOpposite(), 4);
+                    helper.assertTrue(g.exitPos().getX() == want.getX() && g.exitPos().getZ() == want.getZ(),
+                            "the way out is by the middle of the room, where the boss first stood: " + g.exitPos() + " want " + want);
+                })
                 .thenWaitUntil(() -> {
                     boolean cache = false;
                     BlockPos c = g.bossRoomCenter();

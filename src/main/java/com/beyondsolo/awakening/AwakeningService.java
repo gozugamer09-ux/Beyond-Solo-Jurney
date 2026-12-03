@@ -714,8 +714,8 @@ public final class AwakeningService {
             data(p).setArbiterSlain(true);
             SHIELDED.put(p.getUUID(), level.getGameTime() + ArbiterEntity.DEATH_TICKS + 20 * 30);
         }
-        BlockPos center = arbiter.blockPosition();
-        // once it has crumbled, its caches come down where it stood, side by side
+        BlockPos center = g.bossRoomCenter();
+        // once it has crumbled, its caches come down in the middle of its hall, where it first stood, side by side
         ServerScheduler.schedule(ArbiterEntity.DEATH_TICKS + 10, () -> {
             for (int i = 0; i < victors.size(); i++) {
                 UUID ownerId = victors.get(i);

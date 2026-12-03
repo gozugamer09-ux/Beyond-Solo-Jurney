@@ -23,12 +23,19 @@ If you change an English line's meaning, fix the Spanish too: the test only chec
 
 - Talk to the player as **tú** ("Recibes", "Pulsa H"), and avoid **vosotros/ustedes** forms so it reads right on both
   sides of the Atlantic: rephrase "you and your allies take" as "recibes ..., igual que los aliados ...".
-- The player is masculine when Spanish forces a gender ("Registrado como cazador").
+- The player can be a man or a woman, so phrase lines that never need a gender: "a solas" (not "solo"), "cuando
+  quieras" (not "cuando estés listo"), "Te han rodeado" (not "Estás rodeado"), "La corona es tuya" (not "Has sido
+  coronado"). Fall back to the masculine only when no natural neutral phrasing exists ("cazador", "Bienvenido").
+- Write it the way a Spanish-speaking gamer would say it, not word for word: game terms first (the list below), then
+  the sense of the English. A line that reads like a machine translation is a bug.
 - **Title Case** for names of things (skills, items, sets, bosses: "Lluvia de Meteoros", "Yelmo del Rompemundos").
   Sentence case for interface text ("Faltan materiales").
 - Interface labels in CAPITALS stay in capitals ("TIENDA", "INFUSIÓN COMPLETA"). Accents stay on capitals ("MÁX.").
 - Skill text reads like the English: short, second person, present tense. "%s de daño", "durante %s s",
   "en un radio de 8 bloques", "un %s%% más de daño", "un %s%% menos de daño". Decimals use a comma ("1,5 s").
+  No space before a percent sign ("un 15%", "+10%").
+- A realm (dungeon) name in a `%s` can be masculine, feminine or plural ("Madriguera Hueca", "Cavernas del Cenagal"),
+  so never write "al %s" / "en el %s" around one: use "Destino: %s" or "una mazmorra: %s".
 - Keep adjectives that would need a gender out of templates. When a part changes with the creature or item, give it
   a form that never agrees ("de Escarcha", "en su forma ascendente") or a noun ("Blindaje", "Rapidez").
 
@@ -44,12 +51,24 @@ If you change an English line's meaning, fix the Spanish too: the test only chec
 | Rank (E-S) | Rango ("Rango %s", "de rango %s") |
 | Level, Lv. | Nivel, Nv. |
 | Class / Subclass / Job change | Clase / Subclase / Cambio de clase |
-| Warrior, Assassin, Mage, Guardian, Healer, Ranger | Guerrero, Asesino, Mago, Guardián, Sanador, Explorador |
+| Warrior, Assassin, Mage, Guardian, Healer, Ranger | Guerrero, Asesino, Mago, Guardián, Sanador, Arquero |
+| Stormcaller, Tidecaller (and the monarch's Stormcaller perk) | Clamatormentas, Clamamareas |
 | Necromancer | Nigromante |
-| Stats STR, AGI, VIT, INT, SENSE | FUE, AGI, VIT, INT, PER |
+| Stats STR, AGI, VIT, INT, SENSE / stat points | FUE, AGI, VIT, INT, PER / puntos de atributo (stats = atributos) |
 | HP / MP / XP | HP / MP / XP (kept) |
 | Mana | Maná |
-| Fatigue / Exhaustion / Collapse | Fatiga / Agotamiento / Colapso |
+| Clear a gate / cleared / clears | completar un portal / completado / portales completados (clearing the monsters out of a room: despejar) |
+| Raid / raid gate / raid boss | Asalto / Portal de Asalto / Señor del Asalto |
+| Boss rush / Sovereign Rush | Desafío de Jefes / Desafío Soberano (not "asalto": that is a raid) |
+| Guild / Party / Hunter Association | Gremio / Grupo / Asociación de Cazadores |
+| Floor (Citadel, player home) | piso ("Piso %s", "Tus pisos") |
+| Overworld | la Superficie (Minecraft's own word) |
+| Ultimate (skill) | Definitiva |
+| Random Box (blessed, cursed) | Caja Aleatoria (Bendita, Maldita) |
+| Inventory / "in your bag" | inventario ("vuelve a tu inventario") |
+| Hold use | Mantén pulsado el botón de usar |
+| Hotbar | barra rápida |
+| Fatigue / Exhaustion / Collapse (from fatigue) / Mana Collapse | Fatiga / Agotamiento / desplomarse ("Te has desplomado") / Colapso de maná |
 | Quest / Daily Quest / villager request | Misión / Misión diaria / Encargo |
 | Penalty / Penalty Zone | Castigo / Zona de Castigo |
 | Pop-up | Aviso |
@@ -63,6 +82,9 @@ If you change an English line's meaning, fix the Spanish too: the test only chec
 | Rune Stone / Engraving | Piedra Rúnica / Grabado |
 | Monster Core / Mana Stone | Núcleo de Monstruo / Piedra de Maná |
 | Dungeon Key / run / chain / re-run | Llave de Mazmorra / incursión / cadena / repetir |
+| Earring / necklace / ring / bracelet (rigid) | Arete / Collar / Anillo / Brazalete; soft designs take their own word: Pulsera de Cuentas / de Dijes / de Eslabones, Muñequera (cuff), Esclavina (capelet) |
+| Coating (a core on a weapon) | recubrimiento ("Capa" is the cloak) |
+| Pick (rows or loot, to sell several) / Clear | marcar / desmarcar; counts as "Marcados: %s", never "%s marcados" (a count of 1 breaks the plural) |
 | Dungeon Break / Unstable Gate / Break Imminent | Ruptura de Mazmorra / Portal Inestable / Ruptura Inminente |
 | Suppressed (a break) / held from inside | Contenida / contenido desde dentro |
 | Red Gate / the Red Winter / seal (sealed) / the way out | Portal Rojo / el Invierno Rojo / sello (sellado) / la salida |
@@ -81,7 +103,7 @@ If you change an English line's meaning, fix the Spanish too: the test only chec
 | Crimson / Crimson Brand | Carmesí / Marca Carmesí |
 | Blood / bleeding | Sangre / sangrado |
 | Frostbite | Congelación |
-| Stun / slow / knockback | aturdimiento / ralentización / retroceso |
+| Stun / slow / knockback / knockback resistance | aturdimiento / ralentización / empuje / resistencia al empuje (Minecraft's own words) |
 | Haste / Speed / Resistance / Regeneration / Strength | Prisa / Velocidad / Resistencia / Regeneración / Fuerza |
 | Absorption hearts | corazones de absorción |
 | Veteran / Elite / Champion | Veterano / Élite / Campeón |

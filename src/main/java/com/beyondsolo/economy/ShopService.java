@@ -89,6 +89,36 @@ public final class ShopService {
         return Result.OK;
     }
 
+    /**
+     * Sells the stacks in the listed inventory slots ({@code "3,5,9"}: the rows picked in the shop), each slot once; a
+     * slot the System pays nothing for is left alone.
+     */
+    public static Result sellSlots(ServerPlayer player, String slots) {
+        if (!SystemAPI.hasSystem(player)) return Result.NO_SYSTEM;
+        var inv = player.getInventory();
+        java.util.TreeSet<Integer> which = new java.util.TreeSet<>();
+        for (String s : slots.split(",")) {
+            try {
+                which.add(Integer.parseInt(s.trim()));
+            } catch (NumberFormatException e) {
+                return Result.UNKNOWN;
+            }
+        }
+        long total = 0;
+        for (int slot : which) {
+            if (slot < 0 || slot >= inv.items.size()) continue;
+            long worth = SellPrices.of(inv.items.get(slot));
+            if (worth <= 0) continue;
+            total += worth;
+            inv.items.set(slot, ItemStack.EMPTY);
+        }
+        if (total <= 0) return Result.NOTHING;
+        Economy.add(player, total, Economy.Reason.SALE);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 0.6f, 1.8f);
+        player.containerMenu.broadcastChanges();
+        return Result.OK;
+    }
+
     private static void give(ServerPlayer player, ItemStack stack) {
         if (!player.getInventory().add(stack) && !stack.isEmpty()) player.drop(stack, false);
     }

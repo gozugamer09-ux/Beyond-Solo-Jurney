@@ -10,7 +10,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * Client -> server: something done in the storage or the shop.
  *
  * @param action one of the constants below
- * @param entry  the shop entry id (BUY)
+ * @param entry  the shop entry id (BUY), or the inventory slots, comma-separated (SELL_SLOTS)
  * @param amount how many to buy (BUY), or the inventory slot (SELL, SELL_ALL)
  */
 public record EconomyActionPayload(int action, String entry, int amount) implements CustomPacketPayload {
@@ -22,6 +22,8 @@ public record EconomyActionPayload(int action, String entry, int amount) impleme
     public static final int SELL = 2;
     /** Sell every stack of the same item as inventory slot {@code amount}. */
     public static final int SELL_ALL = 3;
+    /** Sell the stacks in the inventory slots listed in {@code entry} (the shop's picked rows). */
+    public static final int SELL_SLOTS = 4;
 
     public static final Type<EconomyActionPayload> TYPE = new Type<>(BeyondSolo.id("economy_action"));
     public static final StreamCodec<ByteBuf, EconomyActionPayload> STREAM_CODEC = StreamCodec.composite(

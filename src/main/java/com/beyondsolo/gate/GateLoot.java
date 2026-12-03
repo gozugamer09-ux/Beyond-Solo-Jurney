@@ -28,9 +28,11 @@ public final class GateLoot {
         if (t >= 3) out.add(new ItemStack(Items.GOLDEN_APPLE, 1 + r.nextInt(2)));
         if (t >= 5 && r.nextBoolean()) out.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE));
 
-        // remedies for the gate's own element, and a little more
+        // healing for the way out, remedies for the gate's own element, and a little more. Healing draughts and clotting
+        // tonics swapped places (Yordan, 2026-12-03): tonics came in every cache and healing almost never.
+        out.add(new ItemStack(com.beyondsolo.crafting.CraftingModule.HEALING_DRAUGHT.get(), 1 + r.nextInt(2)));
         out.add(new ItemStack(t >= 2 ? ModItems.GREATER_ANTIDOTE.get() : ModItems.ANTIDOTE.get(), 1 + r.nextInt(2)));
-        out.add(new ItemStack(ModItems.CLOTTING_TONIC.get(), 1 + r.nextInt(2)));
+        if (r.nextFloat() < 0.25f) out.add(new ItemStack(ModItems.CLOTTING_TONIC.get()));
         if (t >= 2) out.add(new ItemStack(ModItems.QUENCHING_ELIXIR.get()));
 
         // gear
@@ -117,8 +119,13 @@ public final class GateLoot {
             if (w != null) out.add(w);
         }
         if (level.random.nextFloat() < (ascended ? 0.7f : 0.35f)) {
-            ItemGrade g = ascended ? ascendedGrade(rank.tier(), level.random) : rollGrade(rank.tier(), level.random);
-            out.add(com.beyondsolo.equip.AccessoryRolls.random(g, level.random));
+            // the bosses of A and S gates sometimes leave a relic instead
+            if (level.random.nextFloat() < com.beyondsolo.equip.Relic.gateBossChance(rank.tier())) {
+                out.add(com.beyondsolo.equip.Relic.randomSingle(level.random));
+            } else {
+                ItemGrade g = ascended ? ascendedGrade(rank.tier(), level.random) : rollGrade(rank.tier(), level.random);
+                out.add(com.beyondsolo.equip.AccessoryRolls.random(g, level.random));
+            }
         }
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new BossLootEvent(level, boss, rank, ascended, out));
         return out;
