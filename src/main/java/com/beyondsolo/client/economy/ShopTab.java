@@ -59,6 +59,10 @@ public class ShopTab implements SystemTab {
     private float[] walletChip = {0, 0, 0, 0};
     private float[] pedestal = {0, 0};
     private final List<Object[]> hits = new ArrayList<>();
+    /** The rows picked to sell together: inventory slot -> the stack it held when picked (a changed slot is let go). */
+    private final java.util.TreeMap<Integer, ItemStack> picked = new java.util.TreeMap<>();
+    /** The sellable inventory slots, as last drawn. */
+    private List<Integer> sellable = List.of();
 
     @Override
     public Component title() {
@@ -347,8 +351,24 @@ public class ShopTab implements SystemTab {
         SysFont.draw(g, Component.translatable("shop.beyondsolo.sell_worth").getString(), x + RAIL_W / 2f, y + 24, 5.8f, SystemTheme.TEXT_SOFT, false, 0.5f);
         SysFont.draw(g, EconomyClient.format(all) + " G", x + RAIL_W / 2f, y + 33, 8f, 0xFFFFE7A6, true, 0.5f);
         SysFont.draw(g, Component.translatable("shop.beyondsolo.sell_count", slots.size()).getString(), x + RAIL_W / 2f, y + 45, 5.8f, SystemTheme.TEXT_DIM, false, 0.5f);
+        // a picked row whose stack has changed (sold, moved, used up) is let go
+        sellable = slots;
+        picked.entrySet().removeIf(e -> !slots.contains(e.getKey()) || !ItemStack.matches(player.getInventory().items.get(e.getKey()), e.getValue()));
+        float ny = y + 70;
+        if (!slots.isEmpty()) {
+            boolean everything = picked.size() == slots.size();
+            String pick = Component.translatable(everything ? "gate.beyondsolo.cache.clear" : "gate.beyondsolo.cache.pick_all").getString().toUpperCase(java.util.Locale.ROOT);
+            float pw = Math.min(RAIL_W, SysFont.width(pick, 5.6f, true) + 9);
+            float px = x + RAIL_W / 2f - pw / 2f;
+            Ui.chip(g, px, y + 67, 10, pick, 5.6f, Ui.inside(mouseX, mouseY, px, y + 67, pw, 10) ? 0xFFFFFFFF : GoldHud.GOLD, false);
+            hits.add(new Object[]{"pick_all", px, y + 67f, pw, 10f, null});
+            ny += 14;
+        }
         List<SysFont.Line> note = SysFont.wrap(Component.translatable("shop.beyondsolo.sell_note"), 5.6f, false, RAIL_W - 4);
-        for (int i = 0; i < note.size(); i++) SysFont.draw(g, note.get(i), x + 2, y + 70 + i * 7.5f, SystemTheme.TEXT_DIM, 0f);
+        for (int i = 0; i < note.size(); i++) SysFont.draw(g, note.get(i), x + 2, ny + i * 7.5f, SystemTheme.TEXT_DIM, 0f);
+        ny += note.size() * 7.5f + 5;
+        List<SysFont.Line> how = SysFont.wrap(Component.translatable("shop.beyondsolo.sell_pick_hint"), 5.6f, false, RAIL_W - 4);
+        for (int i = 0; i < how.size(); i++) SysFont.draw(g, how.get(i), x + 2, ny + i * 7.5f, SystemTheme.TEXT_SOFT, 0f);
 
         float lx = x + RAIL_W + 6;
         if (!slots.contains(chosenSlot)) chosenSlot = slots.isEmpty() ? -1 : slots.get(0);
@@ -370,7 +390,7 @@ public class ShopTab implements SystemTab {
             int gc = gradeColor(s);
             boolean on = slot == chosenSlot;
             boolean hover = Ui.inside(mouseX, mouseY, lx, ry, LIST_W, ROW_H - 2) && mouseY < y + h;
-            Ui.card(g, lx, ry, LIST_W, ROW_H - 2, 5, gc, on ? 0.6f : hover ? 0.3f : 0.08f);
+            Ui.card(g, lx, ry, LIST_W, ROW_H - 2, 5, gc, on ? 0.6f : picked.containsKey(slot) ? 0.42f : hover ? 0.3f : 0.08f);
             if (on) Shapes.pill(lx + 1.5f, ry + 4, 2, ROW_H - 10).fill(gc).glow(2, Gfx.alpha(gc, 0.7f)).draw(g);
             Shapes.box(lx + 5, ry + 1.5f, 17, 17).radius(4).fill(Gfx.alpha(gc, 0.14f)).border(0.5f, Gfx.alpha(gc, 0.4f)).draw(g);
             g.renderItem(s, (int) lx + 5, (int) ry + 2);
@@ -382,6 +402,16 @@ public class ShopTab implements SystemTab {
             SysFont.title(g, ps, lx + LIST_W - 6 - pw, ry + 6, 6.8f, 0xFFFFE7A6);
             hits.add(new Object[]{"slot", lx, ry, LIST_W, ROW_H - 2, slot});
         }
+        // a picked row's check, over its item
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        for (int i = 0; i < slots.size(); i++) {
+            float ry = y + (i - scroll) * ROW_H;
+            if (ry < y - ROW_H || ry > y + h || !picked.containsKey(slots.get(i))) continue;
+            Shapes.circle(lx + 21, ry + 3.5f, 3.4f).fill(GoldHud.GOLD).border(0.5f, 0xFFFFFFFF).draw(g);
+            Shapes.icon(Icons.CHECK, lx + 21, ry + 3.5f, 5.5f).fill(0xFF2A1800).draw(g);
+        }
+        g.pose().popPose();
         Shapes.flush(g);
         g.disableScissor();
         if (max > 0) {
@@ -406,8 +436,18 @@ public class ShopTab implements SystemTab {
             ty += Math.min(2, lines.size()) * 9 + 3;
             long same = 0;
             for (ItemStack o : player.getInventory().items) if (!o.isEmpty() && ItemStack.isSameItem(o, s)) same += SellPrices.of(o);
-            SysFont.draw(g, "+" + EconomyClient.format(SellPrices.of(s)) + " G", cx, y + h - 64, 8f, 0xFFFFE7A6, true, 0.5f);
-            bigButton(g, dx + 8, y + h - 50, dw - 16, Component.translatable("shop.beyondsolo.sell_button").getString(), null, GoldHud.GOLD, mouseX, mouseY, "sell");
+            // several rows picked (or one other than this): they sell together
+            if (!picked.isEmpty() && !(picked.size() == 1 && picked.containsKey(chosenSlot))) {
+                long worth = 0;
+                for (int slot : picked.keySet()) worth += SellPrices.of(player.getInventory().items.get(slot));
+                SysFont.draw(g, Component.translatable("shop.beyondsolo.picked_worth", picked.size(), EconomyClient.format(worth)).getString(),
+                        cx, y + h - 64, 8f, 0xFFFFE7A6, true, 0.5f);
+                bigButton(g, dx + 8, y + h - 50, dw - 16, Component.translatable("shop.beyondsolo.sell_picked", picked.size()).getString(), null,
+                        GoldHud.GOLD, mouseX, mouseY, "sell_picked");
+            } else {
+                SysFont.draw(g, "+" + EconomyClient.format(SellPrices.of(s)) + " G", cx, y + h - 64, 8f, 0xFFFFE7A6, true, 0.5f);
+                bigButton(g, dx + 8, y + h - 50, dw - 16, Component.translatable("shop.beyondsolo.sell_button").getString(), null, GoldHud.GOLD, mouseX, mouseY, "sell");
+            }
             String allLabel = Component.translatable("shop.beyondsolo.sell_all", EconomyClient.format(same)).getString();
             bigButton(g, dx + 8, y + h - 24, dw - 16, allLabel, null, GoldHud.GOLD_DEEP, mouseX, mouseY, "sell_all");
             stamp(g, cx, py, true);
@@ -513,7 +553,7 @@ public class ShopTab implements SystemTab {
         return ClientSystemData.get().rank().tier() < e.minRank().tier();
     }
 
-    private static int gradeColor(ItemStack stack) {
+    public static int gradeColor(ItemStack stack) {
         ItemGrade grade = stack.get(ModComponents.GRADE.get());
         if (grade != null) return Gfx.opaque(grade.color());
         return switch (stack.getRarity()) {
@@ -564,9 +604,25 @@ public class ShopTab implements SystemTab {
                     SystemScreen.playTick(1.6f);
                 }
                 case "slot" -> {
-                    chosenSlot = (int) hit[5];
+                    // a click shows the row and picks it (or lets it go), to sell several at once
+                    int slot = (int) hit[5];
+                    chosenSlot = slot;
                     chosenAt = Anim.now();
-                    SystemScreen.playTick(1.6f);
+                    var player = Minecraft.getInstance().player;
+                    if (picked.remove(slot) == null && player != null) picked.put(slot, player.getInventory().items.get(slot).copy());
+                    SystemScreen.playTick(picked.containsKey(slot) ? 1.6f : 1.3f);
+                }
+                case "pick_all" -> {
+                    var player = Minecraft.getInstance().player;
+                    if (picked.size() == sellable.size()) picked.clear();
+                    else if (player != null) for (int slot : sellable) picked.put(slot, player.getInventory().items.get(slot).copy());
+                    SystemScreen.playTick(1.5f);
+                }
+                case "sell_picked" -> {
+                    EconomyClient.send(EconomyActionPayload.SELL_SLOTS, picked.keySet().stream().map(String::valueOf)
+                            .collect(java.util.stream.Collectors.joining(",")), 0);
+                    picked.clear();
+                    SystemScreen.playClick();
                 }
                 case "lots" -> {
                     int d = (int) hit[5];

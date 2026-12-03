@@ -274,6 +274,42 @@ public final class GearGameTests {
     }
 
     @GameTest(template = ARENA)
+    public static void affinityCoresCoatWeapons(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper);
+        ItemStack sword = new ItemStack(Arsenal.SILVERMOON_RAPIER.get());
+        Infusions.set(sword, SkillElement.WATER);
+        net.minecraft.world.SimpleContainer box = new net.minecraft.world.SimpleContainer(1);
+        box.setItem(0, sword);
+        net.minecraft.world.inventory.Slot slot = new net.minecraft.world.inventory.Slot(box, 0, 0, 0);
+        // a venomous D core right-clicked onto the blade: a coat of nature over its water, the core used up
+        ItemStack venom = com.beyondsolo.crafting.MonsterCoreItem.of(PlayerRank.D, false, com.beyondsolo.enemy.Affinity.VENOM, 2);
+        helper.assertTrue(venom.getItem().overrideStackedOnOther(venom, slot, net.minecraft.world.inventory.ClickAction.SECONDARY, p), "the core went on");
+        Infusions.Coating coat = Infusions.coating(sword);
+        helper.assertTrue(coat != null && coat.element() == SkillElement.NATURE && coat.hits() == Infusions.COAT_HITS[1], "a coat of nature: " + coat);
+        helper.assertTrue(venom.getCount() == 1 && Infusions.striking(sword) == SkillElement.NATURE, "one core spent, the coat strikes over the infusion");
+        // a left click, a plain core or a boss core does nothing
+        helper.assertFalse(venom.getItem().overrideStackedOnOther(venom, slot, net.minecraft.world.inventory.ClickAction.PRIMARY, p), "left click: no");
+        ItemStack plain = com.beyondsolo.crafting.MonsterCoreItem.of(PlayerRank.D, false, com.beyondsolo.enemy.Affinity.NONE, 1);
+        helper.assertFalse(plain.getItem().overrideStackedOnOther(plain, slot, net.minecraft.world.inventory.ClickAction.SECONDARY, p), "a plain core has no element");
+        ItemStack boss = com.beyondsolo.crafting.MonsterCoreItem.of(PlayerRank.D, true, com.beyondsolo.enemy.Affinity.FLAME, 1);
+        helper.assertFalse(boss.getItem().overrideStackedOnOther(boss, slot, net.minecraft.world.inventory.ClickAction.SECONDARY, p), "a boss core is not wasted on it");
+        // the coat wears a hit at a time, and the infusion is back when it is gone
+        p.setItemInHand(InteractionHand.MAIN_HAND, sword);
+        Zombie z = zombie(helper);
+        z.hurt(p.damageSources().playerAttack(p), 4f);
+        helper.assertTrue(Infusions.coating(sword).hits() == Infusions.COAT_HITS[1] - 1, "a blow wears the coat: " + Infusions.coating(sword));
+        for (int i = 0; i < Infusions.COAT_HITS[1]; i++) Infusions.wearCoat(sword);
+        helper.assertTrue(Infusions.coating(sword) == null && Infusions.striking(sword) == SkillElement.WATER, "worn off: water again");
+        // armor takes no coat, and more of the same coat stops at the most a weapon holds
+        helper.assertFalse(Infusions.coat(new ItemStack(ModItems.KNIGHT_HELM.get()), SkillElement.FIRE, 30), "no coat on armor");
+        for (int i = 0; i < 10; i++) Infusions.coat(sword, SkillElement.FIRE, 30);
+        helper.assertTrue(Infusions.coating(sword).hits() == Infusions.MAX_COAT, "capped: " + Infusions.coating(sword));
+        // the core says what it is for
+        helper.assertTrue(com.beyondsolo.crafting.SystemRecipes.usesLine(plain) != null, "a core lists what it crafts");
+        helper.succeed();
+    }
+
+    @GameTest(template = ARENA)
     public static void twoAndFourPieceSetBonuses(GameTestHelper helper) {
         Zombie z = zombie(helper);
         List<? extends net.neoforged.neoforge.registries.DeferredItem<SystemArmorItem>> pieces = GearModule.SET_PIECES.get("stonehide");

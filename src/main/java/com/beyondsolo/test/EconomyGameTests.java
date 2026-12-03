@@ -222,6 +222,16 @@ public final class EconomyGameTests {
         long before = Economy.gold(p);
         ShopService.sell(p, 1, true);
         helper.assertTrue(Economy.gold(p) == before + 15, "sell all of a kind");
+        // the shop's picked rows sell together, each once; a slot worth nothing stays
+        p.getInventory().setItem(3, new ItemStack(Items.BONE, 4));
+        p.getInventory().setItem(4, new ItemStack(Items.DIRT, 8));
+        p.getInventory().setItem(5, new ItemStack(Items.BONE, 6));
+        before = Economy.gold(p);
+        helper.assertTrue(ShopService.sellSlots(p, "3,4,5,3") == ShopService.Result.OK && Economy.gold(p) == before + 10, "picked rows sell together");
+        helper.assertTrue(p.getInventory().getItem(3).isEmpty() && p.getInventory().getItem(5).isEmpty() && p.getInventory().getItem(4).is(Items.DIRT),
+                "the dirt stays");
+        helper.assertTrue(ShopService.sellSlots(p, "4") == ShopService.Result.NOTHING && ShopService.sellSlots(p, "4,x") == ShopService.Result.UNKNOWN,
+                "nothing to sell, or nonsense");
         helper.succeed();
     }
 

@@ -30,8 +30,14 @@ public final class ModEntities {
             () -> EntityType.Builder.<com.beyondsolo.awakening.ArbiterEntity>of(com.beyondsolo.awakening.ArbiterEntity::new, MobCategory.MONSTER)
                     .sized(3.4f, 10.5f).eyeHeight(9.2f).fireImmune().clientTrackingRange(16).build("arbiter"));
 
+    /** A wolf of a wildcaller's pack (Call of the Pack). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.beyondsolo.skill.PackWolf>> PACK_WOLF = ENTITY_TYPES.register("pack_wolf",
+            () -> EntityType.Builder.<com.beyondsolo.skill.PackWolf>of(com.beyondsolo.skill.PackWolf::new, MobCategory.CREATURE)
+                    .sized(0.8f, 0.95f).eyeHeight(0.8f).clientTrackingRange(10).build("pack_wolf"));
+
     @SubscribeEvent
     static void attributes(EntityAttributeCreationEvent event) {
+        event.put(PACK_WOLF.get(), com.beyondsolo.skill.PackWolf.attributes().build());
         event.put(TRAVELER.get(), TravelerEntity.attributes().build());
         event.put(GATE_BOSS.get(), com.beyondsolo.gate.GateBossEntity.attributes().build());
         event.put(ARBITER.get(), com.beyondsolo.awakening.ArbiterEntity.attributes().build());

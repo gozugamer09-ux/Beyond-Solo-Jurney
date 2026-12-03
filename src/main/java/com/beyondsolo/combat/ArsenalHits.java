@@ -381,7 +381,7 @@ public final class ArsenalHits {
         }
         if (!(bow.getItem() instanceof SystemBowItem sb)) return;
         arrow.getPersistentData().putString(BOW_TAG, BuiltInRegistries.ITEM.getKey(sb).toString());
-        com.beyondsolo.gear.Infusions.tagArrow(arrow, bow);
+        com.beyondsolo.gear.Infusions.tagArrow(arrow, bow, owner);
         boolean refused = refuses(owner, sb);
         // a charged draw: the arrow carries the bow's art (the volley's split arrows do not)
         if (!refused && sb.signature() != null && sb.signature().drawn()) ArsenalAbilities.arrowLoosed(owner, arrow);

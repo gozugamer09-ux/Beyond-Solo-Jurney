@@ -84,6 +84,7 @@ If you change an English line's meaning, fix the Spanish too: the test only chec
 | Dungeon Key / run / chain / re-run | Llave de Mazmorra / incursión / cadena / repetir |
 | Earring / necklace / ring / bracelet (rigid) | Arete / Collar / Anillo / Brazalete; soft designs take their own word: Pulsera de Cuentas / de Dijes / de Eslabones, Muñequera (cuff), Esclavina (capelet) |
 | Coating (a core on a weapon) | recubrimiento ("Capa" is the cloak) |
+| Pick (rows or loot, to sell several) / Clear | marcar / desmarcar; counts as "Marcados: %s", never "%s marcados" (a count of 1 breaks the plural) |
 | Dungeon Break / Unstable Gate / Break Imminent | Ruptura de Mazmorra / Portal Inestable / Ruptura Inminente |
 | Suppressed (a break) / held from inside | Contenida / contenido desde dentro |
 | Red Gate / the Red Winter / seal (sealed) / the way out | Portal Rojo / el Invierno Rojo / sello (sellado) / la salida |
