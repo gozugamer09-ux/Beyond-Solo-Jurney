@@ -89,7 +89,7 @@
   "gear.beyondsolo.refined.armor": "+%s de armadura",
   "gear.beyondsolo.refined.damage": "+%s%% de daño",
   "gear.beyondsolo.infused": "✦ Infusión: %s",
-  "gear.beyondsolo.coated": "✦ Capa de %s: quedan %s golpes",
+  "gear.beyondsolo.coated": "✦ Recubrimiento de %s: quedan %s golpes",
   "gear.beyondsolo.signature_of": "Botín insignia: %s (portal de rango %s)",
   "notify.beyondsolo.gear.signature.title": "Botín insignia: %s",
   "notify.beyondsolo.forge.great.title": "Refinado a +%s",
