@@ -152,6 +152,7 @@ public final class SkillWorldFx {
                 case HURL -> p.duration() > 0 ? lasting : 0.9f;
                 case FORCE -> 0.7f;
                 case EXCHANGE -> Math.max(0.6f, lasting);
+                case KNIFE, GRAPPLE, PARRY, AXE, BREAK, PLUNGE, SHARDS, GUILLOTINE -> MartialFx.life(p);
             };
         }
     }
@@ -205,6 +206,21 @@ public final class SkillWorldFx {
             // one hand on a creature at a time: a new grip replaces the old one, and size 0 only takes it off
             ACTIVE.removeIf(f -> f.p.kind() == SkillFxPayload.Kind.GRASP && f.p.entityId() == p.entityId());
             if (Math.abs(p.size()) < 0.05f) return;
+        }
+        if ((p.kind() == SkillFxPayload.Kind.GRAPPLE || p.kind() == SkillFxPayload.Kind.PLUNGE) && p.size() < 0.05f) {
+            // a hook let go (it is reeled in), a dive landed: size 0 is only that
+            float t = now(0);
+            for (Fx f : ACTIVE) {
+                if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId()) f.endBy = Math.min(f.endBy, (t - f.start) / 20f + 0.15f);
+            }
+            return;
+        }
+        if (p.kind() == SkillFxPayload.Kind.PARRY && p.duration() == 0) {
+            // the blow met the guard: it is spent
+            float t = now(0);
+            for (Fx f : ACTIVE) {
+                if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.duration() > 0) f.endBy = Math.min(f.endBy, (t - f.start) / 20f + 0.1f);
+            }
         }
         if (p.kind() == SkillFxPayload.Kind.HURL && p.duration() == 0) {
             // it came down: the air stops tearing round it, and size 0 was only that
@@ -564,6 +580,7 @@ public final class SkillWorldFx {
                 FxParticles.wisps(at.x, at.y + 0.6, at.z, p.size() * 0.5, 10, c, 0.28f);
                 SkillShake.hit(at, 0.12f, 10, SkillShake.SWEEP);
             }
+            case KNIFE, GRAPPLE, PARRY, AXE, BREAK, PLUNGE, SHARDS, GUILLOTINE -> MartialFx.start(level, p, e, o);
             default -> {}
         }
     }
@@ -958,6 +975,7 @@ public final class SkillWorldFx {
                             .frame(RANDOM.nextInt(16)).blend().life(FxParticles.rf(14, 22)).size(0.25f, 0.6f).color(mix(c, 0xEEF2F6, 0.7f))
                             .alpha(0.35f).fade(0.15f, 0.35f).drag(0.92f);
                 }
+                case KNIFE, GRAPPLE, GUILLOTINE -> MartialFx.tick(level, p, fx.origin, age);
                 default -> {}
             }
         }
@@ -2832,6 +2850,8 @@ public final class SkillWorldFx {
                         pose.popPose();
                     }
                 }
+                case KNIFE, GRAPPLE, PARRY, AXE, BREAK, PLUNGE, SHARDS, GUILLOTINE ->
+                        MartialFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
             }
             pose.popPose();
         }

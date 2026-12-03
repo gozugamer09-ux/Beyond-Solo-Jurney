@@ -315,6 +315,8 @@ public final class Skills {
 
     /** Touch the class so every skill is registered. */
     public static void init() {
+        SharedSkills.init();
+        WarriorSkills.init();
         SubclassSkills.init();
         RuneArts.init();
         MonarchPowers.init();
