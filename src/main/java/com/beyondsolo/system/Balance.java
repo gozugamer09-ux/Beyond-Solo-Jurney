@@ -18,14 +18,17 @@ import java.util.WeakHashMap;
  * raises the power of their skills, procs and summons ({@link #power}). A fresh hunter has the vanilla 20 health;
  * a level 75 hunter has about 1,500 (a VIT-heavy guardian twice that), and hits about sixty times harder.</p>
  *
- * <p><b>The creatures.</b> They keep pace: a gate rank's typical creature is an even match for a hunter at that rank's
- * {@link #homeLevel} (E 3, D 13, C 26, B 41, A 56, S 74), so its health is multiplied by {@link #health} (as much as
- * a hunter's blows grew by then) and its damage by {@link #damage} (as much as a hunter's staying power grew). The
- * higher ranks' pools hold heavier kinds, so each rank's numbers are evened out by how heavy its pool is
- * ({@code enemy.Enemies#poolScale}): the pool's average creature lands on the curve and its kinds keep their spread
- * around it. {@link #healthAt} and {@link #damageAt} are the same curve by level, for content made for one hunter
- * (job trials, the penalty zone, nests, summons); {@link #strengthAt} is both in one number, the scale creatures'
- * hidden levels are read on.</p>
+ * <p><b>The creatures.</b> A gate rank is made for a hunter at its {@link #homeLevel} (E 3, D 15, C 30, B 46, A 62,
+ * S 90), who clears one alone with real danger; a party of three takes it on from the start of its band, the level
+ * hunters reach the rank at ({@link #bandStart}: E 1, D 11, C 24, B 39, A 54, S 72). Its creatures' health is multiplied by {@link #health} (as
+ * much as a hunter's blows grew by then) and their damage by {@link #damage} (as much as a hunter's staying power
+ * grew), both times how far a hunter's skills, sweeps and gear outgrow that plain growth ({@link #TOUGHER},
+ * {@link #FIERCER}, measured on the fight bench). The higher ranks' pools hold heavier kinds, so each rank's numbers are
+ * evened out by how heavy its pool is ({@code enemy.Enemies#poolScale}): the pool's average creature lands on the
+ * curve and its kinds keep their spread around it. {@link #healthAt} and {@link #damageAt} are the same curve by
+ * level, for content made for one hunter (the penalty zone, nests, great threats); {@link #strengthAt} is both in one
+ * number, the scale creatures' hidden levels are read on. Summons, shadows, allies, duelists and trials keep pace with
+ * the hunters' own growth instead ({@link #hunterHealthAt}, {@link #hunterDamageAt}).</p>
  *
  * <p><b>Old flat numbers.</b> Flat heals (food, potions, most healing skills), absorption shields, hazards and the
  * blows of creatures that are not the System's were sized for health pools of 20 to 60. They are multiplied by
@@ -56,6 +59,8 @@ public final class Balance {
     public static final double LEVEL_DAMAGE = 0.03;
     /** Each point of a stat the hunter's class leans on: +3% skill, proc and summon power (scaled by how much it leans). */
     public static final double POWER_PER_POINT = 0.03;
+    /** Each point of the stat a weapon's kind leans on: +5% to its signature art ({@link #artPower}). */
+    public static final double ART_PER_POINT = 0.05;
     /**
      * Stat points beyond what a hunter's levels gave them (rank bonus, rewards, the job change) that count as one more
      * level on the creatures' level scale: a level is its three points and about as much again in health and damage.
@@ -66,13 +71,40 @@ public final class Balance {
 
     // ------------------------------------------------------------------ creatures, by rank E D C B A S
 
-    private static final int[] HOME_LEVELS = {3, 13, 26, 41, 56, 74};
-    private static final double[] HEALTH = {1, 3.39, 8.06, 17.06, 30.48, 55.03};
-    private static final double[] DAMAGE = {1, 3.78, 9.79, 22.76, 39.87, 69.71};
-    /** The same curve by level: the home levels, the first levels, and on past S to the level cap. */
+    /**
+     * The level each rank's gates are made for: a hunter of it can clear one alone, with real danger. A party of three
+     * takes one on from the start of its band ({@link #bandStart}); far below that, its creatures crush a hunter.
+     */
+    private static final int[] HOME_LEVELS = {3, 15, 30, 46, 62, 90};
+    /** The level a hunter usually reaches each rank at, and from which a party of three of them takes its gates on. */
+    private static final int[] BAND_STARTS = {1, 11, 24, 39, 54, 72};
     private static final double[] CURVE_LEVELS = {1, 3, 13, 26, 41, 56, 74, 80, 90, 100};
-    private static final double[] CURVE_HEALTH = {0.705, 1, 3.39, 8.06, 17.06, 30.48, 55.03, 62.56, 76.15, 91.05};
-    private static final double[] CURVE_DAMAGE = {0.654, 1, 3.78, 9.79, 22.76, 39.87, 69.71, 80.60, 100.77, 123.52};
+    /**
+     * How a hunter grows, by level, next to a fresh one: their blows (and so the health a creature needs to stand up to
+     * them) and their staying power (and so the blows a creature needs to threaten them). The hunters' side of the
+     * scale: summons, shadows, allies and duelists keep pace with it ({@link #hunterHealthAt}, {@link #hunterDamageAt}).
+     */
+    private static final double[] HUNTER_HEALTH = {0.705, 1, 3.39, 8.06, 17.06, 30.48, 55.03, 62.56, 76.15, 91.05};
+    private static final double[] HUNTER_DAMAGE = {0.654, 1, 3.78, 9.79, 22.76, 39.87, 69.71, 80.60, 100.77, 123.52};
+    /**
+     * How much tougher and fiercer than that the System's creatures are, by the same levels. A hunter's skills, sweeps
+     * and gear outgrow the plain curve (measured on the fight bench, {@code test/GateBench}: a hunter felled a creature
+     * of their own level in under a second, and whole S-rank gates fell to level 50 hunters), and more so the higher they
+     * go, so a creature of a level needs this much more health and bite to stand a real fight against a hunter of it.
+     * Past A the climb is steeper still: S-rank gates and everything sized past them are for hunters with help (a party
+     * of three from level 72 clears an S gate with some risk; one hunter alone needs the top levels and real skill).
+     */
+    private static final double[] TOUGHER = {1.0, 1.0, 2.4, 4.4, 9.5, 11.0, 12.0, 14.6, 20.2, 20.8};
+    private static final double[] FIERCER = {1.0, 1.0, 1.0, 1.05, 1.15, 1.25, 1.35, 1.6, 2.24, 2.24};
+    /** The creatures' curve: the hunters' times how much tougher and fiercer creatures are. */
+    private static final double[] CURVE_HEALTH = times(HUNTER_HEALTH, TOUGHER);
+    private static final double[] CURVE_DAMAGE = times(HUNTER_DAMAGE, FIERCER);
+
+    private static double[] times(double[] a, double[] b) {
+        double[] out = new double[a.length];
+        for (int i = 0; i < a.length; i++) out[i] = a[i] * b[i];
+        return out;
+    }
 
     /** An E-rank dungeon boss; every rank multiplies it like its creatures. */
     public static final float BOSS_HEALTH = 300f;
@@ -87,19 +119,28 @@ public final class Balance {
     public static final float DOOR_BOSS_HEALTH = 228f;
     public static final float DOOR_BOSS_DAMAGE = 10.5f;
 
-    /** Creature health multiplier for a gate rank (E 1 up to S 55). */
+    /** Creature health multiplier for a gate rank: the creatures' curve at its home level (E 1, S about 1,540). */
     public static double health(PlayerRank rank) {
-        return HEALTH[rank.ordinal()];
+        return healthAt(homeLevel(rank));
     }
 
-    /** Creature damage multiplier for a gate rank (E 1 up to S 70). */
+    /** Creature damage multiplier for a gate rank (E 1, S about 226). */
     public static double damage(PlayerRank rank) {
-        return DAMAGE[rank.ordinal()];
+        return damageAt(homeLevel(rank));
     }
 
-    /** The level of the hunter a rank's plain creatures are an even match for. */
+    /** The level a rank's gates are made for: a hunter of it clears one alone, with real danger. */
     public static int homeLevel(PlayerRank rank) {
         return HOME_LEVELS[rank.ordinal()];
+    }
+
+    /**
+     * The level a hunter usually reaches a rank at (E 1, D 11, C 24, B 39, A 54, S 72), and from which a party of three
+     * of them takes on that rank's gates. Between it and the home level a hunter alone needs help; below it, the rank's
+     * creatures crush them.
+     */
+    public static int bandStart(PlayerRank rank) {
+        return BAND_STARTS[rank.ordinal()];
     }
 
     /** Creature health multiplier for content made for a hunter of this level (fractions allowed, past 100 too). */
@@ -112,10 +153,23 @@ public final class Balance {
         return curve(CURVE_DAMAGE, level);
     }
 
-    /** The gate rank made for a hunter of this level: the highest whose home level they are near (E below D's). */
+    /**
+     * How much a hunter of this level's blows have grown next to a fresh hunter's: what summons, shadows and allies
+     * grow their blows by to keep pace with their hunters ({@link #summonDamage}).
+     */
+    public static double hunterHealthAt(double level) {
+        return curve(HUNTER_HEALTH, level);
+    }
+
+    /** How much a hunter of this level's staying power has grown: what summons and allies grow their health by. */
+    public static double hunterDamageAt(double level) {
+        return curve(HUNTER_DAMAGE, level);
+    }
+
+    /** The rank a hunter of this level usually holds: the highest whose band they have reached ({@link #bandStart}). */
     public static PlayerRank rankFor(double level) {
         PlayerRank best = PlayerRank.E;
-        for (PlayerRank r : PlayerRank.values()) if (level >= homeLevel(r) - 2) best = r;
+        for (PlayerRank r : PlayerRank.values()) if (level >= bandStart(r)) best = r;
         return best;
     }
 
@@ -125,6 +179,27 @@ public final class Balance {
      */
     public static double strengthAt(double level) {
         return Math.sqrt(healthAt(level) * damageAt(level));
+    }
+
+    /**
+     * How much tougher than the hunters' own growth the System's creatures of a level are ({@link #TOUGHER}): their
+     * health next to the plain curve's.
+     */
+    public static double tougherAt(double level) {
+        return healthAt(level) / hunterHealthAt(level);
+    }
+
+    /** The level whose content has this health multiplier ({@link #healthAt}): fractions allowed, at least 1, on past the cap. */
+    public static double levelForHealth(double health) {
+        int last = CURVE_LEVELS.length - 1;
+        if (!(health > CURVE_HEALTH[0])) return CURVE_LEVELS[0];
+        for (int i = 1; i <= last; i++) {
+            if (health <= CURVE_HEALTH[i] || i == last) {
+                double t = Math.log(health / CURVE_HEALTH[i - 1]) / Math.log(CURVE_HEALTH[i] / CURVE_HEALTH[i - 1]);
+                return CURVE_LEVELS[i - 1] + t * (CURVE_LEVELS[i] - CURVE_LEVELS[i - 1]);
+            }
+        }
+        return CURVE_LEVELS[last];
     }
 
     /** The level whose content has this strength ({@link #strengthAt}): fractions allowed, at least 1, on past the cap. */
@@ -226,6 +301,15 @@ public final class Balance {
         return POWER_PER_POINT * c.statWeight(stat) / max * Math.max(0, d.total(stat) - Stat.BASE);
     }
 
+    /**
+     * The power of a weapon's signature art: the level bonus, and {@link #ART_PER_POINT} for every point of the stat the
+     * weapon's kind leans on ({@code item.arsenal.WeaponKind#stat}), whatever the wielder's class. 1 without the System.
+     */
+    public static double artPower(SystemData d, Stat stat) {
+        if (!d.isAwakened()) return 1;
+        return levelDamage(d.level()) * (1 + ART_PER_POINT * Math.max(0, d.total(stat) - Stat.BASE));
+    }
+
     /** Bows, crossbows and thrown weapons: +10% a SENSE point and the level bonus. */
     public static double rangedPower(SystemData d) {
         if (!d.isAwakened()) return 1;
@@ -250,15 +334,15 @@ public final class Balance {
     }
 
     /**
-     * A summon or a shadow keeps pace with the creatures of its master's level: its blows grow as their health does,
-     * its health as their blows do. At least what it was made with.
+     * A summon or a shadow keeps pace with its master: its blows grow as a hunter's do, its health as a hunter's staying
+     * power does (the hunters' side of the curve, {@link #hunterHealthAt}). At least what it was made with.
      */
     public static double summonDamage(SystemData d) {
-        return d.isAwakened() ? Math.max(1, healthAt(powerLevel(d))) : 1;
+        return d.isAwakened() ? Math.max(1, hunterHealthAt(powerLevel(d))) : 1;
     }
 
     public static double summonHealth(SystemData d) {
-        return d.isAwakened() ? Math.max(1, damageAt(powerLevel(d))) : 1;
+        return d.isAwakened() ? Math.max(1, hunterDamageAt(powerLevel(d))) : 1;
     }
 
     /** A flat bonus blow (a gear proc, a burst) by this attacker, grown the way its other blows grow. */

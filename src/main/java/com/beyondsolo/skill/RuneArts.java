@@ -457,7 +457,8 @@ public final class RuneArts {
                     int l = Math.max(1, data.level(ASHEN_BULWARK.path()));
                     float original = amount;
                     amount *= com.beyondsolo.system.BalanceHooks.keep(p, 1 - bulwarkBlock(l) / 100f);
-                    if (attacker instanceof LivingEntity foe && foe != p && direct == attacker && !event.getSource().is(DamageTypeTags.IS_PROJECTILE)) {
+                    if (attacker instanceof LivingEntity foe && foe != p && direct == attacker && !event.getSource().is(DamageTypeTags.IS_PROJECTILE)
+                            && !event.getSource().is(net.minecraft.world.damagesource.DamageTypes.THORNS)) {
                         foe.hurt(p.damageSources().thorns(p), original * bulwarkReturn(l) / 100f);
                     }
                     RuneFx.play(p, Kind.WALL, ASHEN_BULWARK.color(), p.position(), flat(p.getLookAngle(), p), 1.7f, 0, 0);

@@ -1,5 +1,6 @@
 package com.beyondsolo.item.arsenal;
 
+import com.beyondsolo.system.Stat;
 import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
@@ -47,6 +48,19 @@ public enum WeaponKind {
 
     public float weight() {
         return weight;
+    }
+
+    /**
+     * The stat this kind's signature art grows with, whoever wields it ({@code system.Balance#artPower}): AGI for the
+     * quick blades, INT for staves, SENSE for bows, STR for everything swung with weight behind it.
+     */
+    public Stat stat() {
+        return switch (this) {
+            case DAGGER, RAPIER, KATANA, CLAW -> Stat.AGI;
+            case STAFF -> Stat.INT;
+            case BOW -> Stat.SENSE;
+            default -> Stat.STR;
+        };
     }
 
     /** Better Combat preset, e.g. "bettercombat:claymore". */

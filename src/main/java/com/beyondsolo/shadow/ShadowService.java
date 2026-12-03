@@ -206,7 +206,7 @@ public final class ShadowService {
 
     /**
      * A shadow's health beside its master: what its record gives ({@link #maxHealth(ShadowRecord, int)}), grown so it
-     * keeps pace with the creatures of its master's level ({@link Balance#summonHealth}). Works on both sides.
+     * keeps pace with its master's own staying power ({@link Balance#summonHealth}). Works on both sides.
      */
     public static float maxHealth(ShadowRecord r, SystemData master) {
         return (float) (maxHealth(r, master.total(Stat.INT)) * Balance.summonHealth(master));

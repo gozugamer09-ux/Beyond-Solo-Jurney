@@ -111,8 +111,8 @@ public final class CreatureNameGameTests {
     }
 
     /**
-     * Where each gate rank's typical plain creature sits: its rank's home level on the power curve (E 3, D 13, C 26,
-     * B 41, A 56, S 74), whatever kinds its pool holds (each rank's pool is evened out by Enemies.poolScale).
+     * Where each gate rank's typical plain creature sits: its rank's home level on the power curve (E 3, D 15, C 30,
+     * B 46, A 62, S 90), whatever kinds its pool holds (each rank's pool is evened out by Enemies.poolScale).
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void typicalCreatureOfARankSitsAtItsHomeLevel(GameTestHelper helper) {
@@ -170,7 +170,8 @@ public final class CreatureNameGameTests {
         helper.assertTrue(Threat.of(30, 30f) == Threat.EVEN && Threat.of(150, 150f) == Threat.EVEN, "the same level is orange at any level");
         helper.assertTrue(Threat.of(33, 30f) == Threat.EVEN, "a little above is orange");
         helper.assertTrue(Threat.of(1, 10f) == Threat.WEAKER && Threat.of(20, 40f) == Threat.WEAKER, "far below is white");
-        helper.assertTrue(Threat.of(28, 30f) == Threat.EVEN, "a step below is still about your level");
+        // the creatures' curve is steep in the middle levels: two levels down is already about 15% weaker
+        helper.assertTrue(Threat.of(29, 30f) == Threat.EVEN, "a level below is still about your level");
         helper.assertTrue(Threat.of(30, 10f) == Threat.FAR_STRONGER && Threat.of(80, 40f) == Threat.FAR_STRONGER, "far above is red");
         for (int h = 1; h <= 300; h += 7) {
             Threat last = Threat.WEAKER;

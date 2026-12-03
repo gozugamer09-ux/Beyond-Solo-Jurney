@@ -127,6 +127,7 @@ public final class BalanceGameTests {
         helper.assertTrue(Balance.healthAt(120) > Balance.healthAt(100), "and on past the cap");
         for (double l = 1; l <= 150; l += 0.5) {
             helper.assertTrue(near(Balance.levelForStrength(Balance.strengthAt(l)), l, 1e-6), "strength reads back as its level, at " + l);
+            helper.assertTrue(near(Balance.levelForHealth(Balance.healthAt(l)), l, 1e-6), "health reads back as its level, at " + l);
         }
 
         // the higher ranks' pools hold heavier kinds; each is evened out so its typical creature lands on the curve
@@ -138,8 +139,11 @@ public final class BalanceGameTests {
         Mob gloomfang = Enemies.spawn(helper.getLevel(), PlayerRank.S, EnemyModule.type(MonsterKind.GLOOMFANG),
                 helper.absolutePos(new BlockPos(2, 2, 2)), EnemyTraits.NONE, -1);
         helper.assertTrue(gloomfang != null, "an S gloomfang");
-        helper.assertTrue(near(Enemies.killWorth(gloomfang), gloomfang.getMaxHealth() / Enemies.poolScale(PlayerRank.S), 0.5),
-                "its kill is worth its rank's full health: " + Enemies.killWorth(gloomfang));
+        helper.assertTrue(near(Enemies.killWorth(gloomfang), gloomfang.getMaxHealth() / Enemies.poolScale(PlayerRank.S)
+                        / Math.sqrt(Balance.tougherAt(Balance.homeLevel(PlayerRank.S))), 0.5),
+                "its kill is worth its rank's full health, its extra toughness paid by the square root: " + Enemies.killWorth(gloomfang));
+        helper.assertTrue(Balance.tougherAt(Balance.homeLevel(PlayerRank.S)) > Balance.tougherAt(Balance.homeLevel(PlayerRank.D)),
+                "the higher ranks' creatures outgrow the plain curve more");
         gloomfang.discard();
 
         // a gate's creature carries its rank's growth, and the growth can be read back
@@ -283,13 +287,13 @@ public final class BalanceGameTests {
         helper.succeed();
     }
 
-    /** The rival hunters stand near their ranks' home levels and stay under the cap, so a hunter at the cap can top the board. */
+    /** The rival hunters stand near the levels their ranks are reached at and stay under the cap, so a hunter at the cap can top the board. */
     @GameTest(template = ARENA)
     public static void aHunterAtTheCapCanTopTheRankings(GameTestHelper helper) {
         for (Rival r : Rivals.ALL) {
             float last = r.levelOn(1_000_000L);
             helper.assertTrue(last < Balance.MAX_LEVEL, r.name() + " stays under the level cap: " + last);
-            helper.assertTrue(Math.abs(r.levelOn(0) - Balance.homeLevel(r.rank())) <= 12, r.name() + " starts near their rank's home level: " + r.levelOn(0));
+            helper.assertTrue(Math.abs(r.levelOn(0) - Balance.bandStart(r.rank())) <= 12, r.name() + " starts near the level their rank is reached at: " + r.levelOn(0));
         }
         ServerPlayer p = player(helper, PlayerClass.WARRIOR);
         levelTo(p, Balance.MAX_LEVEL);

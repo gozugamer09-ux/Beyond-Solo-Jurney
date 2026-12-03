@@ -77,7 +77,7 @@ public final class BossLoot {
         int tier = rank.tier();
         List<ItemStack> out = new ArrayList<>();
         if (r.nextFloat() < t.weaponChance()) out.add(weapon(t, r));
-        out.add(new ItemStack(GearModule.REFINING_STONE.get(), 2 + tier + r.nextInt(2)));
+        out.add(new ItemStack(GearModule.REFINING_STONE.get(), 1 + tier + r.nextInt(2)));
         if (r.nextFloat() < 0.5f) out.add(new ItemStack(GearModule.CRYSTALS.get(t.element()).get()));
         if (tier >= 3 && r.nextFloat() < 0.4f) out.add(new ItemStack(GearModule.WARD_SEAL.get()));
         return out;

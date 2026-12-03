@@ -9,11 +9,13 @@ import com.beyondsolo.enemy.EnemyHooks;
 import com.beyondsolo.gate.BossKind;
 import com.beyondsolo.gate.GateBossEntity;
 import com.beyondsolo.guild.GuildModule;
+import com.beyondsolo.job.Subclass;
 import com.beyondsolo.light.LightSanctum;
 import com.beyondsolo.light.Mantle;
 import com.beyondsolo.monarch.Dominion;
 import com.beyondsolo.monarch.MonarchDomain;
 import com.beyondsolo.registry.ModEntities;
+import com.beyondsolo.ruler.RulerBoss;
 import com.beyondsolo.ruler.RulerModule;
 import com.beyondsolo.shadow.ShadowRank;
 import com.beyondsolo.skill.SkillElement;
@@ -107,6 +109,22 @@ public final class FairFightGameTests {
         return got == 0 ? 0 : total / got;
     }
 
+    /** The plainest of {@code n} blows that land on {@code target} from full health: none of a hunter's procs on it. */
+    private static double plainest(LivingEntity target, DamageSource source, float amount, int n) {
+        double least = 0;
+        for (int i = 0; i < n; i++) {
+            target.setHealth(target.getMaxHealth());
+            target.setAbsorptionAmount(0);
+            target.invulnerableTime = 0;
+            float before = target.getHealth();
+            target.hurt(source, amount);
+            float lost = before - target.getHealth();
+            if (lost > 0 && (least == 0 || lost < least)) least = lost;
+        }
+        target.setHealth(target.getMaxHealth());
+        return least;
+    }
+
     private static <T extends Mob> T made(GameTestHelper helper, EntityType<T> type) {
         T e = type.create(helper.getLevel());
         if (e == null) throw new IllegalStateException("can't make " + type);
@@ -133,7 +151,10 @@ public final class FairFightGameTests {
                 double blows = h.getMaxHealth() / Math.max(0.01, taken);
                 fights.add(cls + " vs " + kind + ": felled in " + Math.round(felled) + " s, falls to " + Math.round(blows) + " blows");
                 if (cls == PlayerClass.WARRIOR) {
-                    helper.assertTrue(hit > 0 && felled < 400, "a crowned warrior can fell " + kind + ": " + fights.get(fights.size() - 1));
+                    // plain swings alone, half an hour to near an hour (Hunger's blood shrugs off a blood crown's): a
+                    // crowned hunter's skills, sweeps and gear bring it to about 8 to 12 minutes on the fight bench
+                    // (GateBench), the longest fight there is, but never out of reach
+                    helper.assertTrue(hit > 0 && felled < 4000, "a crowned warrior can fell " + kind + ": " + fights.get(fights.size() - 1));
                     helper.assertTrue(felled > 20, "but not in a moment: " + fights.get(fights.size() - 1));
                 }
                 helper.assertTrue(taken > 0 && blows < 60, "the monarch's blows land on a crowned " + cls + ": " + fights.get(fights.size() - 1));
@@ -338,9 +359,59 @@ public final class FairFightGameTests {
         helper.assertTrue(b.threatLevel() == Balance.MAX_LEVEL, "and never past the cap");
         b.discard();
         ColossalBoss host = threat(helper, WorldBossKind.HUNGER, Balance.MAX_LEVEL);
+        // past what a health bar holds, a great threat carries the ceiling and takes every blow that much smaller
+        float full = WorldBossKind.HUNGER.health(Balance.MAX_LEVEL);
+        helper.assertTrue(full > ColossalBoss.HEALTH_CEILING, "a monarch at the cap outgrows the ceiling: " + full);
+        helper.assertTrue(Math.abs(host.getMaxHealth() - ColossalBoss.HEALTH_CEILING) < 1f
+                        && Math.abs(host.bulk() * host.getMaxHealth() - full) < full * 1e-4f,
+                "it carries the ceiling and the rest as bulk: " + host.getMaxHealth() + " x " + host.bulk());
         double[] grow = host.hostScale();
         helper.assertTrue(grow[0] > 1 && grow[1] > 1, "a monarch's army grows with it past S: " + grow[0] + ", " + grow[1]);
+        // its XP, like any kill's, pays only the square root of how much tougher than the plain curve it is
+        float worth = (float) (host.getMaxHealth() / Math.sqrt(Balance.tougherAt(Balance.MAX_LEVEL)));
+        helper.assertTrue(Math.abs(host.xpHealth() - worth) < 1f && Math.abs(com.beyondsolo.enemy.Enemies.killWorth(host) - worth) < 1f,
+                "its kill and its pay count " + worth + " health: " + host.xpHealth());
         host.discard();
+        helper.succeed();
+    }
+
+    /**
+     * A monarch takes each hunter's blow smaller for every other hunter at its fight, so a party is only somewhat faster
+     * than one hunter alone and the fight stays long.
+     */
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void aMonarchsFightStaysLongHoweverManyCome(GameTestHelper helper) {
+        Hunter first = BalanceLab.hunter(helper, PlayerClass.WARRIOR, 90, false);
+        Hunter second = BalanceLab.hunter(helper, PlayerClass.MAGE, 90, false);
+        still(first);
+        still(second);
+        for (WorldBossKind kind : new WorldBossKind[]{WorldBossKind.STILLNESS, WorldBossKind.VERDICT, WorldBossKind.TITAN}) {
+            ColossalBoss boss = threat(helper, kind, Balance.MAX_LEVEL);
+            if (boss instanceof RulerBoss ruler) {
+                // a ruler holds its blows against hunters until they stand against the light
+                ruler.aggressor(first.getUUID());
+                ruler.aggressor(second.getUUID());
+            }
+            double alone = plainest(boss, first.damageSources().playerAttack(first), 1000, 8);
+            // the second hunter joins: they strike it (past the hurt time the first one's blows left)
+            boss.invulnerableTime = 0;
+            boss.hurt(second.damageSources().playerAttack(second), 1000);
+            boss.countCrowd();
+            double together = plainest(boss, first.damageSources().playerAttack(first), 1000, 8);
+            if (kind.sovereign()) {
+                helper.assertTrue(boss.crowd() == 2, kind + " counts both hunters at its fight: " + boss.crowd());
+                // the share comes off before armour, which bends it a little
+                double share = 1 + ColossalBoss.CROWD_SHARE, ratio = alone / Math.max(1e-6, together);
+                helper.assertTrue(alone > 0 && ratio > share - 0.2 && ratio < share + 0.2,
+                        kind + " takes a blow about " + share + " times smaller with two at its fight: " + together + " of " + alone);
+            } else {
+                helper.assertTrue(boss.crowd() == 1 && Math.abs(together - alone) < alone * 0.02,
+                        "a world boss falls faster to more hunters: " + together + " of " + alone);
+            }
+            boss.discard();
+        }
+        BalanceLab.release(first);
+        BalanceLab.release(second);
         helper.succeed();
     }
 
@@ -374,6 +445,54 @@ public final class FairFightGameTests {
             helper.assertTrue(entry > best * 1.05f, ranks[i] + " at its first level beats " + ranks[i - 1] + " at its last: " + entry + " vs " + best);
         }
         helper.succeed();
+    }
+
+    /**
+     * The playtest that started the gate rebalance (2026-12-03): a level 50 healer cleared S gates alone. An S gate is
+     * made for a party from level 72 now: a level 50 healer standing in one of its rooms keeps falling.
+     */
+    @GameTest(template = GateBench.HALL, batch = "gate_bench", timeoutTicks = 40 + GateBench.ROOM_CAP + 100)
+    public static void aLevelFiftyHealerCannotSoloAnSGate(GameTestHelper helper) {
+        GateBench.Run run = new GateBench.Run(helper, PlayerRank.S, false, 1, List.of(GateBench.hunter(helper, Subclass.LIGHTBINDER, 50)), 50);
+        boolean[] over = {false};
+        helper.onEachTick(() -> {
+            if (over[0]) return;
+            run.tick();
+            int deaths = run.roomDeaths[0];
+            if (deaths < 3 && run.roomTicks[0] == 0) return;
+            over[0] = true;
+            run.end();
+            BeyondSolo.LOGGER.info("[gate bench] a level 50 healer alone in an S room: fell {} times, {}", deaths,
+                    run.roomTicks[0] > 0 ? "cleared in " + run.roomTicks[0] / 20 + " s" : "not cleared");
+            if (deaths < 3) helper.fail("a level 50 healer cleared an S room alone, falling " + deaths + " times");
+            helper.succeed();
+        });
+    }
+
+    /** ...and a party of three at the start of S's band clears its rooms with some risk, well before the room's cap. */
+    @GameTest(template = GateBench.HALL, batch = "gate_bench", timeoutTicks = 40 + 20 * 60 + 100)
+    public static void aPartyFromTheStartOfTheBandClearsAnSRoom(GameTestHelper helper) {
+        int level = Balance.bandStart(PlayerRank.S);
+        List<BalanceLab.Hunter> party = new ArrayList<>();
+        for (Subclass s : List.of(Subclass.BLOODRAGER, Subclass.PYROMANCER, Subclass.LIGHTBINDER)) party.add(GateBench.hunter(helper, s, level));
+        GateBench.Run run = new GateBench.Run(helper, PlayerRank.S, false, 1, party, 72);
+        boolean[] over = {false};
+        int[] ticks = {0};
+        helper.onEachTick(() -> {
+            if (over[0]) return;
+            run.tick();
+            boolean cleared = run.roomTicks[0] > 0;
+            if (!cleared && ++ticks[0] < 40 + 20 * 60) return;
+            over[0] = true;
+            int deaths = run.roomDeaths[0];
+            run.end();
+            BeyondSolo.LOGGER.info("[gate bench] a party of three at level {} in an S room: {} foes, cleared in {} s, fell {} times", level,
+                    run.foeCount, run.roomTicks[0] / 20.0, deaths);
+            helper.assertTrue(run.foeCount >= 3, "the room has its pack: " + run.foeCount);
+            helper.assertTrue(cleared, "a party of three at level " + level + " clears an S room within a minute");
+            helper.assertTrue(deaths <= 3, "a party of three at level " + level + " clears an S room falling at most 3 times: " + deaths);
+            helper.succeed();
+        });
     }
 
     private FairFightGameTests() {}
