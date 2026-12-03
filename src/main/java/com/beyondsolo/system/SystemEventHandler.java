@@ -79,8 +79,8 @@ public final class SystemEventHandler {
             boolean fought = player.tickCount - lastAttack < 60;
             Exhaustion.tickSecond(player, sprinted, fought);
 
-            // Mana regen: 1/s plus a bit per INT.
-            data.setMana(data.mana() + 1f + (data.total(Stat.INT) - Stat.BASE) * 0.05f);
+            // Mana regen: 1/s plus a bit per INT (faster with the Stargazer's Clarity).
+            data.setMana(data.mana() + (1f + (data.total(Stat.INT) - Stat.BASE) * 0.05f) * com.beyondsolo.equip.RelicPowers.manaRegen(player));
             SystemAPI.sync(player);
         }
     }

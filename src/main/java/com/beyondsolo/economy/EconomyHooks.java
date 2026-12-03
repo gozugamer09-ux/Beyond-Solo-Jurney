@@ -85,7 +85,8 @@ public final class EconomyHooks {
         if (dead.level().isClientSide || dead instanceof Player || !(dead instanceof Enemy)) return;
         if (!(event.getSource().getEntity() instanceof ServerPlayer p)) return;
         long gold = killGold(dead);
-        if (gold > 0 && SystemAPI.hasSystem(p)) Economy.add(p, gold, Economy.Reason.KILL);
+        // the Wanderer's Fortune finds more on the hunter's own kills (the party's share stays as it was)
+        if (gold > 0 && SystemAPI.hasSystem(p)) Economy.add(p, Math.round(gold * (double) com.beyondsolo.equip.RelicPowers.goldFactor(p)), Economy.Reason.KILL);
         // the party members fighting alongside get a part of it
         long shared = com.beyondsolo.party.Parties.share(gold);
         if (shared <= 0) return;
