@@ -35,6 +35,11 @@ public final class ModEntities {
             () -> EntityType.Builder.<com.beyondsolo.skill.PackWolf>of(com.beyondsolo.skill.PackWolf::new, MobCategory.CREATURE)
                     .sized(0.8f, 0.95f).eyeHeight(0.8f).clientTrackingRange(10).build("pack_wolf"));
 
+    /** What skills tear out of the ground is drawn from: only ever in a client's own level, never spawned or saved. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.beyondsolo.skill.SkillMatterEntity>> SKILL_MATTER = ENTITY_TYPES.register("skill_matter",
+            () -> EntityType.Builder.<com.beyondsolo.skill.SkillMatterEntity>of(com.beyondsolo.skill.SkillMatterEntity::new, MobCategory.MISC)
+                    .sized(0.25f, 0.25f).noSave().noSummon().fireImmune().clientTrackingRange(1).build("skill_matter"));
+
     @SubscribeEvent
     static void attributes(EntityAttributeCreationEvent event) {
         event.put(PACK_WOLF.get(), com.beyondsolo.skill.PackWolf.attributes().build());

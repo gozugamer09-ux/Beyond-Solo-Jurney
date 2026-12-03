@@ -107,6 +107,62 @@ public final class ModRenderTypes {
         return ENERGY.apply(texture);
     }
 
+    private static final RenderStateShard.ShaderStateShard SOLID_SHADER = new RenderStateShard.ShaderStateShard(
+            () -> ModShaders.solid() != null ? ModShaders.solid() : ModShaders.energy());
+
+    /** How lit the world about the camera is (see {@link #solidLight}). */
+    private static float solidLight = 1;
+
+    /** Solid bodies are as lit as the world about them: their shader colour is that light, which their own light ignores. */
+    private static final RenderStateShard.TexturingStateShard SOLID_LIGHT = new RenderStateShard.TexturingStateShard("beyondsolo_solid_light",
+            () -> RenderSystem.setShaderColor(solidLight, solidLight, solidLight, 1), () -> RenderSystem.setShaderColor(1, 1, 1, 1));
+
+    /**
+     * Sets how lit the world about the camera is for this frame's solid bodies, from about a third (night, a dark cave)
+     * to 1 (day): their bodies take it, the light of their edges, veins and rims does not.
+     */
+    public static void solidLight(float light) {
+        solidLight = light;
+    }
+
+    private static final Function<ResourceLocation, RenderType> SOLID = Util.memoize(texture -> LateFx.create("beyondsolo_solid",
+            DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS, 1536,
+            RenderType.CompositeState.builder()
+                    .setShaderState(SOLID_SHADER)
+                    .setTexturingState(SOLID_LIGHT)
+                    .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
+                    .setTransparencyState(RenderStateShard.NO_TRANSPARENCY)
+                    .setWriteMaskState(RenderStateShard.COLOR_DEPTH_WRITE)
+                    .setCullState(RenderStateShard.CULL)));
+
+    /**
+     * A solid skill effect: a lit body that hides what is behind it and writes depth, so the light drawn after it
+     * passes behind it (a blade, a spear, a shard, a plate of a barrier). The texture's red is heat, its green the
+     * dissolve noise the vertex alpha burns away, its blue the grain; the vertex colour is the body's, and its hue
+     * the colour of its light. Closed shapes: back faces are culled. See {@code shaders/core/solid.fsh}.
+     */
+    public static RenderType solid(ResourceLocation texture) {
+        return SOLID.apply(texture);
+    }
+
+    private static final Function<ResourceLocation, RenderType> GLASS = Util.memoize(texture -> LateFx.create("beyondsolo_glass",
+            DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS, 1536,
+            RenderType.CompositeState.builder()
+                    .setShaderState(SOLID_SHADER)
+                    .setTexturingState(SOLID_LIGHT)
+                    .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .setCullState(RenderStateShard.CULL)));
+
+    /**
+     * {@link #solid} that lets some of what is behind it through (the texture's alpha): ice, water, crystal. Writes no
+     * depth, so draw it after the solid bodies.
+     */
+    public static RenderType glass(ResourceLocation texture) {
+        return GLASS.apply(texture);
+    }
+
     private static final Function<ResourceLocation, RenderType> FLAME = Util.memoize(texture -> LateFx.create("beyondsolo_flame",
             DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS, 1536,
             RenderType.CompositeState.builder()

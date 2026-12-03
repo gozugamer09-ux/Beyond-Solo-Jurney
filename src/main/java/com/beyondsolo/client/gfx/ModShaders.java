@@ -19,6 +19,7 @@ public final class ModShaders {
     private static ShaderInstance light;
     private static ShaderInstance energy;
     private static ShaderInstance flame;
+    private static ShaderInstance solid;
 
     @SubscribeEvent
     static void register(RegisterShadersEvent event) {
@@ -43,6 +44,13 @@ public final class ModShaders {
                     loaded -> energy = loaded);
         } catch (Exception e) {
             BeyondSolo.LOGGER.error("Could not load the skill skin shader. Skill effects fall back to plain light.", e);
+        }
+        solid = null;
+        try {
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), BeyondSolo.id("solid"), DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL),
+                    loaded -> solid = loaded);
+        } catch (Exception e) {
+            BeyondSolo.LOGGER.error("Could not load the solid skill effect shader. Solid effects fall back to the skill skin shader.", e);
         }
         flame = null;
         try {
@@ -78,6 +86,14 @@ public final class ModShaders {
      */
     public static ShaderInstance flame() {
         return flame;
+    }
+
+    /**
+     * The shader for solid skill effects (blades, spears, shards, plates): lit bodies with a highlight, a rim of the
+     * element's light, glowing heat and a burning dissolve (shaders/core/solid.fsh). Null if it failed to load.
+     */
+    public static ShaderInstance solid() {
+        return solid;
     }
 
     private ModShaders() {}

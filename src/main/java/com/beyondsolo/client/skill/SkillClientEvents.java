@@ -78,6 +78,7 @@ public final class SkillClientEvents {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) return;
             SkillWorldFx.tick();
+            SkillMatter.tick();
             FxParticles.tick();
             for (int i = 0; i < SLOT_KEYS.length; i++) {
                 while (SLOT_KEYS[i].consumeClick()) {
@@ -91,6 +92,7 @@ public final class SkillClientEvents {
             ClientSkills.clear();
             SkillOverlay.reset();
             SkillWorldFx.clear();
+            SkillMatter.clear();
             FxParticles.clear();
             SkillShake.clear();
             SkillBar.reset();
