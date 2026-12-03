@@ -111,6 +111,20 @@ def hot():
     save("hot", 0.9 + 0.1 * fbm(SIZE, SIZE, 2, 2, 2, 71), dissolve(72), np.ones((SIZE, SIZE)))
 
 
+def cloth():
+    """Linen, bandages and straps: u along the strip, v across it. A fine weave of threads going over and under each
+    other, a faint warmth in a thread along each hem (v near 0 and 1), no light of its own elsewhere."""
+    x, y = grid()
+    warp = 0.5 + 0.5 * np.cos(2 * np.pi * x * 16)
+    weft = 0.5 + 0.5 * np.cos(2 * np.pi * y * 8)
+    over = (np.floor(x * 16) + np.floor(y * 8)) % 2
+    weave = np.where(over > 0, warp, weft)
+    grain = (0.7 + 0.3 * weave) * (0.88 + 0.12 * fbm(SIZE, SIZE, 4, 4, 3, 81))
+    d = np.minimum(y, 1 - y)
+    hem = 0.3 * np.exp(-((d - 0.09) / 0.018) ** 2)
+    save("cloth", hem, dissolve(82), grain)
+
+
 def preview(path):
     tiles = []
     for name, out in SAVED:
@@ -129,6 +143,7 @@ if __name__ == "__main__":
     bark()
     water()
     hot()
+    cloth()
     if "--preview" in sys.argv:
         preview(sys.argv[sys.argv.index("--preview") + 1])
     print("wrote", ", ".join(n for n, _ in SAVED))

@@ -1,12 +1,15 @@
 package com.beyondsolo.test;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.combat.ArsenalHits;
 import com.beyondsolo.combat.Buildups;
 import com.beyondsolo.combat.ModAttributes;
 import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.quest.QuestEngine;
 import com.beyondsolo.quest.QuestTestAccess;
 import com.beyondsolo.skill.AssassinSkills;
+import com.beyondsolo.skill.HealerSkills;
+import com.beyondsolo.skill.MageSkills;
 import com.beyondsolo.skill.RangerSkills;
 import com.beyondsolo.skill.SharedSkills;
 import com.beyondsolo.skill.Skill;
@@ -29,7 +32,9 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Vindicator;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
@@ -49,8 +54,7 @@ import java.util.UUID;
 
 /**
  * The second set of skills: the ones every class shares (knives, a grappling hook, a parry, a breather and two
- * passives) and each class's own (the warrior's, the assassin's and the ranger's so far). Run with
- * {@code ./gradlew runGameTestServer}.
+ * passives) and each class's own (all but the guardian's so far). Run with {@code ./gradlew runGameTestServer}.
  *
  * <p>Blows on the hunter are posted as damage events, since a stand-in player can't be hurt; blows on creatures are
  * real. Crits and dodges are off wherever damage is compared.</p>
@@ -102,11 +106,16 @@ public final class SkillSetGameTests {
 
     /** A zombie standing still at {@code pos} with {@code health} health. */
     private static Zombie zombie(GameTestHelper helper, BlockPos pos, float health) {
-        Zombie z = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, pos);
-        z.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
-        z.setHealth(health);
-        steady(z);
-        return z;
+        return creature(helper, EntityType.ZOMBIE, pos, health);
+    }
+
+    /** The same, of another kind. */
+    private static <T extends Mob> T creature(GameTestHelper helper, EntityType<T> type, BlockPos pos, float health) {
+        T e = helper.spawnWithNoFreeWill(type, pos);
+        e.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
+        e.setHealth(health);
+        steady(e);
+        return e;
     }
 
     /** Turns the player to look at a point. */
@@ -652,6 +661,284 @@ public final class SkillSetGameTests {
             float expected = 0.85f / 1.5f;
             helper.assertTrue(a.taken > 0 && Math.abs(b.taken / a.taken - expected) < 0.03f, "a little weaker through each: " + b.taken + " vs " + a.taken);
             helper.succeed();
+        });
+    }
+
+    // ================================================================ mage
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void icicleSpearGoesThroughAndFreezesWhatWasSlowed(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.MAGE, MageSkills.ICICLE_SPEAR);
+        Zombie first = zombie(helper, new BlockPos(1, 2, 3), 400), behind = zombie(helper, new BlockPos(1, 2, 5), 400);
+        // slowed already: the spear freezes it solid
+        first.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 0));
+        face(p, first.getEyePosition());
+        Tally a = tally(helper, first, p), b = tally(helper, behind, p);
+        helper.assertTrue(SkillAPI.cast(p, MageSkills.ICICLE_SPEAR), "the spear flies");
+        helper.runAfterDelay(6, () -> {
+            helper.assertTrue(a.blows == 1 && b.blows == 1, "it struck the first and went on through to the one behind: " + a.blows + ", " + b.blows
+                    + " (and " + a.others + ", " + b.others + " from elsewhere)");
+            helper.assertTrue(first.hasEffect(ModEffects.FROZEN), "what was slowed is frozen solid: " + first.getActiveEffects());
+            helper.assertTrue(behind.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && !behind.hasEffect(ModEffects.FROZEN),
+                    "the other only chilled: " + behind.getActiveEffects());
+            helper.assertTrue(a.taken > 0 && Math.abs(b.taken / a.taken - MageSkills.PIERCE_SHARE) < 0.03f, "weaker through: " + b.taken + " vs " + a.taken);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void runawayBoulderStrikesEachInItsWayOnceHarderTheFurtherItRolled(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.MAGE, MageSkills.RUNAWAY_BOULDER);
+        // from the middle of the near side, facing down the arena: a wall right ahead leaves the boulder no room
+        Vec3 mid = helper.absoluteVec(new Vec3(3.5, 2, 1.5));
+        p.moveTo(mid.x, mid.y, mid.z, 0f, 0f);
+        helper.setBlock(new BlockPos(3, 2, 3), Blocks.STONE);
+        helper.setBlock(new BlockPos(3, 3, 3), Blocks.STONE);
+        helper.assertTrue(!SkillAPI.cast(p, MageSkills.RUNAWAY_BOULDER), "no room to roll");
+        helper.assertTrue(cooldown(p, MageSkills.RUNAWAY_BOULDER) == 0, "a refused cast costs nothing");
+        helper.setBlock(new BlockPos(3, 2, 3), Blocks.AIR);
+        helper.setBlock(new BlockPos(3, 3, 3), Blocks.AIR);
+        Zombie near = zombie(helper, new BlockPos(3, 2, 3), 400), far = zombie(helper, new BlockPos(3, 2, 5), 400);
+        Zombie aside = zombie(helper, new BlockPos(1, 2, 4), 400);
+        Tally a = tally(helper, near, p), b = tally(helper, far, p), c = tally(helper, aside, p);
+        helper.assertTrue(SkillAPI.cast(p, MageSkills.RUNAWAY_BOULDER), "the boulder rolls");
+        helper.runAfterDelay(12, () -> {
+            helper.assertTrue(a.blows == 1 && b.blows == 1, "each in its way was struck once: " + a.blows + ", " + b.blows
+                    + " (and " + a.others + ", " + b.others + " from elsewhere)");
+            helper.assertTrue(b.taken > a.taken, "harder the further it had rolled: " + b.taken + " vs " + a.taken);
+            helper.assertTrue(far.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "and slowed: " + far.getActiveEffects());
+            helper.assertTrue(c.blows == 0, "what stood aside is untouched");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void iceCoffinHoldsItAndTheFirstBlowBreaksItForMore(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.MAGE, MageSkills.ICE_COFFIN);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 3), 400), plain = zombie(helper, new BlockPos(4, 2, 1), 400);
+        face(p, z.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, MageSkills.ICE_COFFIN), "the ice closes over it");
+        helper.assertTrue(MageSkills.encased(z), "sealed in");
+        MobEffectInstance held = z.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        helper.assertTrue(held != null && held.getAmplifier() >= 9, "it can't move: " + z.getActiveEffects());
+        helper.assertTrue(incoming(p, p.damageSources().mobAttack(z), 10) == 0, "nor strike from inside");
+        float base = incoming(plain, p.damageSources().playerAttack(p), 10);
+        float breaking = incoming(z, p.damageSources().playerAttack(p), 10);
+        float bonus = MageSkills.coffinShatter(5) / 100f;
+        helper.assertTrue(Math.abs(breaking - base * (1 + bonus)) < 0.05f, "the blow that breaks it lands harder: " + breaking + " vs " + base);
+        MobEffectInstance after = z.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        helper.assertTrue(after == null || after.getAmplifier() < 9, "and frees it: " + z.getActiveEffects());
+        float next = incoming(z, p.damageSources().playerAttack(p), 10);
+        helper.assertTrue(Math.abs(next - base) < 0.05f, "the next blow is a plain one: " + next + " vs " + base);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(!MageSkills.encased(z), "the coffin is gone");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void arcanePylonShootsTheNearestOnceASecond(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.MAGE, MageSkills.ARCANE_PYLON);
+        Zombie near = zombie(helper, new BlockPos(3, 2, 4), 400), far = zombie(helper, new BlockPos(5, 2, 1), 400);
+        Tally a = tally(helper, near, p), b = tally(helper, far, p);
+        face(p, helper.absoluteVec(new Vec3(3.5, 2, 3.5)));
+        helper.assertTrue(SkillAPI.cast(p, MageSkills.ARCANE_PYLON), "the pylon rises");
+        helper.runAfterDelay(MageSkills.PYLON_RISE + 3, () -> {
+            helper.assertTrue(a.blows == 1 && b.blows == 0, "its first shot struck the nearest: " + a.blows + ", " + b.blows
+                    + " (and " + a.others + ", " + b.others + " from elsewhere)");
+            helper.runAfterDelay(MageSkills.PYLON_GAP, () -> {
+                helper.assertTrue(a.blows == 2 && b.blows == 0, "and the next a second later, at the same one: " + a.blows + ", " + b.blows);
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void shatterpointBreaksWhatIsFrozenHarderAndIntoShards(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.MAGE, MageSkills.ICICLE_SPEAR);
+        Zombie a = zombie(helper, new BlockPos(1, 2, 3), 400), b = zombie(helper, new BlockPos(3, 2, 1), 400);
+        ArsenalHits.freeze(a, p, 200);
+        ArsenalHits.freeze(b, p, 200);
+        Tally ta = tally(helper, a, p), tb = tally(helper, b, p);
+        face(p, a.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, MageSkills.ICICLE_SPEAR), "a spear into one frozen solid, without the passive");
+        helper.runAfterDelay(3, () -> {
+            SkillAPI.learn(p, MageSkills.SHATTERPOINT, 5, SkillEvent.Source.COMMAND);
+            SkillAPI.resetCooldowns(p);
+            face(p, b.getEyePosition());
+            helper.assertTrue(SkillAPI.cast(p, MageSkills.ICICLE_SPEAR), "and one into another, with it");
+            helper.runAfterDelay(3, () -> {
+                helper.assertTrue(ta.blows == 1 && tb.blows == 1, "a spear each: " + ta.blows + ", " + tb.blows
+                        + " (and " + ta.others + ", " + tb.others + " from elsewhere)");
+                float bonus = MageSkills.shatterBonus(5) / 100f;
+                helper.assertTrue(ta.taken > 0 && Math.abs(tb.taken / ta.taken - (1 + bonus)) < 0.02f,
+                        "what is frozen breaks harder: " + tb.taken + " vs " + ta.taken);
+                // small, so the kill's experience doesn't level the hunter up
+                Zombie doomed = zombie(helper, new BlockPos(4, 2, 4), 20), beside = zombie(helper, new BlockPos(5, 2, 4), 400);
+                ArsenalHits.freeze(doomed, p, 200);
+                Tally tn = tally(helper, beside, p);
+                doomed.hurt(p.damageSources().playerAttack(p), 1000);
+                helper.assertTrue(doomed.isDeadOrDying(), "the kill");
+                helper.runAfterDelay(3, () -> {
+                    helper.assertTrue(tn.blows == 1, "it burst into shards that struck the one beside it: " + tn.blows + " (and " + tn.others + " from elsewhere)");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void frostOrbPeltsWhatItPassesAndFreezesItInTheBurst(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.MAGE, MageSkills.FROST_ORB);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 4), 400);
+        Tally t = tally(helper, z, p);
+        // looking straight down the arena: the orb drifts to the far wall and waits there
+        helper.assertTrue(SkillAPI.cast(p, MageSkills.FROST_ORB), "the orb sets out");
+        helper.runAfterDelay(MageSkills.ORB_TICKS + 3, () -> {
+            int volleys = MageSkills.ORB_TICKS / MageSkills.ORB_GAP;
+            helper.assertTrue(t.blows == volleys + 1, "an icicle every volley, then the burst: " + t.blows + " (and " + t.others + " from elsewhere)");
+            helper.assertTrue(z.hasEffect(ModEffects.FROZEN), "the chilled one froze in the burst: " + z.getActiveEffects());
+            helper.succeed();
+        });
+    }
+
+    // ================================================================ healer
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void holyWaterHealsHuntersAndSearsTheUndeadWorst(GameTestHelper helper) {
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.HEALER, HealerSkills.HOLY_WATER);
+        Zombie undead = zombie(helper, new BlockPos(1, 2, 3), 400);
+        Vindicator living = creature(helper, EntityType.VINDICATOR, new BlockPos(3, 2, 3), 400);
+        Tally a = tally(helper, undead, p), b = tally(helper, living, p);
+        p.setHealth(p.getMaxHealth() * 0.5f);
+        p.setRemainingFireTicks(100);
+        float before = p.getHealth();
+        face(p, undead.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, HealerSkills.HOLY_WATER), "the flask flies");
+        helper.runAfterDelay(6, () -> {
+            helper.assertTrue(a.blows == 1 && b.blows == 1, "both monsters in the splash were seared: " + a.blows + ", " + b.blows
+                    + " (and " + a.others + ", " + b.others + " from elsewhere)");
+            helper.assertTrue(b.taken > 0 && Math.abs(a.taken / b.taken - 1.5f) < 0.03f, "the undead worst: " + a.taken + " vs " + b.taken);
+            helper.assertTrue(p.getHealth() > before, "the healer standing in it was healed: " + before + " -> " + p.getHealth());
+            helper.assertTrue(!p.isOnFire(), "and put out");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void bindWoundsStopsTheBleedingAndSoftensEveryBlow(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.HEALER, HealerSkills.BIND_WOUNDS);
+        Zombie z = zombie(helper, new BlockPos(4, 2, 1), 400);
+        float plain = incoming(p, p.damageSources().mobAttack(z), 20);
+        Buildups.add(p, Buildups.BLOOD, 30, z);
+        helper.assertTrue(Buildups.get(p, Buildups.BLOOD) > 0, "bleeding");
+        p.setHealth(p.getMaxHealth() * 0.5f);
+        float before = p.getHealth();
+        // nobody else in their sights: their own wounds
+        helper.assertTrue(SkillAPI.cast(p, HealerSkills.BIND_WOUNDS), "the linen goes on");
+        helper.assertTrue(HealerSkills.bound(p) && p.getHealth() > before, "bound, and healed at once: " + before + " -> " + p.getHealth());
+        helper.assertTrue(Buildups.get(p, Buildups.BLOOD) == 0, "the bleeding stopped");
+        float softened = incoming(p, p.damageSources().mobAttack(z), 20);
+        helper.assertTrue(Math.abs(softened - plain * HealerSkills.BIND_KEEP) < 0.05f, "every blow lands lighter: " + softened + " of " + plain);
+        float now = p.getHealth();
+        helper.runAfterDelay(22, () -> {
+            helper.assertTrue(p.getHealth() > now, "the wounds close slowly: " + now + " -> " + p.getHealth());
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void tollingBellTrapsWhatItFallsOnAndTollsThrice(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.HEALER, HealerSkills.TOLLING_BELL);
+        Zombie under = zombie(helper, new BlockPos(1, 2, 3), 400), beside = zombie(helper, new BlockPos(3, 2, 3), 400);
+        Tally a = tally(helper, under, p), b = tally(helper, beside, p);
+        face(p, under.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, HealerSkills.TOLLING_BELL), "the bell falls");
+        // it steps aside as the bell comes down, not far enough to get out from under its lip
+        Vec3 aside = helper.absoluteVec(new Vec3(2.3, 2, 3.5));
+        under.teleportTo(aside.x, aside.y, aside.z);
+        helper.runAfterDelay(HealerSkills.BELL_DROP + 1, () -> {
+            MobEffectInstance held = under.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            helper.assertTrue(held != null && held.getAmplifier() >= 9, "what it fell on is trapped: " + under.getActiveEffects());
+            helper.runAfterDelay(2 * HealerSkills.TOLL_GAP + 2, () -> {
+                helper.assertTrue(a.blows == 3 && b.blows == 3, "three tolls: " + a.blows + ", " + b.blows
+                        + " (and " + a.others + ", " + b.others + " from elsewhere)");
+                helper.assertTrue(b.taken > 0 && Math.abs(a.taken / b.taken - 1.5f) < 0.03f, "the one under it hardest: " + a.taken + " vs " + b.taken);
+                helper.assertTrue(helper.relativeVec(under.position()).distanceTo(new Vec3(1.5, 2, 3.5)) < 0.3,
+                        "caught under its middle, and still there: " + helper.relativeVec(under.position()));
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void lifeseedBloomsWhenItsBearerFallsLow(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.HEALER, HealerSkills.LIFESEED);
+        // nobody else in their sights: on themselves
+        helper.assertTrue(SkillAPI.cast(p, HealerSkills.LIFESEED), "the seed is planted");
+        helper.assertTrue(HealerSkills.seeded(p), "on the healer");
+        float max = p.getMaxHealth();
+        p.setHealth(max * 0.5f);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(HealerSkills.seeded(p) && Math.abs(p.getHealth() - max * 0.5f) < 0.01f, "half health is not low enough to bloom");
+            p.setHealth(max * 0.3f);
+            helper.runAfterDelay(2, () -> {
+                float share = HealerSkills.bloomShare(5) / 100f;
+                helper.assertTrue(!HealerSkills.seeded(p), "it bloomed");
+                helper.assertTrue(Math.abs(p.getHealth() - max * (0.3f + share)) < 0.01f * max,
+                        "and healed a share of max health: " + p.getHealth() + " of " + max);
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void graceUnderFireHealsStrongerOnceStruck(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.HEALER, HealerSkills.BIND_WOUNDS, HealerSkills.GRACE_UNDER_FIRE);
+        Zombie z = zombie(helper, new BlockPos(4, 2, 1), 400);
+        p.setHealth(1);
+        helper.assertTrue(SkillAPI.cast(p, HealerSkills.BIND_WOUNDS), "a heal while nothing has struck");
+        float calm = p.getHealth() - 1;
+        helper.assertTrue(!SkillAPI.hasBuff(p, HealerSkills.BUFF_GRACE), "unlit so far");
+        incoming(p, p.damageSources().mobAttack(z), 2);
+        helper.assertTrue(SkillAPI.hasBuff(p, HealerSkills.BUFF_GRACE), "a blow lights it");
+        p.setHealth(1);
+        SkillAPI.resetCooldowns(p);
+        helper.assertTrue(SkillAPI.cast(p, HealerSkills.BIND_WOUNDS), "and the same heal under fire");
+        float lit = p.getHealth() - 1;
+        float bonus = HealerSkills.graceBonus(5) / 100f;
+        helper.assertTrue(calm > 0 && Math.abs(lit / calm - (1 + bonus)) < 0.02f, "heals stronger: " + lit + " vs " + calm);
+        helper.succeed();
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void censerSweepStrikesEachLapAndLeavesHealingIncense(GameTestHelper helper) {
+        // the second lap flings them: walls keep them out of the arenas next door
+        closeIn(helper);
+        ServerPlayer p = hunter(helper, PlayerClass.HEALER, HealerSkills.CENSER_SWEEP);
+        Zombie front = zombie(helper, new BlockPos(1, 2, 4), 400), side = zombie(helper, new BlockPos(4, 2, 1), 400);
+        Zombie far = zombie(helper, new BlockPos(5, 2, 5), 400);
+        Tally a = tally(helper, front, p), b = tally(helper, side, p), c = tally(helper, far, p);
+        p.setHealth(p.getMaxHealth() * 0.5f);
+        float before = p.getHealth();
+        helper.assertTrue(SkillAPI.cast(p, HealerSkills.CENSER_SWEEP), "the censer swings");
+        int swing = HealerSkills.LAP_TICKS * HealerSkills.LAPS;
+        helper.runAfterDelay(swing + 2, () -> {
+            helper.assertTrue(a.blows == 2 && b.blows == 2, "struck once a lap: " + a.blows + ", " + b.blows
+                    + " (and " + a.others + ", " + b.others + " from elsewhere)");
+            helper.assertTrue(c.blows == 0, "out of its reach, untouched");
+            helper.assertTrue(helper.relativeVec(front.position()).distanceTo(new Vec3(1.5, 2, 4.5)) > 0.5, "the second lap flung them off: "
+                    + helper.relativeVec(front.position()));
+            helper.runAfterDelay(16, () -> {
+                helper.assertTrue(p.getHealth() > before, "the incense heals the healer standing in it: " + before + " -> " + p.getHealth());
+                helper.succeed();
+            });
         });
     }
 }

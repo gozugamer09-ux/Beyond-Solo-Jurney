@@ -342,7 +342,10 @@ public final class SkillGameTests {
         helper.assertTrue(SkillTomeItem.read(p, named), "a tome for a known skill raises it");
         helper.assertTrue(SkillAPI.level(p, Skills.MENDING_LIGHT) == 2, "Mending Light is level 2 now");
         // unread tomes run dry only when everything is mastered
-        for (int i = 0; i < 200; i++) SkillTomeItem.read(p, SkillTomeItem.unread());
+        for (int i = 0; i < 2000 && SkillTomeItem.read(p, SkillTomeItem.unread()); i++) {}
+        for (Skill s : Skills.forClass(PlayerClass.HEALER)) {
+            if (!s.advanced()) helper.assertTrue(SkillAPI.level(p, s) == Skill.MAX_LEVEL, s.path() + " mastered before the tomes ran dry");
+        }
         helper.assertTrue(!SkillTomeItem.read(p, SkillTomeItem.unread()), "nothing left to learn");
         ServerPlayer asleep = player(helper, null, null);
         helper.assertTrue(!SkillTomeItem.read(asleep, SkillTomeItem.unread()), "no tomes before the evaluation");
@@ -515,7 +518,7 @@ public final class SkillGameTests {
             long own = Skills.all().stream().filter(s -> s.owner() == c && s.subclass() == null).count();
             long actives = Skills.all().stream().filter(s -> s.owner() == c && s.subclass() == null && s.isActive()).count();
             // the first set (8, 6 of them active), and the second set's six (five active) for the classes that have it
-            boolean second = c == PlayerClass.WARRIOR || c == PlayerClass.ASSASSIN || c == PlayerClass.RANGER;
+            boolean second = c != PlayerClass.GUARDIAN;
             helper.assertTrue(own == (second ? 14 : 8), c + " has its own skills, found " + own);
             helper.assertTrue(actives == (second ? 11 : 6), c + " has its actives, found " + actives);
         }

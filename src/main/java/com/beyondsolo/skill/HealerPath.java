@@ -129,10 +129,11 @@ public final class HealerPath {
         return worst;
     }
 
-    /** How much stronger this healer's skills heal: Benediction, the subclass's own gifts and the avatar's light. */
+    /** How much stronger this healer's skills heal: Benediction, Grace Under Fire, the subclass's own gifts and the avatar's light. */
     private static float healPower(ServerPlayer p) {
         SkillData data = SkillAPI.get(p);
         float bonus = 0.04f * data.level(Skills.BENEDICTION.path()) + 0.03f * data.level(INNER_RADIANCE.path()) + 0.04f * data.level(SANCTITY.path());
+        bonus += HealerSkills.grace(p);
         if (data.hasBuff(BUFF_AVATAR, now(p))) bonus += 0.5f;
         return 1 + bonus;
     }

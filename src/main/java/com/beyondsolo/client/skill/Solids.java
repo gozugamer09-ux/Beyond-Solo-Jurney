@@ -44,7 +44,9 @@ final class Solids {
     static final ResourceLocation WATER = skin("water");
     /** Light through and through: cores, the white-hot heart of a blow. */
     static final ResourceLocation HOT = skin("hot");
-    private static final ResourceLocation[] SOLID = {EDGE, CRYSTAL, MAGMA, METAL, BARK, HOT};
+    /** Linen and straps: a weave of threads, u along the strip and v across it, a faint warm thread along each hem. */
+    static final ResourceLocation CLOTH = skin("cloth");
+    private static final ResourceLocation[] SOLID = {EDGE, CRYSTAL, MAGMA, METAL, BARK, HOT, CLOTH};
     private static final ResourceLocation[] GLASS = {CRYSTAL, WATER};
 
     private static ResourceLocation skin(String name) {
@@ -604,6 +606,119 @@ final class Solids {
         sweep(pose, buffers, hilt, new Vec3[]{guard.add(u.scale(width * 0.2f)), gripEnd}, new float[]{width * 0.11f, width * 0.11f}, 6, 0, 0, 1, 2,
                 new float[]{presence, presence});
         boulder(pose, buffers, hilt, gripEnd.add(u.scale(width * 0.14f)), width * 0.2f, 7, 0, presence);
+    }
+
+    /**
+     * A body turned on a lathe round {@code axis} through {@code base}: a bell, a flask, a censer. {@code profile} is its
+     * outline as (radius, height) pairs, listed so that the body lies to the left of the way the outline runs (the
+     * radius to the right, the height up): up its outside, and down its inside if it is hollow. A radius of 0 at an
+     * end closes it there. u runs round it ({@code uTurns} times), v along the outline, {@code vPerBlock} a block: the
+     * metal picture's lines of light then ring it.
+     */
+    static void lathe(PoseStack pose, MultiBufferSource buffers, Mat mat, Vec3 base, Vec3 axis, float[] profile, int sides, float spin,
+                      float uTurns, float vPerBlock, float presence) {
+        int n = profile.length / 2;
+        if (presence <= 0.01f || n < 2 || sides < 3 || axis.lengthSqr() < 1.0e-8) return;
+        Vec3 up = axis.normalize();
+        Vec3 e1 = up.cross(Math.abs(up.y) < 0.95 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).normalize();
+        Vec3 e2 = up.cross(e1);
+        Vec3[] radial = new Vec3[sides + 1];
+        for (int j = 0; j <= sides; j++) {
+            double th = spin + Mth.TWO_PI * j / sides;
+            radial[j] = e1.scale(Math.cos(th)).add(e2.scale(Math.sin(th)));
+        }
+        Mesh mesh = new Mesh(pose, buffers, mat, presence);
+        float run = 0;
+        for (int i = 0; i + 1 < n; i++) {
+            float r0 = profile[2 * i], h0 = profile[2 * i + 1], r1 = profile[2 * i + 2], h1 = profile[2 * i + 3];
+            float dr = r1 - r0, dh = h1 - h0;
+            float len = Mth.sqrt(dr * dr + dh * dh);
+            if (len < 1.0e-5f) continue;
+            // the outline's outer side: its way turned a quarter to the right
+            float nr = dh / len, nh = -dr / len;
+            float v0 = run * vPerBlock, v1 = (run + len) * vPerBlock;
+            run += len;
+            for (int j = 0; j < sides; j++) {
+                Vec3 a = base.add(radial[j].scale(r0)).add(up.scale(h0)), b = base.add(radial[j + 1].scale(r0)).add(up.scale(h0));
+                Vec3 c = base.add(radial[j + 1].scale(r1)).add(up.scale(h1)), d = base.add(radial[j].scale(r1)).add(up.scale(h1));
+                Vec3 out = radial[j].add(radial[j + 1]).scale(0.5 * nr).add(up.scale(nh));
+                float ua = uTurns * j / sides, ub = uTurns * (j + 1) / sides;
+                mesh.quad(a, b, c, d, new float[]{ua, v0, ub, v0, ub, v1, ua, v1}, out, null);
+            }
+        }
+    }
+
+    /**
+     * A flat band along {@code path}: {@code width[i]} across at each point along {@code across[i]}, {@code thick}
+     * through. A strip of linen wound round a body, a strap, a leaf. u runs along it, {@code uPerBlock} a block, v across
+     * it from 0 to 1; {@code presence} null is whole.
+     */
+    static void band(PoseStack pose, MultiBufferSource buffers, Mat mat, Vec3[] path, Vec3[] across, float[] width, float thick, float uPerBlock,
+                     float[] presence) {
+        int n = path.length;
+        if (n < 2) return;
+        Vec3[] a = new Vec3[n], b = new Vec3[n], lift = new Vec3[n];
+        float[] u = new float[n];
+        double run = 0;
+        Vec3 last = null;
+        for (int i = 0; i < n; i++) {
+            Vec3 t = path[Math.min(n - 1, i + 1)].subtract(path[Math.max(0, i - 1)]);
+            Vec3 s = across[i].lengthSqr() < 1.0e-10 ? new Vec3(0, 1, 0) : across[i].normalize();
+            Vec3 face = t.cross(s);
+            if (face.lengthSqr() < 1.0e-12) face = last != null ? last : new Vec3(0, 0, 1);
+            face = face.normalize();
+            if (last != null && face.dot(last) < 0) face = face.scale(-1);
+            last = face;
+            a[i] = path[i].subtract(s.scale(width[i] / 2));
+            b[i] = path[i].add(s.scale(width[i] / 2));
+            lift[i] = face.scale(thick / 2);
+            if (i > 0) run += path[i].distanceTo(path[i - 1]);
+            u[i] = (float) (run * uPerBlock);
+        }
+        Mesh mesh = new Mesh(pose, buffers, mat, 1);
+        for (int i = 0; i + 1 < n; i++) {
+            float a0 = presence == null ? 1 : presence[i], a1 = presence == null ? 1 : presence[i + 1];
+            if (a0 <= 0.01f && a1 <= 0.01f) continue;
+            float[] al = {a0, a1, a1, a0};
+            Vec3 f0 = lift[i], f1 = lift[i + 1];
+            Vec3 face = f0.add(f1);
+            Vec3 side = b[i].add(b[i + 1]).subtract(a[i]).subtract(a[i + 1]);
+            // its two faces, then its two thin edges
+            mesh.quad(a[i].add(f0), a[i + 1].add(f1), b[i + 1].add(f1), b[i].add(f0), new float[]{u[i], 0, u[i + 1], 0, u[i + 1], 1, u[i], 1}, face, al);
+            mesh.quad(a[i].subtract(f0), a[i + 1].subtract(f1), b[i + 1].subtract(f1), b[i].subtract(f0),
+                    new float[]{u[i], 0, u[i + 1], 0, u[i + 1], 1, u[i], 1}, face.scale(-1), al);
+            mesh.quad(b[i].add(f0), b[i + 1].add(f1), b[i + 1].subtract(f1), b[i].subtract(f0),
+                    new float[]{u[i], 0.98f, u[i + 1], 0.98f, u[i + 1], 1, u[i], 1}, side, al);
+            mesh.quad(a[i].add(f0), a[i + 1].add(f1), a[i + 1].subtract(f1), a[i].subtract(f0),
+                    new float[]{u[i], 0, u[i + 1], 0, u[i + 1], 0.02f, u[i], 0.02f}, side.scale(-1), al);
+        }
+    }
+
+    /**
+     * A leaf or a petal: a thin blade {@code len} long out of {@code base} along {@code along}, {@code width} across at its
+     * widest (across {@code flat}), narrow at its foot and pointed at its tip, its tip curled {@code curl} blocks towards
+     * the side its face looks.
+     */
+    static void leaf(PoseStack pose, MultiBufferSource buffers, Mat mat, Vec3 base, Vec3 along, Vec3 flat, float len, float width, float curl,
+                     float presence) {
+        if (presence <= 0.01f || len <= 0.005f || along.lengthSqr() < 1.0e-10) return;
+        Vec3 d = along.normalize();
+        Vec3 s = flat.subtract(d.scale(flat.dot(d)));
+        if (s.lengthSqr() < 1.0e-10) return;
+        s = s.normalize();
+        Vec3 face = d.cross(s);
+        int n = 7;
+        Vec3[] path = new Vec3[n + 1], across = new Vec3[n + 1];
+        float[] w = new float[n + 1], al = new float[n + 1];
+        for (int i = 0; i <= n; i++) {
+            float k = i / (float) n;
+            path[i] = base.add(d.scale(len * k)).add(face.scale(curl * k * k));
+            // bent with it: across stays square to the curled midrib
+            across[i] = s;
+            w[i] = width * (float) Math.pow(Mth.sin(Mth.PI * (float) Math.pow(k, 0.75)), 0.8) + (i == 0 ? width * 0.12f : 0);
+            al[i] = presence;
+        }
+        band(pose, buffers, mat, path, across, w, Math.max(0.004f, len * 0.035f), 1 / len, al);
     }
 
     // ---- bursts ----

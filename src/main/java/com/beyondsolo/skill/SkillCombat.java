@@ -307,6 +307,14 @@ public final class SkillCombat {
         if (e instanceof net.minecraft.world.entity.Mob m) m.getNavigation().stop();
     }
 
+    /** Lifts a {@link #stun} before its time: only holds as strong as one, not a lighter slow. */
+    static void unstun(LivingEntity e) {
+        MobEffectInstance slow = e.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        if (slow != null && slow.getAmplifier() >= 9) e.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        MobEffectInstance weak = e.getEffect(MobEffects.WEAKNESS);
+        if (weak != null && weak.getAmplifier() >= 3) e.removeEffect(MobEffects.WEAKNESS);
+    }
+
     private static void sound(ServerLevel level, Vec3 at, SoundEvent sound, float volume, float pitch) {
         level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);
     }
