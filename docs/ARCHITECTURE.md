@@ -862,7 +862,8 @@ for a new look), three lang lines (name, `.flavour`, `.desc`), an icon in `tools
   rim, that hide what is behind them: blade crescents (`SLASH`, `SPIN`, wind blades), spears (`Skins.lance`, so every
   bolt, shot, fan and thrown spear), arrows, shards thrown off every impact and blast (`burst`, `ringBurst`), hex plates
   (domes and shields), chain links and brambles (`BIND`), boulders (meteors), balls (the heart of an `ORB`), a sword
-  (`CLEAVE`), the lance that plunges out of the sky (`PILLAR`). They use the `solid` and `glass` render types
+  (`CLEAVE`), the lance that plunges out of the sky (`PILLAR`). Dome plates leave out their inner face, so from inside
+  a dome is a lattice of rims and its caster still sees out. They use the `solid` and `glass` render types
   (`shaders/core/solid.fsh`, made with `LateFx.create`, so a shader pack still shows them): a picture's red is heat
   (the vertex colour's hue running to white), green the noise a body burns away along when its vertex alpha (its
   presence) drops under 1, with a glowing edge, blue grain, alpha the cover of glass. A dark tint is a dark body
