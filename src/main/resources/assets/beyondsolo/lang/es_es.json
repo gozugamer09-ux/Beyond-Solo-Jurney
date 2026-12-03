@@ -792,7 +792,7 @@
   "trial.beyondsolo.tenet.3.2": "te marca,",
   "trial.beyondsolo.tenet.3.3": "no te quedes.",
   "message.beyondsolo.crystal_silent": "El cristal permanece oscuro. Nada en ti le responde todavía.",
-  "message.beyondsolo.crystal_silent.how": "Solo se puede medir a los cazadores que el Sistema ha elegido. Dicen que encuentra a quienes despejan un portal de rango D o superior.",
+  "message.beyondsolo.crystal_silent.how": "Solo se puede medir a los cazadores que el Sistema ha elegido. Dicen que encuentra a quienes completan un portal de rango D o superior.",
   "message.beyondsolo.presystem.hint": "Te sientes común y corriente. Dicen que los portales cambian a quienes sobreviven a ellos.",
   "message.beyondsolo.presystem.gate_opened": "El suelo tiembla. Algo se desgarró a unos %s bloques al %s.",
   "message.beyondsolo.presystem.gate_near": "Algo zumba al límite de tu oído, a unos %s bloques al %s. Hay un portal abierto allí.",

@@ -129,6 +129,11 @@ public class RewardCacheBlockEntity extends BlockEntity implements GeoBlockEntit
         return Mth.clamp((level.getGameTime() + partialTick - droppedAt) / DROP_TICKS, 0f, 1f);
     }
 
+    /** How many times its loot has changed (a window's action names the one it saw). */
+    public int version() {
+        return version;
+    }
+
     /** What it still holds (a copy). */
     public List<ItemStack> loot() {
         return loot.stream().map(ItemStack::copy).toList();
@@ -139,6 +144,7 @@ public class RewardCacheBlockEntity extends BlockEntity implements GeoBlockEntit
         if (level == null || landed(0) < 1f) return;
         if (openedAt >= 0) {
             if (player != null && burst && !legendary && !loot.isEmpty()) show(player, CacheLootPayload.OPEN);
+            else if (player != null && !burst) viewers.add(player.getUUID());
             return;
         }
         openedAt = level.getGameTime();

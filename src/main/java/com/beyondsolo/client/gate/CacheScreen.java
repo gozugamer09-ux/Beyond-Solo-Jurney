@@ -168,11 +168,6 @@ public class CacheScreen extends Screen {
     }
 
     private void header(GuiGraphics g, float x, float y, float w, int accent, int mouseX, int mouseY) {
-        String title = getTitle().getString().toUpperCase(Locale.ROOT);
-        SysFont.spaced(g, title, x + PAD, y + 11, 8f, Gfx.mix(accent, 0xFFFFFFFF, 0.45f), true, 2.2f, 0f);
-        float tw = SysFont.spacedWidth(title, 8f, true, 2.2f);
-        String rk = Component.translatable("box.beyondsolo.rank", rank.displayName()).getString().toUpperCase(Locale.ROOT);
-        Ui.chip(g, x + PAD + tw + 6, y + 9.5f, 10, rk, 5.6f, Gfx.opaque(rank.color()), true);
         // pick everything (to sell it all), or let it all go
         boolean all = !loot.isEmpty() && picks.size() == loot.size();
         String label = Component.translatable(all ? "gate.beyondsolo.cache.clear" : "gate.beyondsolo.cache.pick_all").getString().toUpperCase(Locale.ROOT);
@@ -181,6 +176,21 @@ public class CacheScreen extends Screen {
         boolean over = Ui.inside(mouseX, mouseY, lx, y + 9.5f, lw, 10);
         Ui.chip(g, lx, y + 9.5f, 10, label, 5.6f, over ? 0xFFFFFFFF : accent, false);
         hits.add(new Object[]{"all", lx, y + 9.5f, lw, 10f, -1});
+        // the cache's name and rank, in what room is left
+        String rk = Component.translatable("box.beyondsolo.rank", rank.displayName()).getString().toUpperCase(Locale.ROOT);
+        float rw = SysFont.width(rk, 5.6f, true) + 9;
+        float room = lx - 8 - rw - 6 - (x + PAD);
+        String title = getTitle().getString().toUpperCase(Locale.ROOT);
+        int tc = Gfx.mix(accent, 0xFFFFFFFF, 0.45f);
+        float tw = SysFont.spacedWidth(title, 8f, true, 2.2f);
+        if (tw <= room) {
+            SysFont.spaced(g, title, x + PAD, y + 11, 8f, tc, true, 2.2f, 0f);
+        } else {
+            title = SysFont.fit(title, 8f, true, room);
+            SysFont.title(g, title, x + PAD, y + 11, 8f, tc);
+            tw = SysFont.width(title, 8f, true);
+        }
+        Ui.chip(g, x + PAD + tw + 6, y + 9.5f, 10, rk, 5.6f, Gfx.opaque(rank.color()), true);
         Ui.divider(g, x + PAD, y + 26, w - PAD * 2, Gfx.alpha(accent, 0.35f));
     }
 
