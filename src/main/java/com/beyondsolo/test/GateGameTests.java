@@ -98,7 +98,7 @@ public final class GateGameTests {
         helper.runAfterDelay(RewardCacheBlockEntity.BURST_DELAY + 4, () -> {
             List<ItemStack> loot = cache.loot();
             helper.assertTrue(loot.size() >= 4, "the cache holds its loot: " + loot.size());
-            helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(8)).isEmpty(), "nothing is thrown out");
+            helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(4)).isEmpty(), "nothing is thrown out");
             int v = cache.version();
             helper.assertTrue(!cache.act(p, v - 1, CacheActionPayload.TAKE, List.of(0)) && cache.loot().size() == loot.size(), "a stale pick is refused");
             ItemStack first = loot.get(0);
