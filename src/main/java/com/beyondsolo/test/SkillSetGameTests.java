@@ -860,6 +860,9 @@ public final class SkillSetGameTests {
         Tally a = tally(helper, under, p), b = tally(helper, beside, p);
         face(p, under.getEyePosition());
         helper.assertTrue(SkillAPI.cast(p, HealerSkills.TOLLING_BELL), "the bell falls");
+        // it steps aside as the bell comes down, not far enough to get out from under its lip
+        Vec3 aside = helper.absoluteVec(new Vec3(2.3, 2, 3.5));
+        under.teleportTo(aside.x, aside.y, aside.z);
         helper.runAfterDelay(HealerSkills.BELL_DROP + 1, () -> {
             MobEffectInstance held = under.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
             helper.assertTrue(held != null && held.getAmplifier() >= 9, "what it fell on is trapped: " + under.getActiveEffects());
@@ -867,8 +870,8 @@ public final class SkillSetGameTests {
                 helper.assertTrue(a.blows == 3 && b.blows == 3, "three tolls: " + a.blows + ", " + b.blows
                         + " (and " + a.others + ", " + b.others + " from elsewhere)");
                 helper.assertTrue(b.taken > 0 && Math.abs(a.taken / b.taken - 1.5f) < 0.03f, "the one under it hardest: " + a.taken + " vs " + b.taken);
-                helper.assertTrue(helper.relativeVec(under.position()).distanceTo(new Vec3(1.5, 2, 3.5)) < 0.3, "and it is still under it: "
-                        + helper.relativeVec(under.position()));
+                helper.assertTrue(helper.relativeVec(under.position()).distanceTo(new Vec3(1.5, 2, 3.5)) < 0.3,
+                        "caught under its middle, and still there: " + helper.relativeVec(under.position()));
                 helper.succeed();
             });
         });

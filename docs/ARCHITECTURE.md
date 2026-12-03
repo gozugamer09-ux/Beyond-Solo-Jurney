@@ -869,17 +869,18 @@ what is frozen or sealed, `MageSkills.brittle`, and what dies so bursts into sha
 look throwing icicles at the nearest, then bursts and freezes the chilled). Healer: Holy Water (a flask that heals and
 puts out hunters where it breaks and sears creatures, the undead worst), Bind Wounds (linen on the hunter in your
 sights or yourself: a heal, the bleeding cleared, `BalanceHooks.keep` on every blow for a while and a slow
-`Balance.regen`), Tolling Bell (a bronze bell over the creature in your sights: trapped under it, three tolls),
-Lifeseed (blooms on its bearer below 35%), Grace Under Fire (passive: a blow lights stronger heals,
-`HealerSkills.grace` in `HealerPath.healPower`) and Censer Sweep (two laps on its chain, the second flings; its
-incense heals the healer and their party). Blows that come again and again at one creature (pylon shots, orb icicles,
-tolls, the censer's first lap) go through `RangerPath.unmoved` so they don't drive it out of reach. Looks:
-`client.skill.MageFx` (`ICICLE`, `BOULDER`, `COFFIN` with size 0 its breaking, `PYLON` with size 0 a shot, `FROST`
-with size 0 an icicle) and `client.skill.HealerFx` (`FLASK`, `BANDAGE`, `BELL`, `SEED` with size 0 its bloom,
-`CENSER`), made with `Solids.lathe` (a turned profile: the hollow bell, the flask, the censer), `Solids.band` (strips
-of linen) and `Solids.leaf`, and a `CLOTH` skin (`tools/gen_solid_skins.py`). A new skill's name must not be taken by
-a weapon trait (`trait.beyondsolo.*`) either: Backstab and Split Shot were, so the skills are Blindside and Forked
-Shot. Tests: `test/SkillSetGameTests`.
+`Balance.regen`), Tolling Bell (a bronze bell over the creature in your sights, sized to cover it: trapped under its
+middle, three tolls; what stands under it while it is down is not drawn, `SkillWorldFx.hidden` from the living and the
+GeckoLib render events in `SkillClientEvents`), Lifeseed (blooms on its bearer below 35%), Grace Under Fire (passive:
+a blow lights stronger heals, `HealerSkills.grace` in `HealerPath.healPower`) and Censer Sweep (two laps on its chain,
+the second flings; its incense heals the healer and their party). Blows that come again and again at one creature
+(pylon shots, orb icicles, tolls, the censer's first lap) go through `RangerPath.unmoved` so they don't drive it out
+of reach. Looks: `client.skill.MageFx` (`ICICLE`, `BOULDER`, `COFFIN` with size 0 its breaking, `PYLON` with size 0 a
+shot, `FROST` with size 0 an icicle) and `client.skill.HealerFx` (`FLASK`, `BANDAGE`, `BELL`, `SEED` with size 0 its
+bloom, `CENSER`), made with `Solids.lathe` (a turned profile: the hollow bell, the flask, the censer), `Solids.band`
+(strips of linen) and `Solids.leaf`, and a `CLOTH` skin (`tools/gen_solid_skins.py`). A new skill's name must not be
+taken by a weapon trait (`trait.beyondsolo.*`) either: Backstab and Split Shot were, so the skills are Blindside and
+Forked Shot. Tests: `test/SkillSetGameTests`.
 
 Skill tomes (`SkillTomeItem`): an unread one teaches a random fitting skill the player lacks, or raises one they
 have; a named one (`ModComponents.SKILL`) teaches that skill. Gate caches drop them (`GateLoot`), two System quests

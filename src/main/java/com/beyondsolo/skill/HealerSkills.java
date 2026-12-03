@@ -210,8 +210,8 @@ public final class HealerSkills {
         boolean tough = Statuses.tough(target);
         int trap = trapTicks(l);
         int life = Math.max(tough ? 0 : BELL_DROP + trap, BELL_DROP + 2 * TOLL_GAP + 14);
-        // its mouth wide enough to go over what it falls on
-        float mouth = Math.max(0.8f, target.getBbWidth() * 0.5f + 0.45f);
+        // its mouth wide enough to go over what it falls on, and it tall enough to cover it (a giant stands out of it)
+        float mouth = Math.max(0.8f, Math.max(target.getBbWidth() * 0.5f + 0.45f, Math.min(target.getBbHeight() * 0.5f, 2.5f)));
         fx(p, Kind.BELL, s.color(), at, mouth, life);
         sound(level, at, SoundEvents.BELL_RESONATE, 0.6f, 1.4f);
         float dmg = tollDamage(l, tier(p)) + stat(p, Stat.INT, 0.08f);
@@ -223,6 +223,8 @@ public final class HealerSkills {
             if (tough) {
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, DAZE, 1));
             } else {
+                // caught under it, not half under its lip
+                target.teleportTo(at.x, target.getY(), at.z);
                 SkillCombat.stun(target, trap);
                 held[0] = true;
             }

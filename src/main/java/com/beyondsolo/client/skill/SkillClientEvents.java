@@ -11,6 +11,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -21,8 +22,10 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
+import software.bernie.geckolib.event.GeoRenderEvent;
 
 /** Client wiring for skills: the four skill keys, the Skills tab, HUD layers and world effects. */
 public final class SkillClientEvents {
@@ -71,6 +74,17 @@ public final class SkillClientEvents {
             SkillAftermath.render(event.getPoseStack(), event.getCamera(), partial);
             SkillWorldFx.render(event.getPoseStack(), event.getCamera(), partial);
             FxParticles.render(event.getPoseStack(), event.getCamera(), partial);
+        }
+
+        @SubscribeEvent
+        static void hideUnderBell(RenderLivingEvent.Pre<?, ?> event) {
+            if (SkillWorldFx.hidden(event.getEntity(), event.getPartialTick())) event.setCanceled(true);
+        }
+
+        /** The same for the gate's creatures and bosses: GeckoLib models pass no living-render event. */
+        @SubscribeEvent
+        static void hideModelUnderBell(GeoRenderEvent.Entity.Pre event) {
+            if (event.getEntity() instanceof LivingEntity e && SkillWorldFx.hidden(e, event.getPartialTick())) event.setCanceled(true);
         }
 
         @SubscribeEvent

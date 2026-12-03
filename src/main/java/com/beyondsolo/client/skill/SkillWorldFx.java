@@ -169,6 +169,16 @@ public final class SkillWorldFx {
         return level == null ? 0 : level.getGameTime() + partial;
     }
 
+    /** Whether {@code e} is out of sight under a bronze bell that is down over it. Hunters never are. */
+    public static boolean hidden(LivingEntity e, float partial) {
+        if (ACTIVE.isEmpty() || e instanceof Player) return false;
+        float time = now(partial);
+        for (Fx fx : ACTIVE) {
+            if (fx.p.kind() == SkillFxPayload.Kind.BELL && HealerFx.under(fx.p, (time - fx.start) / 20f, fx.life(), e, partial)) return true;
+        }
+        return false;
+    }
+
     public static void play(SkillFxPayload p) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

@@ -110,11 +110,14 @@ final class HealerFx {
                 FxParticles.motes(e.getX(), e.getY() + e.getBbHeight() * 0.6, e.getZ(), 0.45, 10, pale, 0.03f);
             }
             case SEED -> {
-                Vec3 at = (e != null ? e.position() : origin).add(perch(e, 1));
+                // on your own shoulder you can't see it: what it sheds is shed before your eyes instead
+                boolean own = e != null && ArtDivine.firstPerson(e);
+                Vec3 at = own ? e.getEyePosition().add(e.getLookAngle().scale(1.2)).add(0, -0.5, 0)
+                        : (e != null ? e.position() : origin).add(perch(e, 1));
                 if (p.size() < 0.05f) {
                     // it opens: petals thrown off it, light rising all round its bearer
-                    FxParticles.flutter(FxParticles.Tex.PETAL, at.x, at.y, at.z, 0.25, 14, 0.12f, 0xFFE0EA, 0.16f);
-                    FxParticles.flash(at.x, at.y, at.z, 1.3f, pale);
+                    FxParticles.flutter(FxParticles.Tex.PETAL, at.x, at.y, at.z, 0.25, 18, 0.12f, 0xFFE0EA, 0.11f);
+                    if (!own) FxParticles.flash(at.x, at.y, at.z, 1.3f, pale);
                     if (e != null) FxParticles.motes(e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ(), 0.55, 20, c, 0.05f);
                 } else {
                     FxParticles.flutter(FxParticles.Tex.LEAF, at.x, at.y, at.z, 0.1, 4, 0.05f, mix(c, 0x3A7A22, 0.4f), 0.11f);
@@ -166,7 +169,7 @@ final class HealerFx {
                 }
             }
             case SEED -> {
-                if (p.size() < 0.05f || e == null || Math.floorMod((int) (age * 20), 10) != 0) break;
+                if (p.size() < 0.05f || e == null || Math.floorMod((int) (age * 20), 10) != 0 || ArtDivine.firstPerson(e)) break;
                 Vec3 at = e.position().add(perch(e, 1));
                 FxParticles.motes(at.x, at.y, at.z, 0.1, 1, c, 0.02f);
             }
@@ -192,7 +195,9 @@ final class HealerFx {
                 }
                 double a = FxParticles.RANDOM.nextDouble() * Mth.TWO_PI;
                 double d = Math.sqrt(FxParticles.RANDOM.nextDouble()) * HealerSkills.INCENSE_RADIUS;
-                if (Math.floorMod((int) ticks, 2) == 0) FxParticles.motes(origin.x + Math.cos(a) * d, origin.y + 0.2, origin.z + Math.sin(a) * d, 0.1, 1, pale, 0.03f);
+                if (Math.floorMod((int) ticks, 2) == 0) {
+                    FxParticles.motes(origin.x + Math.cos(a) * d, origin.y + 0.2, origin.z + Math.sin(a) * d, 0.1, 1, pale, 0.03f);
+                }
             }
             default -> {}
         }
@@ -204,7 +209,10 @@ final class HealerFx {
             case FLASK -> flask(pose, buffers, camera, p, at, origin, yaw, look, age, life, seed);
             case BANDAGE -> bandage(pose, buffers, p, e, age, life, time, partial, self);
             case BELL -> bell(pose, buffers, camera, p, at, look, age, life, time, seed);
-            case SEED -> seed(pose, buffers, camera, p, e, look, age, life, time, partial);
+            case SEED -> {
+                // on its bearer's shoulder, out of their own sight (it would sit on their eye)
+                if (!self) seed(pose, buffers, camera, p, e, look, age, life, time, partial);
+            }
             case CENSER -> censer(pose, buffers, camera, p, e, at, origin, yaw, look, age, life, time, seed, partial);
             default -> {}
         }
@@ -332,6 +340,19 @@ final class HealerFx {
     /** The bell's mouth as it is drawn: wide enough to go over a body standing under it. */
     private static float mouth(SkillFxPayload p) {
         return Math.max(p.size(), 1.1f);
+    }
+
+    /**
+     * Whether {@code e} stands under this bell while it is down over it: it is out of sight in there (else a body
+     * broader than the bell's waist shows through the bronze). Not while it falls, nor once it is lifting off.
+     */
+    static boolean under(SkillFxPayload p, float age, float life, LivingEntity e, float partial) {
+        if (age < HealerSkills.BELL_DROP / 20f || age > life - 0.45f) return false;
+        float r = mouth(p);
+        if (e.getBbHeight() > r * 2.1f) return false;
+        Vec3 at = e.getPosition(partial);
+        double dx = at.x - p.x(), dy = at.y - p.y(), dz = at.z - p.z();
+        return dx * dx + dz * dz < r * r * 0.81 && dy > -0.5 && dy < r;
     }
 
     private static void bell(PoseStack pose, MultiBufferSource buffers, Camera camera, SkillFxPayload p, Vec3 at, Skins.Look look, float age, float life,
