@@ -664,57 +664,67 @@ D["frostshade"] = {   # legendary: a gaunt shadow armoured in ice: an ice mask a
     "feet": {"kind": "wraps", "cloth": "cloth", "leather": "leather2", "shin": "crystal"},
 }
 
-D["brimstone"] = {   # rare: an imp's ember-lined robe, little horns through the hood, a spade-tipped tail
+D["brimstone"] = {   # rare: an imp's ember-lined robe cracked with fire, horns sweeping back through the hood, small bat wings, a tail
     "pal": {"cloth": "601a1a", "cloth2": "2a1010", "trim": ("ff9628", "gold"), "glow": "ff9628", "gem": "ffb040",
-            "horn": ("3a2626", "bone"), "skin": ("8a2a1e", "leather"), "leather": "3a1a14", "thread": "c8783a", "dark": "0e0606"},
-    "head": {"kind": "hood", "cloth": "cloth", "rim": "trim", "extras": [("horns", dict(key="horn", style="imp", size=1.0))]},
+            "horn": ("4a2a24", "bone"), "skin": ("8a2a1e", "leather"), "membrane": ("6a2018", "leather"), "leather": "3a1a14",
+            "thread": "c8783a", "dark": "0e0606"},
+    "head": {"kind": "hood", "cloth": "cloth", "rim": "trim", "extras": [("horns", dict(key="horn", style="up"))]},
     "chest": {"kind": "robe", "cloth": "cloth", "mantle_key": "cloth2", "inner": "glow", "runes": True, "emblem": "flame",
-              "emblem_glow": 0.8, "extras": [("tail", dict(key="skin", tip="trim"))]},
+              "emblem_glow": 0.8, "cracks": "glow", "crack_n": 6, "crack_len": 12,
+              "extras": [("tail", dict(key="skin", tip="trim", yaw=35)),
+                         ("back_wings", dict(key="membrane", key2="horn", membrane=True, size=0.7, spread=62, lift=20))]},
     "legs": {"kind": "cloth", "cloth": "cloth2"},
     "feet": {"kind": "wraps", "cloth": "cloth2", "leather": "leather"},
 }
 
 D["stormdrift"] = {   # epic: a storm-blue robe under a jellyfish's bell of light, stinging threads trailing behind
-    "pal": {"cloth": "283a4a", "cloth2": "1a2632", "trim": ("8ae8f0", "crystal"), "crystal": ("9adcf0", "crystal"), "glow": "78ffff",
+    "pal": {"cloth": "283a4a", "cloth2": "1a2632", "trim": ("8ae8f0", "crystal"), "crystal": ("9adcf0", "crystal"),
+            "jelly": ("24425a", "crystal"), "glow": "78ffff",
             "gem": "78ffff", "leather": "1e2a36", "thread": "8ae8f0", "dark": "060a10"},
-    "head": {"kind": "bare", "cloth": "cloth2", "rows": 3, "extras": [("bell", dict(key="crystal", glow_key="glow"))]},
+    "head": {"kind": "bare", "cloth": "cloth2", "rows": 3, "extras": [("bell", dict(key="jelly", glow_key="glow"))]},
     "chest": {"kind": "robe", "cloth": "cloth", "mantle_key": "cloth2", "runes": True, "gem": True,
               "extras": [("tendrils", dict(key="glow"))]},
     "legs": {"kind": "cloth", "cloth": "cloth2", "panel": "cloth"},
     "feet": {"kind": "wraps", "cloth": "cloth2", "leather": "leather"},
 }
 
-D["dirgeveil"] = {   # legendary: a wailing wraith's grave-grey shroud, a screaming mask, a hood trailing down the back, torn sleeves
-    "pal": {"cloth": "2e3038", "cloth2": "1a1c22", "lining": "8aa89a", "bone": ("dfe6e0", "bone"), "glow": "c8ffe1",
-            "trim": ("8aa8a0", "metal"), "leather": "22242a", "thread": "6a7a74", "dark": "06080a"},
-    "head": {"kind": "bone_mask", "mask": "wail", "cloth": "cloth", "bone": "bone", "extras": [("liripipe", dict(key="cloth"))]},
+D["dirgeveil"] = {   # legendary: a wailing wraith's grave-grey shroud: a gaunt wailing face sunk in a deep cowl, rusted chains
+    # wound round it with a padlock, sleeves and skirts torn away into light
+    "pal": {"cloth": "2e3038", "cloth2": "1a1c22", "lining": "8aa89a", "bone": ("a9b2ac", "bone"), "glow": "c8ffe1",
+            "trim": ("8aa8a0", "metal"), "iron": ("4a4a50", "metal"), "rust": ("7a4a2a", "leather"), "leather": "22242a",
+            "thread": "6a7a74", "dark": "06080a"},
+    "head": {"kind": "bone_mask", "mask": "wail", "cloth": "cloth", "bone": "bone",
+             "extras": [("cowl", dict(key="cloth")), ("hood_tip", dict(key="cloth"))]},
     "chest": {"kind": "robe", "cloth": "cloth", "mantle_key": "cloth2", "inner": "cloth2", "collar": False, "hem": False,
-              "extras": [("tatters", dict(key="cloth", glow_key="glow"))]},
+              "extras": [("tatters", dict(key="cloth", glow_key="glow")), ("chains", dict(key="iron", lock="iron", rust="rust"))]},
     "legs": {"kind": "cloth", "cloth": "cloth2", "extras": [("skirt", dict(key="cloth", trim=None, length=9, ragged=True))]},
     "feet": {"kind": "wraps", "cloth": "cloth2", "leather": "leather"},
 }
 
 D["reefguard"] = {   # rare: a deep-sea warden's teal plate over scales, a fin crest, an angler's glowing lure, scallop pauldrons
     "pal": {"metal": ("5a7a80", "metal"), "trim": ("c8e8d8", "bone"), "scale": ("2a5a5a", "scale"), "bone": "e8e0d0",
-            "shell": ("e6c8b4", "bone"), "cloth": "1e3a44", "glow": "5affe6", "gem": "5affe6", "leather": "1a2c30",
+            "shell": ("d8804e", "bone"), "shell2": ("f4d4a8", "bone"), "fin": ("3a8a80", "scale"), "fin2": ("6ab8a8", "scale"),
+            "cloth": "1e3a44", "glow": "5affe6",
+            "gem": "5affe6", "leather": "1a2c30",
             "mail": "2a4048", "dark": "060c0e"},
     "head": {"kind": "helm", "style": "barbute", "trim": "trim", "ridge": False,
-             "extras": [("fin_crest", dict(key="scale", spine="bone")), ("lure", dict(key="leather", bulb="glow"))]},
+             "extras": [("fin_crest", dict(key="fin", spine="fin2")), ("lure", dict(key="leather", bulb="glow"))]},
     "chest": {"kind": "plate", "under": "scale", "shape": "round", "trim": "trim", "skirt": "scale", "pauldron_rows": 0,
-              "extras": [("shell_pauldrons", dict(key="shell", rib="trim", size=1.1)), ("arm_fins", dict(key="scale", spine="bone"))]},
+              "extras": [("shell_pauldrons", dict(key="shell", rib="shell2", size=1.1)), ("arm_fins", dict(key="fin", spine="fin2"))]},
     "legs": {"kind": "plate", "under": "scale", "trim": "trim"},
-    "feet": {"kind": "plate", "trim": "trim", "extras": [("calf_fins", dict(key="scale", spine="bone"))]},
+    "feet": {"kind": "plate", "trim": "trim", "extras": [("calf_fins", dict(key="fin", spine="fin2"))]},
 }
 
-D["craghold"] = {   # rare: a rock crab's shell over the head, eyes on stalks, one giant claw, a shell on the back
+D["craghold"] = {   # rare: a rock crab's domed shell over the head with crystals growing from it, eyes on stalks, one giant claw
     "pal": {"stone": ("6a625a", "stone"), "metal": ("6a625a", "stone"), "trim": ("d8743a", "bone"), "bone": "e8dcc8",
-            "glow": "ff963c", "gem": "ff963c", "leather": "3a342e", "leather2": "28241f", "dark": "0c0a08"},
+            "claw": ("6e2a1e", "scale"), "tip": ("1e1a1a", "scale"), "crystal": ("ffa050", "crystal"), "glow": "ff963c",
+            "gem": "ff963c", "leather": "3a342e", "leather2": "28241f", "dark": "0c0a08"},
     "head": {"kind": "helm", "style": "cap", "metal": "metal", "trim": "trim", "band": False, "rivets": False,
-             "extras": [("crab_shell", dict(key="stone", spike="trim")), ("eye_stalks", dict(key="stone", eye="glow"))]},
+             "extras": [("crab_shell", dict(key="stone", spike="trim", crystal="crystal")), ("eye_stalks", dict(key="claw", eye="glow"))]},
     "chest": {"kind": "chitin", "shell": "stone", "under": "leather", "seg": 5,
-              "extras": [("claw", dict(key="stone", tooth="bone", spike="trim")), ("back_shell", dict(key="stone", spike="trim"))]},
+              "extras": [("claw", dict(key="claw", tooth="bone", tip="tip", spike="trim")), ("back_shell", dict(key="stone", spike="trim"))]},
     "legs": {"kind": "chitin", "shell": "stone", "under": "leather"},
-    "feet": {"kind": "chitin", "shell": "stone", "trim": "trim", "extras": [("toes", dict(key="stone", long=1.75))]},
+    "feet": {"kind": "chitin", "shell": "stone", "trim": "trim", "extras": [("toes", dict(key="claw", long=1.75))]},
 }
 
 D["glacierhide"] = {   # epic: a white bear's head and pelt over slate leather, plates and shards of ice
@@ -763,11 +773,11 @@ D["briarbloom"] = {   # rare: a living green vestment, a great flower opening be
 }
 
 D["totemspeaker"] = {   # epic: a shaman's tusked wooden mask, a straw mane, hide and bone, a straw skirt
-    "pal": {"leather": "4a3a2e", "leather2": "2e241c", "fur": ("6a5440", "fur"), "straw": ("b89a5a", "fur"), "wood": ("9a6a42", "bone"),
+    "pal": {"leather": "4a3a2e", "leather2": "2e241c", "fur": ("6a5440", "fur"), "straw": ("a8905a", "fur"), "wood": ("9a6a42", "bone"),
             "ivory": ("efe4c8", "bone"), "bone": "efe4c8", "glow": "5af0c8", "trim": ("c89a5a", "gold"), "cloth": "6a3a2a",
             "thread": "c8a878", "dark": "0e0a06"},
-    "head": {"kind": "bone_mask", "mask": "visage", "cloth": "leather2", "bone": "wood",
-             "extras": [("tusks", dict(key="ivory")), ("mane", dict(key="straw"))]},
+    "head": {"kind": "bone_mask", "mask": "visage", "cloth": "leather2", "bone": "wood", "tears": True,
+             "extras": [("tusks", dict(key="ivory")), ("mane", dict(key="straw", dark="cloth"))]},
     "chest": {"kind": "hide", "fur_key": "fur", "plates": None, "necklace": "ivory", "emblem": "eye", "emblem_key": "glow", "emblem_glow": 0.6},
     "legs": {"kind": "leather", "extras": [("kilt", dict(key="straw", trim="leather2", kind_="fur", length=7))]},
     "feet": {"kind": "wraps", "cloth": "cloth", "leather": "leather2"},
