@@ -147,6 +147,8 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
     @Nullable private BlockPos home;
     /** The level of the hunters it was sized for ({@link WorldBosses#threatLevel}); 0: its kind's floor. */
     private int threatLevel;
+    /** How many hunters are at a monarch's or a ruler's fight, counted each second ({@link #crowd}). */
+    private int crowd = 1;
     /** Its entrance: from where to where it moves while it plays (rising out of the earth, coming down from the sky). */
     @Nullable private Vec3 enterFrom;
     @Nullable private Vec3 enterTo;
@@ -250,12 +252,36 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
     public void setupStats() {
         WorldBossKind k = kind();
         int level = threatLevel();
-        getAttribute(Attributes.MAX_HEALTH).setBaseValue(k.health(level));
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(k.health(level) / bulk());
         getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(k.damage(level));
         setHealth(getMaxHealth());
         setCustomName(k.fullName());
         setCustomNameVisible(false);
     }
+
+    /**
+     * How many times over every blow on it is shrunk: a great threat sized past {@link #HEALTH_CEILING} carries the
+     * ceiling as its health and takes each blow this much smaller, so its fight lasts as long as its full size says.
+     * 1 for most.
+     */
+    public float bulk() {
+        return Math.max(1f, kind().health(threatLevel()) / HEALTH_CEILING);
+    }
+
+    /**
+     * How many times over a monarch or a ruler takes each hunter's blow smaller: once for every awakened hunter within
+     * {@link #CROWD_RANGE} of it (1 for any other great threat). A party wears it down no faster than one hunter would,
+     * it only spreads its blows: the fight stays as long as a monarch's should, however many come.
+     */
+    public int crowd() {
+        return crowd;
+    }
+
+    /** How far round a monarch or a ruler the hunters at its fight are counted ({@link #crowd}). */
+    public static final double CROWD_RANGE = 48;
+
+    /** The most health a great threat carries (the game's health stops at a million): the rest is {@link #bulk}. */
+    public static final float HEALTH_CEILING = 800_000f;
 
     /** The level of the hunters it is sized for: what it was called for, at least its kind's floor. */
     public int threatLevel() {
@@ -471,6 +497,8 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide) return super.hurt(source, amount);
         if (ally(source.getEntity())) amount *= allyShare();
+        amount /= bulk();
+        if (hunterBehind(source) != null) amount /= crowd;
         DamageSource outer = taking;
         float outerFrom = takingFrom;
         taking = source;
@@ -643,8 +671,13 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
         }
         tickStrikes(server);
         tickWaves(server);
-        if (tickCount % 20 == 0 && !level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(48, 24, 48),
-                p -> !p.isSpectator() && !p.isCreative()).isEmpty()) engaged();
+        if (tickCount % 20 == 0) {
+            List<Player> near = level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(48, 24, 48),
+                    p -> !p.isSpectator() && !p.isCreative());
+            if (!near.isEmpty()) engaged();
+            crowd = kind().sovereign() ? Math.max(1, (int) near.stream().filter(p -> p instanceof ServerPlayer sp
+                    && com.beyondsolo.system.SystemAPI.isAwakened(sp) && horizontalTo(p) <= CROWD_RANGE).count()) : 1;
+        }
     }
 
     /** Starts a phase: its transition plays (it stands and roars), the world shakes and every hunter near hears of it. */

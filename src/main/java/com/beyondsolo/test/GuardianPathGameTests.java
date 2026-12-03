@@ -1,6 +1,10 @@
 package com.beyondsolo.test;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.enemy.Affinity;
+import com.beyondsolo.enemy.Affix;
+import com.beyondsolo.enemy.EnemyTraits;
+import com.beyondsolo.enemy.Variant;
 import com.beyondsolo.job.JobAPI;
 import com.beyondsolo.job.Subclass;
 import com.beyondsolo.quest.QuestEngine;
@@ -19,16 +23,21 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -38,6 +47,16 @@ import java.util.UUID;
 public final class GuardianPathGameTests {
     private static final String ARENA = "evaluation_zone";
     private static final Subclass[] GUARDIANS = {Subclass.PALADIN, Subclass.IRONWALL_SENTINEL, Subclass.SPELLWARD_WARDEN, Subclass.VENGEANCE_KNIGHT, Subclass.EVERLASTING_COLOSSUS};
+
+    /** Cuts thrown back (thorns) that each watched hunter or creature has taken. */
+    private static final java.util.Map<LivingEntity, int[]> CUTS = new java.util.WeakHashMap<>();
+
+    static {
+        NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class, e -> {
+            int[] n = CUTS.get(e.getEntity());
+            if (n != null && e.getSource().is(DamageTypes.THORNS)) n[0]++;
+        });
+    }
 
     private static ServerPlayer guardian(GameTestHelper helper, Subclass sub) {
         ServerPlayer p = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "guardian"));
@@ -201,5 +220,39 @@ public final class GuardianPathGameTests {
         z.hurt(k.damageSources().playerAttack(k), 10);
         helper.assertTrue(2000 - z.getHealth() > wrath * 1.1f, "the branded take more: " + (2000 - z.getHealth()) + " vs " + wrath);
         helper.succeed();
+    }
+
+    /**
+     * A cut thrown back (thorns) is never thrown back again: a guardian's spikes and a thorned creature cut each other once
+     * for each blow, not every tick for ever (the cuts doubled each tick under Brace and froze the server).
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void thornsAreNeverThrownBack(GameTestHelper helper) {
+        BalanceLab.Hunter i = BalanceLab.hunter(helper, PlayerClass.GUARDIAN, 1, false);
+        JobAPI.changeJob(i, Subclass.IRONWALL_SENTINEL);
+        BalanceLab.steady(i);
+        SkillAPI.learn(i, GuardianPath.SPIKED_BULWARK, 10, SkillEvent.Source.OTHER);
+        SkillAPI.learn(i, GuardianPath.BRACE, 1, SkillEvent.Source.OTHER);
+        refill(i);
+        helper.assertTrue(SkillAPI.cast(i, GuardianPath.BRACE), "Brace is up");
+        Zombie z = zombie(helper, i, new BlockPos(3, 2, 1));
+        BalanceLab.steady(z);
+        new EnemyTraits(Affinity.NONE, Variant.NORMAL, Affix.mask(EnumSet.of(Affix.THORNED))).save(z);
+        int[] guard = {0}, foe = {0};
+        CUTS.put(i, guard);
+        CUTS.put(z, foe);
+        // its bite: the spikes and the brace cut it, and it doesn't cut those back
+        i.hurt(z.damageSources().mobAttack(z), 4);
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(foe[0] >= 1 && foe[0] <= 2 && guard[0] == 0, "a bite is cut back and the cuts end there: " + foe[0] + " / " + guard[0]);
+            // the guardian's blow: the creature's thorns cut it once, and the spikes don't answer that
+            z.invulnerableTime = 0;
+            z.hurt(i.damageSources().playerAttack(i), 4);
+            helper.runAfterDelay(30, () -> {
+                helper.assertTrue(guard[0] == 1 && foe[0] <= 2, "a blow is cut back and the cuts end there: " + guard[0] + " / " + foe[0]);
+                BalanceLab.release(i);
+                helper.succeed();
+            });
+        });
     }
 }

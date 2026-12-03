@@ -63,6 +63,10 @@ public final class ArsenalTooltip {
             lines.add(Component.translatable("tooltip.beyondsolo.signature", sig.displayName())
                     .withStyle(s -> s.withColor(TextColor.fromRgb(sig.color())).withBold(true)));
             lines.add(Component.literal("   ").append(sig.description()).withStyle(ChatFormatting.GRAY));
+            if (w.kind() != null) {
+                lines.add(Component.literal("   ").append(Component.translatable("tooltip.beyondsolo.signature.scaling", w.kind().stat().displayName()))
+                        .withStyle(ChatFormatting.GOLD));
+            }
             if (sig.active()) {
                 lines.add(Component.literal("   ").append(Component.translatable("tooltip.beyondsolo.signature.use", sig.cooldownSeconds()))
                         .withStyle(ChatFormatting.DARK_GRAY));

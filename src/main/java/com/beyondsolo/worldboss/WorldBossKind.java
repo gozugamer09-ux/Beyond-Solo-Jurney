@@ -101,7 +101,7 @@ public enum WorldBossKind {
      * cap, so the strongest hunters, crowned or invested, still meet something stronger than they are.
      */
     public static final float SOVEREIGN_HEALTH_GROWTH = 2.0f;
-    public static final float SOVEREIGN_DAMAGE_GROWTH = 1.6f;
+    public static final float SOVEREIGN_DAMAGE_GROWTH = 1.2f;
 
     /**
      * The level of the hunters it is sized for when nobody stronger comes for it ({@link WorldBosses#threatLevel}): a

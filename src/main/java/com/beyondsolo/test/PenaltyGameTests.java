@@ -171,6 +171,17 @@ public final class PenaltyGameTests {
                         List<LivingEntity> foes = PenaltyZone.foes(p);
                         helper.assertTrue(!foes.isEmpty(), "creatures rose from the sand");
                         helper.assertTrue(foes.stream().allMatch(e -> e.getTags().contains(PenaltyZone.FOE_TAG)), "they belong to the zone");
+                        // a C-rank hunter at level 1 still meets A-rank elites, as strong as a party of A-ranks' prey
+                        double floor = com.beyondsolo.system.Balance.healthAt(com.beyondsolo.system.Balance.bandStart(PlayerRank.A))
+                                * com.beyondsolo.enemy.Enemies.poolScale(PlayerRank.A);
+                        for (LivingEntity e : foes) {
+                            var mob = (net.minecraft.world.entity.Mob) e;
+                            PlayerRank rank = com.beyondsolo.enemy.Enemies.rankOf(mob);
+                            helper.assertTrue(rank != null && rank.tier() >= PlayerRank.A.tier(), "A-rank at the least: " + rank);
+                            helper.assertTrue(com.beyondsolo.enemy.EnemyTraits.of(e).variant().special(), "every one an elite or a champion");
+                            helper.assertTrue(Math.abs(com.beyondsolo.enemy.Enemies.healthGrowth(mob) - floor) < floor * 1e-4,
+                                    "as strong as creatures for the level A is reached at: " + com.beyondsolo.enemy.Enemies.healthGrowth(mob) + " vs " + floor);
+                        }
                         helper.assertTrue(foes.stream().allMatch(e -> e.position().distanceTo(Vec3.atBottomCenterOf(c)) < PenaltyArena.RADIUS + 4),
                                 "they rose inside the edge");
                         foes.get(0).kill();

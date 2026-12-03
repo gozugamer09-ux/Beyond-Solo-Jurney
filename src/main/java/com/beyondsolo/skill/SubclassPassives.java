@@ -270,11 +270,13 @@ public final class SubclassPassives {
         if (target instanceof ServerPlayer p && attacker != p) {
             SkillData data = SkillAPI.get(p);
             float struck = amount;
-            amount = WarriorPath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, direct == attacker, event.getSource(), amount);
-            if (amount >= 0) amount = AssassinPath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, direct == attacker, event.getSource(), amount, now);
-            if (amount >= 0) amount = MagePath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, direct == attacker, event.getSource(), amount, now);
-            if (amount >= 0) amount = GuardianPath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, direct == attacker, event.getSource(), amount, now);
-            if (amount >= 0) amount = HealerPath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, direct == attacker, event.getSource(), amount, now);
+            // a cut thrown back (thorns) is no melee blow: it is never thrown back again, or two thorned would trade cuts forever
+            boolean blow = direct == attacker && !event.getSource().is(net.minecraft.world.damagesource.DamageTypes.THORNS);
+            amount = WarriorPath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, blow, event.getSource(), amount);
+            if (amount >= 0) amount = AssassinPath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, blow, event.getSource(), amount, now);
+            if (amount >= 0) amount = MagePath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, blow, event.getSource(), amount, now);
+            if (amount >= 0) amount = GuardianPath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, blow, event.getSource(), amount, now);
+            if (amount >= 0) amount = HealerPath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, blow, event.getSource(), amount, now);
             if (amount >= 0) amount = RangerPath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, event.getSource(), amount, now);
             if (amount < 0) {
                 event.setCanceled(true);
@@ -304,7 +306,7 @@ public final class SubclassPassives {
             if (attacker instanceof LivingEntity foe && foe.isAlive()) {
                 int spite = data.level(SubclassSkills.BURNING_SPITE.path());
                 if (spite > 0) Statuses.apply(foe, DamageElement.FIRE, spite(spite), p);
-                if (data.hasBuff(SubclassActions.BUFF_FORTRESS, now) && direct == foe) {
+                if (data.hasBuff(SubclassActions.BUFF_FORTRESS, now) && blow) {
                     foe.hurt(p.damageSources().thorns(p), amount * 0.3f);
                 }
             }

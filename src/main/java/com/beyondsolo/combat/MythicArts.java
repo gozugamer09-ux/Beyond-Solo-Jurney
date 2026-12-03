@@ -2,7 +2,6 @@ package com.beyondsolo.combat;
 
 import com.beyondsolo.item.arsenal.Signature;
 import com.beyondsolo.network.SignatureFxPayload;
-import com.beyondsolo.system.Balance;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -34,7 +33,7 @@ final class MythicArts {
             boolean last = i == 2;
             ArsenalAbilities.later(p, level, i * REND_GAP, () -> {
                 for (LivingEntity e : ArsenalAbilities.cone(p, p.position(), ArsenalAbilities.flatLook(p), 4.5, 70)) {
-                    float dmg = Balance.flatDamage(p, 2.5f) + power * 0.25f;
+                    float dmg = ArsenalAbilities.flat(p, 2.5f) + power * 0.25f;
                     if (last) ArsenalHits.artFinisher(Signature.INFERNAL_REND, p, e, dmg);
                     else ArsenalHits.artHit(Signature.INFERNAL_REND, p, e, dmg);
                     Statuses.apply(e, DamageElement.FIRE, 25, p);
@@ -57,7 +56,7 @@ final class MythicArts {
         List<LivingEntity> held = new ArrayList<>();
         for (LivingEntity e : ArsenalHits.foesAround(p, p.position(), 8)) {
             ArsenalHits.freeze(e, p, REQUIEM_DELAY + 30);
-            ArsenalHits.artHit(Signature.ABSOLUTE_ZERO, p, e, Balance.flatDamage(p, 4f));
+            ArsenalHits.artHit(Signature.ABSOLUTE_ZERO, p, e, ArsenalAbilities.flat(p, 4f));
             held.add(e);
             if (frozen.size() < 24) frozen.add(e.position());
         }
@@ -69,7 +68,7 @@ final class MythicArts {
             for (LivingEntity e : held) {
                 if (!e.isAlive() || !e.hasEffect(ModEffects.FROZEN) || e.distanceTo(p) > 14) continue;
                 e.removeEffect(ModEffects.FROZEN);
-                ArsenalHits.artFinisher(Signature.ABSOLUTE_ZERO, p, e, Balance.flatDamage(p, 5f) + power * 0.4f);
+                ArsenalHits.artFinisher(Signature.ABSOLUTE_ZERO, p, e, ArsenalAbilities.flat(p, 5f) + power * 0.4f);
                 if (shattered.size() < 24) shattered.add(e.position());
             }
             for (Vec3 at : shattered) ArsenalAbilities.soundAt(level, at, SoundEvents.GLASS_BREAK, 1.2f, 0.7f + level.random.nextFloat() * 0.3f);
@@ -88,7 +87,7 @@ final class MythicArts {
                 .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(p))).limit(6).toList();
         List<Vec3> struck = new ArrayList<>();
         for (LivingEntity e : foes) {
-            ArsenalHits.artHit(Signature.HEAVENS_VERDICT, p, e, Balance.flatDamage(p, 5f) + power * 0.4f);
+            ArsenalHits.artHit(Signature.HEAVENS_VERDICT, p, e, ArsenalAbilities.flat(p, 5f) + power * 0.4f);
             struck.add(e.position());
         }
         if (struck.isEmpty()) struck.add(p.position().add(ArsenalAbilities.flatLook(p).scale(4)));
@@ -98,7 +97,7 @@ final class MythicArts {
             LivingEntity judged = foes.stream().filter(e -> e.isAlive() && e.distanceTo(p) < 20)
                     .max(Comparator.comparingDouble(LivingEntity::getHealth)).orElse(null);
             if (judged == null) return;
-            ArsenalHits.artFinisher(Signature.HEAVENS_VERDICT, p, judged, Balance.flatDamage(p, 7f) + power * 0.4f);
+            ArsenalHits.artFinisher(Signature.HEAVENS_VERDICT, p, judged, ArsenalAbilities.flat(p, 7f) + power * 0.4f);
             judged.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 4, false, true, true), p);
             ArsenalAbilities.soundAt(level, judged.position(), SoundEvents.LIGHTNING_BOLT_THUNDER, 1.8f, 0.6f);
             ArsenalAbilities.soundAt(level, judged.position(), SoundEvents.TRIDENT_THUNDER.value(), 1.4f, 0.7f);

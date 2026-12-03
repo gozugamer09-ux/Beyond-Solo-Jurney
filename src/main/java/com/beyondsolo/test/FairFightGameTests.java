@@ -338,6 +338,12 @@ public final class FairFightGameTests {
         helper.assertTrue(b.threatLevel() == Balance.MAX_LEVEL, "and never past the cap");
         b.discard();
         ColossalBoss host = threat(helper, WorldBossKind.HUNGER, Balance.MAX_LEVEL);
+        // past what a health bar holds, a great threat carries the ceiling and takes every blow that much smaller
+        float full = WorldBossKind.HUNGER.health(Balance.MAX_LEVEL);
+        helper.assertTrue(full > ColossalBoss.HEALTH_CEILING, "a monarch at the cap outgrows the ceiling: " + full);
+        helper.assertTrue(Math.abs(host.getMaxHealth() - ColossalBoss.HEALTH_CEILING) < 1f
+                        && Math.abs(host.bulk() * host.getMaxHealth() - full) < full * 1e-4f,
+                "it carries the ceiling and the rest as bulk: " + host.getMaxHealth() + " x " + host.bulk());
         double[] grow = host.hostScale();
         helper.assertTrue(grow[0] > 1 && grow[1] > 1, "a monarch's army grows with it past S: " + grow[0] + ", " + grow[1]);
         host.discard();

@@ -283,13 +283,13 @@ public final class BalanceGameTests {
         helper.succeed();
     }
 
-    /** The rival hunters stand near their ranks' home levels and stay under the cap, so a hunter at the cap can top the board. */
+    /** The rival hunters stand near the levels their ranks are reached at and stay under the cap, so a hunter at the cap can top the board. */
     @GameTest(template = ARENA)
     public static void aHunterAtTheCapCanTopTheRankings(GameTestHelper helper) {
         for (Rival r : Rivals.ALL) {
             float last = r.levelOn(1_000_000L);
             helper.assertTrue(last < Balance.MAX_LEVEL, r.name() + " stays under the level cap: " + last);
-            helper.assertTrue(Math.abs(r.levelOn(0) - Balance.homeLevel(r.rank())) <= 12, r.name() + " starts near their rank's home level: " + r.levelOn(0));
+            helper.assertTrue(Math.abs(r.levelOn(0) - Balance.bandStart(r.rank())) <= 12, r.name() + " starts near the level their rank is reached at: " + r.levelOn(0));
         }
         ServerPlayer p = player(helper, PlayerClass.WARRIOR);
         levelTo(p, Balance.MAX_LEVEL);

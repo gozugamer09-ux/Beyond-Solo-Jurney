@@ -11,11 +11,14 @@ import com.beyondsolo.item.SystemWeaponItem;
 import com.beyondsolo.item.arsenal.Arsenal;
 import com.beyondsolo.item.arsenal.ArsenalWeapon;
 import com.beyondsolo.item.arsenal.Signature;
+import com.beyondsolo.item.arsenal.WeaponKind;
 import com.beyondsolo.registry.ModItems;
 import com.beyondsolo.skill.SkillFeel;
 import com.beyondsolo.skill.SkillFeelTestAccess;
 import com.beyondsolo.system.PlayerClass;
 import com.beyondsolo.system.PlayerRank;
+import com.beyondsolo.system.Balance;
+import com.beyondsolo.system.Stat;
 import com.beyondsolo.system.SystemAPI;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
@@ -263,6 +266,28 @@ public final class ArsenalGameTests {
             helper.assertTrue(z.hasEffect(ModEffects.FROZEN), "the zombie is frozen solid on the strike frame");
             helper.succeed();
         });
+    }
+
+    /** A weapon's art grows with the stat its kind leans on, whoever wields it: a dagger's with AGI, not a mage's INT. */
+    @GameTest(template = ARENA)
+    public static void artsGrowWithTheirWeaponsStat(GameTestHelper helper) {
+        helper.assertTrue(WeaponKind.DAGGER.stat() == Stat.AGI && WeaponKind.KATANA.stat() == Stat.AGI && WeaponKind.STAFF.stat() == Stat.INT
+                && WeaponKind.BOW.stat() == Stat.SENSE && WeaponKind.CLAYMORE.stat() == Stat.STR, "each kind leans on its own stat");
+        ServerPlayer p = player(helper);
+        SystemAPI.awaken(p, PlayerRank.C, PlayerClass.MAGE);
+        p.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Arsenal.KNIGHTSBANE.get()));
+        helper.assertTrue(ArsenalAbilities.artStat(p) == Stat.AGI, "a dagger's art answers to AGI");
+        double before = Balance.artPower(SystemAPI.get(p), Stat.AGI);
+        int agi = SystemAPI.get(p).total(Stat.AGI) - Stat.BASE;
+        SystemAPI.addStatPoints(p, 20);
+        SystemAPI.allocateStats(p, Stat.INT, 20);
+        helper.assertTrue(Math.abs(Balance.artPower(SystemAPI.get(p), Stat.AGI) - before) < 1e-9, "the mage's INT does nothing for it");
+        SystemAPI.addStatPoints(p, 20);
+        SystemAPI.allocateStats(p, Stat.AGI, 20);
+        double grown = Balance.artPower(SystemAPI.get(p), Stat.AGI) / before;
+        double want = (1 + Balance.ART_PER_POINT * (agi + 20)) / (1 + Balance.ART_PER_POINT * agi);
+        helper.assertTrue(Math.abs(grown - want) < 1e-6, "AGI grows it " + Balance.ART_PER_POINT * 100 + "% a point: " + grown + " vs " + want);
+        helper.succeed();
     }
 
     @GameTest(template = ARENA)

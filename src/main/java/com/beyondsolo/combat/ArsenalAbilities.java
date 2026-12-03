@@ -4,6 +4,9 @@ import com.beyondsolo.item.arsenal.Arsenal;
 import com.beyondsolo.item.arsenal.ArsenalWeapon;
 import com.beyondsolo.item.arsenal.Signature;
 import com.beyondsolo.network.SignatureFxPayload;
+import com.beyondsolo.system.Balance;
+import com.beyondsolo.system.Stat;
+import com.beyondsolo.system.SystemAPI;
 import com.beyondsolo.util.ServerScheduler;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,9 +33,10 @@ import java.util.List;
  * {@link #loosing} as the arrow leaves. The arts themselves are in {@link LegendaryArts}, {@link MythicArts} and
  * {@link DivineArts}; the client draws each one ({@code ArtFx}) from the payloads sent here.
  *
- * <p>Every art deals magic damage through {@link ArsenalHits#magicHit} sized with {@code Balance.flatDamage} plus a
- * share of the wielder's attack, inside the final balance pass's ceilings: heals go through {@code Balance.healRaw},
- * nothing makes anyone untouchable.</p>
+ * <p>Every art deals magic damage through {@link ArsenalHits#magicHit} sized with {@link #flat} plus a share of the
+ * weapon's own blow ({@link #power}), both grown by the stat the weapon's kind leans on ({@link #artStat}) whoever wields
+ * it, inside the final balance pass's ceilings: heals go through {@code Balance.healRaw}, nothing makes anyone
+ * untouchable.</p>
  */
 public final class ArsenalAbilities {
     public static void unleash(Player player, ItemStack stack, ArsenalWeapon w) {
@@ -248,8 +252,29 @@ public final class ArsenalAbilities {
         });
     }
 
+    /**
+     * The weapon's own blow an art builds on: its attack damage, with the share STR gives every swing traded for the
+     * share the stat the weapon leans on would give ({@link #artStat}), so a dagger's art grows with AGI, a staff's with
+     * INT and a bow's with SENSE.
+     */
     static float power(Player p) {
-        return (float) p.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        float damage = (float) p.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        Stat stat = artStat(p);
+        if (stat == Stat.STR || !SystemAPI.isAwakened(p)) return damage;
+        var d = SystemAPI.get(p);
+        double str = 1 + Balance.STR_DAMAGE * Math.max(0, d.total(Stat.STR) - Stat.BASE);
+        double own = 1 + Balance.STR_DAMAGE * Math.max(0, d.total(stat) - Stat.BASE);
+        return (float) (damage / str * own);
+    }
+
+    /** The stat the held weapon's art grows with (STR for anything that is not a System weapon). */
+    public static Stat artStat(Player p) {
+        return p.getMainHandItem().getItem() instanceof ArsenalWeapon w && w.kind() != null ? w.kind().stat() : Stat.STR;
+    }
+
+    /** A flat part of an art's blow, grown by the wielder's level and the stat the weapon leans on ({@link Balance#artPower}). */
+    static float flat(Player p, float amount) {
+        return (float) (amount * Balance.artPower(SystemAPI.get(p), artStat(p)));
     }
 
     /** Where the wielder faces, on the ground's plane. */

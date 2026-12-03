@@ -366,8 +366,8 @@ public final class JobTrial {
         SystemData sys = SystemAPI.get(s.player);
         // as strong as creatures made for the hunter's level, and then some: it is a trial
         float hunter = com.beyondsolo.enemy.HiddenLevel.hunterLevel(sys);
-        double health = 1.5 * com.beyondsolo.system.Balance.healthAt(hunter);
-        double damage = com.beyondsolo.system.Balance.damageAt(hunter);
+        double health = 1.5 * com.beyondsolo.system.Balance.hunterHealthAt(hunter);
+        double damage = com.beyondsolo.system.Balance.hunterDamageAt(hunter);
         for (int i = 0; i < roster.size(); i++) {
             Vec3 at = feet.get((i * 3 + wave) % feet.size());
             Mob mob = roster.get(i).create(level);
@@ -474,8 +474,8 @@ public final class JobTrial {
         boss.setYHeadRot(0f);
         // a boss made for the hunter's level, a little above a gate boss of it
         float hunter = com.beyondsolo.enemy.HiddenLevel.hunterLevel(sys);
-        boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1.2 * com.beyondsolo.system.Balance.BOSS_HEALTH * com.beyondsolo.system.Balance.healthAt(hunter));
-        boss.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(1.1 * com.beyondsolo.system.Balance.BOSS_DAMAGE * com.beyondsolo.system.Balance.damageAt(hunter));
+        boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1.2 * com.beyondsolo.system.Balance.BOSS_HEALTH * com.beyondsolo.system.Balance.hunterHealthAt(hunter));
+        boss.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(1.1 * com.beyondsolo.system.Balance.BOSS_DAMAGE * com.beyondsolo.system.Balance.hunterDamageAt(hunter));
         boss.setHealth(boss.getMaxHealth());
         boss.setCustomName(Component.translatable("job.beyondsolo.trial.arbiter"));
         boss.addTag(ECHO_TAG);

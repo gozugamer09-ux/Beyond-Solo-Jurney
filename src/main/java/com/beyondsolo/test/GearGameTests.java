@@ -312,7 +312,8 @@ public final class GearGameTests {
                     // set pieces only come from the armory's per-kill chance now, never from the rank's table
                     helper.assertFalse(s.getItem() instanceof SystemArmorItem a && a.set().signature(), rank + " table rolls no set pieces");
                 }
-                helper.assertTrue(loot.stream().anyMatch(s -> s.is(GearModule.REFINING_STONE.get())), "refining stones");
+                int stones = loot.stream().filter(s -> s.is(GearModule.REFINING_STONE.get())).mapToInt(ItemStack::getCount).sum();
+                helper.assertTrue(stones >= 1 + rank.tier() && stones <= 2 + rank.tier(), rank + " refining stones, a few by rank: " + stones);
             }
             helper.assertTrue(weapons >= 8 && weapons <= 45, rank + " signature weapons about a third of the time: " + weapons);
             // the brute still leaves its rank's own set: an ascended one always does

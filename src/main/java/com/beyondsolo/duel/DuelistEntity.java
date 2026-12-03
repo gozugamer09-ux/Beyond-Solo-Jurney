@@ -223,10 +223,10 @@ public class DuelistEntity extends PathfinderMob {
 
     /** Their strength for a duel at {@code level}: a dungeon boss's made for a hunter of that level. */
     void arm(float level) {
-        double health = Balance.BOSS_HEALTH * Balance.healthAt(level) * DuelConfig.health();
+        double health = Balance.BOSS_HEALTH * Balance.hunterHealthAt(level) * DuelConfig.health();
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.max(40, health));
         setHealth(getMaxHealth());
-        power = (float) Math.max(2, Balance.BOSS_DAMAGE * Balance.damageAt(level) * DuelConfig.damage());
+        power = (float) Math.max(2, Balance.BOSS_DAMAGE * Balance.hunterDamageAt(level) * DuelConfig.damage());
     }
 
     public NationalHunter who() {

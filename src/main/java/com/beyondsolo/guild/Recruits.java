@@ -74,9 +74,9 @@ public final class Recruits {
         return PlayerRank.E;
     }
 
-    /** The first level a hunter of this rank has ({@link Balance#rankFor}: two under the rank's home level). */
+    /** The first level a hunter of this rank has ({@link Balance#bandStart}). */
     public static int bandStart(PlayerRank rank) {
-        return rank == PlayerRank.E ? 1 : Balance.homeLevel(rank) - 2;
+        return Balance.bandStart(rank);
     }
 
     /** The last level of the rank before the next one starts (the level cap for S). */

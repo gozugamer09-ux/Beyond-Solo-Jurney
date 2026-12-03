@@ -15,6 +15,9 @@ import com.beyondsolo.skill.Skill;
 import com.beyondsolo.skill.SkillActions;
 import com.beyondsolo.skill.SkillData;
 import com.beyondsolo.skill.Skills;
+import com.beyondsolo.system.Balance;
+import com.beyondsolo.system.PlayerClass;
+import com.beyondsolo.system.Stat;
 import com.beyondsolo.system.SystemData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -241,6 +244,13 @@ public class SkillsTab implements SystemTab {
             SysFont.draw(g, desc.get(i), px, cy, SystemTheme.TEXT, 0f);
             cy += 7.5f * SysFont.LINE;
         }
+        // what the hunter's level and their class's stats make of its blows
+        if (s.isActive() && sys.isAwakened()) {
+            String grows = Component.translatable("skills.beyondsolo.scaling", SkillActions.f((float) Balance.power(sys)),
+                    leaning(sys.playerClass())).getString();
+            SysFont.text(g, SysFont.fit(grows, 6.5f, false, pw), px, cy + 1, 6.5f, SystemTheme.GOLD);
+            cy += 6.5f * SysFont.LINE + 1;
+        }
         cy += 3;
         List<SysFont.Line> flav = SysFont.wrap(s.flavour(), 6.5f, false, pw);
         for (int i = 0; i < Math.min(2, flav.size()); i++) {
@@ -270,6 +280,19 @@ public class SkillsTab implements SystemTab {
         } else {
             SysFont.text(g, Component.translatable("skills.beyondsolo.always_on").getString(), px, y + h - 15, 7f, SystemTheme.GOOD);
         }
+    }
+
+    /** The stats a class's skills grow with ({@link Balance#power}), the one it leans on most first. */
+    private static String leaning(PlayerClass c) {
+        List<Stat> stats = new ArrayList<>(List.of(Stat.values()));
+        stats.removeIf(st -> c.statWeight(st) <= 0);
+        stats.sort((a, b) -> c.statWeight(b) - c.statWeight(a));
+        StringBuilder b = new StringBuilder();
+        for (Stat st : stats) {
+            if (!b.isEmpty()) b.append(", ");
+            b.append(st.displayName().getString());
+        }
+        return b.toString();
     }
 
     private static float stat(GuiGraphics g, float x, float y, net.minecraft.resources.ResourceLocation icon, String text, int color) {

@@ -70,9 +70,10 @@ import java.util.UUID;
  * <p>A failed (or abandoned) daily leaves a <b>sentence</b> ({@link #sentence}). As soon as the player is free (not
  * in a gate, a trial, the awakening or an evaluation) a red warning window counts down; then the System pulls them
  * into the Wastes, a red desert under an eclipse in its own dimension ({@link PenaltyArena}). A camera sweeps in from
- * above, and the timer starts: they must <b>survive</b> until it runs out while creatures of their rank claw out of the
- * sand around them, ever more of them, with surges at a third and two thirds of the time and a champion for the last
- * stretch. The sand under their feet erupts now and then (red rings warn first; creatures caught in it are hit too).
+ * above, and the timer starts: they must <b>survive</b> until it runs out while creatures claw out of the sand around
+ * them, ever more of them, with surges at a third and two thirds of the time and a champion for the last stretch. They
+ * are A-rank at the least (the hunter's own rank above that), every one an elite and every leader a champion, and never
+ * weaker than a party of A-rank hunters' prey ({@link #FLOOR_RANK}): below about level 50 a hunter can only run. The sand under their feet erupts now and then (red rings warn first; creatures caught in it are hit too).
  * The zone's edge pushes back.</p>
  *
  * <p>Surviving: every creature crumbles, a pillar of light lifts the player and they are sent home. A blow that would
@@ -98,6 +99,8 @@ public final class PenaltyZone {
     static final int EMBER = 0xFF7A3D;
 
     private static final ResourceLocation FREEZE = BeyondSolo.id("penalty_freeze");
+    /** The zone's creatures are of this rank at the least, and as strong as creatures for the level it is reached at. */
+    static final PlayerRank FLOOR_RANK = PlayerRank.A;
 
     record PendingSpawn(Vec3 at, int due, EntityType<?> type, EnemyTraits traits) {}
 
@@ -129,7 +132,8 @@ public final class PenaltyZone {
             this.slot = slot;
             this.center = PenaltyArena.center(slot);
             this.reason = reason;
-            this.rank = SystemAPI.get(player).rank();
+            PlayerRank own = SystemAPI.get(player).rank();
+            this.rank = own.tier() < FLOOR_RANK.tier() ? FLOOR_RANK : own;
             this.mix = EnemyRoster.random(rank, player.getRandom());
         }
 
@@ -493,14 +497,21 @@ public final class PenaltyZone {
         RandomSource r = s.level.random;
         Vec3 at = new Vec3(spot.x, PenaltyArena.groundY(s.level, spot.x, spot.z), spot.z);
         EntityType<?> type = s.mix.pick(r);
-        EnemyTraits traits = Enemies.roll(s.rank, s.mix, type, r, leader, s.elapsed > s.total / 2);
-        if (forced != null) {
-            traits = new EnemyTraits(s.mix.affinityFor(type, r, true), forced, Affix.mask(Affix.roll(forced == Variant.CHAMPION ? 2 : 1, r)));
-        }
+        // only specials: an elite, a champion to lead
+        Variant variant = forced != null ? forced : leader ? Variant.CHAMPION : Variant.ELITE;
+        EnemyTraits traits = new EnemyTraits(s.mix.affinityFor(type, r, true), variant, Affix.mask(Affix.roll(variant == Variant.CHAMPION ? 2 : 1, r)));
         s.spawns.add(new PendingSpawn(at, s.elapsed + SPAWN_WARN_TICKS, type, traits));
         int color = traits.variant().special() ? 0xFFB347 : EMBER;
         EnemyFx.telegraphCircle(s.level, at, traits.variant() == Variant.CHAMPION ? 2.4f : 1.3f, SPAWN_WARN_TICKS, color);
         s.level.sendParticles(sandDust(), at.x, at.y + 0.1, at.z, 12, 0.5, 0.05, 0.5, 0.05);
+    }
+
+    /**
+     * The level the zone's creatures are made for: the hunter's own (their rank alone would be far off for a high rank at
+     * a low level), and never below the level its floor rank is reached at.
+     */
+    private static float foeLevel(Session s) {
+        return Math.max(com.beyondsolo.enemy.HiddenLevel.hunterLevel(SystemAPI.get(s.player)), com.beyondsolo.system.Balance.bandStart(FLOOR_RANK));
     }
 
     /** A creature claws its way out of the sand. */
@@ -511,8 +522,7 @@ public final class PenaltyZone {
         sound(level, ps.at, SoundEvents.SAND_BREAK, 1.2f, 0.6f);
         sound(level, ps.at, SoundEvents.ROOTED_DIRT_BREAK, 1f, 0.5f);
         if (mob == null) return;
-        // as strong as creatures made for the hunter's level (their rank alone would be far off for a high rank at a low level)
-        Enemies.strengthForLevel(mob, com.beyondsolo.enemy.HiddenLevel.hunterLevel(SystemAPI.get(s.player)));
+        Enemies.strengthForLevel(mob, foeLevel(s));
         mob.setHealth(mob.getMaxHealth());
         mob.addTag(FOE_TAG);
         mob.setPersistenceRequired();
@@ -564,7 +574,7 @@ public final class PenaltyZone {
                 && l.position().distanceToSqr(e.at.x, l.getY(), e.at.z) <= e.radius * e.radius)) {
             // creatures caught in it are hit harder: worth luring them in (grown like they are)
             float amount = hit instanceof Player ? damage
-                    : (float) (damage * 2 * com.beyondsolo.system.Balance.healthAt(com.beyondsolo.enemy.HiddenLevel.hunterLevel(SystemAPI.get(s.player))));
+                    : (float) (damage * 2 * com.beyondsolo.system.Balance.healthAt(foeLevel(s)));
             hit.hurt(level.damageSources().magic(), amount);
             hit.push(0, 0.75, 0);
             hit.hurtMarked = true;
