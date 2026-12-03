@@ -58,6 +58,11 @@ veil_of_night VEIL 130
 fan_of_blades FAN 0
 shadow_bind BIND 55
 death_blossom BLOSSOM 0
+blindside STAB 0
+caltrops CALTROPS 128
+lacerate CUTS 3
+smoke_bomb SMOKE 86
+razor_web WEB 12
 umbral_execution BLINK 0
 shadow_fang DASH 8
 dusk_shroud VEIL 90
@@ -246,6 +251,11 @@ arrow_rain ZONE 56
 ember_arrow SHOT 0
 vault_shot FAN 0
 thunder_volley SHOT 0
+forked_shot SPLIT 2
+hammerhead_arrow BLUNT 1
+palisade STAKES 128
+flare_arrow FLARE 212
+ballista_bolt BALLISTA 2
 deadeye_shot SHOT 0
 ricochet ARROW 0
 pinning_shot ARROW 54

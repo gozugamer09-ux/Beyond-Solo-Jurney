@@ -104,6 +104,15 @@ public final class Gestures {
             case BREAK -> "roar";
             case PLUNGE -> "slam";
             case GUILLOTINE -> melee ? "chop" : "raise";
+            // a blade thrust home, caltrops tossed out low, three cuts, a bomb dashed down, wire flung out to both
+            // sides; arrows and a ballista bolt off the bow, stakes called up out of the ground
+            case STAB -> "lunge";
+            case CALTROPS -> "throw_side";
+            case CUTS -> "slash";
+            case SMOKE -> "vanish";
+            case WEB -> "sweep";
+            case SPLIT, BLUNT, FLARE, BALLISTA -> "bow";
+            case STAKES -> melee ? "slam" : "ground";
             // the casting circle and element marks say nothing about the body; a kind added later falls back the same way
             default -> byClass(owner);
         };
@@ -161,7 +170,7 @@ public final class Gestures {
         SkillFxPayload.Kind kind = kind(look);
         if (kind != null) {
             switch (kind) {
-                case DASH, BLINK, VEIL, EXCHANGE, UPDRAFT, DOME, SHIELD, GRASP, HURL, GRAPPLE, PARRY, BREAK, PLUNGE -> {
+                case DASH, BLINK, VEIL, EXCHANGE, UPDRAFT, DOME, SHIELD, GRASP, HURL, GRAPPLE, PARRY, BREAK, PLUNGE, SMOKE -> {
                     return 0;
                 }
                 default -> {}

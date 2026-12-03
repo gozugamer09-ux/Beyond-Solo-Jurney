@@ -228,7 +228,46 @@ public record SkillFxPayload(int entityId, Kind kind, int color, float x, float 
          * A headsman's frame rising round (x,y,z), facing the entity, its blade dropping to the ground in
          * {@code duration} ticks; size = its height.
          */
-        GUILLOTINE
+        GUILLOTINE,
+        /**
+         * A blade driven from the entity's hand through the body at (x,y,z) and out the far side; size = how wide the body
+         * is. Duration 1: from behind (it comes out darker and harder).
+         */
+        STAB,
+        /** Caltrops thrown from the entity's hand to lie round (x,y,z) for {@code duration} ticks; size = how far round. */
+        CALTROPS,
+        /** Three quick cuts across the body at (x,y,z), {@code duration} ticks apart; size = how wide it is. */
+        CUTS,
+        /** A smoke bomb burst at (x,y,z), its cloud standing {@code duration} ticks; size = its radius. */
+        SMOKE,
+        /**
+         * Razor wire from the entity's hand to the creature at (x,y,z), a loop round its middle, pulled tight after
+         * {@code duration} ticks; size = how wide the creature is.
+         */
+        WEB,
+        /**
+         * Size 1 or more: an arrow from the entity's hand that splits at (x,y,z) after {@code duration} ticks, size - 1 of
+         * its pieces flying on with nothing to find. Size 0: a piece, from where it split at (x,y,z) into the entity, in
+         * {@code duration} ticks.
+         */
+        SPLIT,
+        /** An arrow with a blunt iron head from the entity's hand into (x,y,z) in {@code duration} ticks. */
+        BLUNT,
+        /**
+         * A row of sharpened stakes up out of the ground through (x,y,z), across the way the entity faces, standing for
+         * {@code duration} ticks; size = how far they reach to either side.
+         */
+        STAKES,
+        /**
+         * A flare shot from the entity's hand to (x,y,z), burning there until {@code duration} ticks have gone; size = how
+         * far its light reaches.
+         */
+        FLARE,
+        /**
+         * A ballista bolt from the entity's hand to (x,y,z) in {@code duration} ticks, standing there a moment after.
+         * Size 1: it struck a wall.
+         */
+        BALLISTA
     }
 
     /** The species a {@link Kind#BEAST} can be. */

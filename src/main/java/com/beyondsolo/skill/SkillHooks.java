@@ -141,7 +141,8 @@ public final class SkillHooks {
         if (amount != event.getAmount()) event.setAmount(amount);
     }
 
-    private static boolean fromBehind(ServerPlayer p, LivingEntity target) {
+    /** Whether the hunter stands behind the creature (Cruel Precision, Blindside). */
+    static boolean fromBehind(ServerPlayer p, LivingEntity target) {
         Vec3 facing = Vec3.directionFromRotation(0, target.getYHeadRot());
         Vec3 to = target.position().subtract(p.position()).multiply(1, 0, 1);
         return to.lengthSqr() > 1.0e-4 && to.normalize().dot(facing) > 0.3;

@@ -99,6 +99,12 @@ public final class SkillData implements INBTSerializable<CompoundTag> {
         cooldownLength.put(path, ticks);
     }
 
+    /** Takes {@code ticks} off what is left of a cooldown; its length stays, so its sweep jumps on (Cold Blood). */
+    void shorten(String path, long gameTime, long ticks) {
+        long at = readyAt(path);
+        if (at > gameTime) readyAt.put(path, Math.max(gameTime, at - ticks));
+    }
+
     void clearCooldowns() {
         readyAt.clear();
         cooldownLength.clear();
