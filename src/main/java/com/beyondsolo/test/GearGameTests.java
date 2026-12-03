@@ -276,6 +276,9 @@ public final class GearGameTests {
     @GameTest(template = ARENA)
     public static void twoAndFourPieceSetBonuses(GameTestHelper helper) {
         Zombie z = zombie(helper);
+        // set bonuses come with the wearer's tick: in a full run the arena's ground may not tick yet, and two turns go by
+        // before it does (seen once, PR "Rewrite the Spanish translation")
+        helper.assertTrue(TestChunks.ticking(helper.getLevel(), List.of(z.chunkPosition())), "the arena's ground ticks");
         List<? extends net.neoforged.neoforge.registries.DeferredItem<SystemArmorItem>> pieces = GearModule.SET_PIECES.get("stonehide");
         double armor0 = z.getAttributeValue(Attributes.ARMOR);
         z.setItemSlot(EquipmentSlot.HEAD, new ItemStack(pieces.get(0).get()));
