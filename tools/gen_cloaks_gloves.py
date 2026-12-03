@@ -106,11 +106,12 @@ def col(design, key):
     return hp.hexc(v[0] if isinstance(v, tuple) else v)
 
 
-def cloak_icon(grade):
-    """The cloak from behind: hood or mantle over the shoulders, the cape flaring to its hem."""
-    d = CLOAK[grade]
+def cloak_icon(grade, d=None, st=None):
+    """The cloak from behind: hood or mantle over the shoulders, the cape flaring to its hem. A relic passes its own
+    design and style (tools/gen_relic_assets.py); the grade picks the ornaments."""
+    d = d or CLOAK[grade]
     o = d["chest"]["extras"][0][1]
-    st = acc.STYLE[grade]
+    st = st or acc.STYLE[grade]
     cv = hp.Canvas(S)
     cloth, lining = col(d, "cloth"), col(d, o.get("lining") or "cloth2")
     top, hem = 13, 59
@@ -164,11 +165,11 @@ def cloak_icon(grade):
     return cv
 
 
-def gloves_icon(grade):
+def gloves_icon(grade, d=None, st=None):
     """One gauntlet, fingers up: the cuff below, a plate over the back of the hand, knuckle plates, the thumb out."""
-    d = GLOVES[grade]
+    d = d or GLOVES[grade]
     o = d["chest"]["extras"][0][1]
-    st = acc.STYLE[grade]
+    st = st or acc.STYLE[grade]
     cv = hp.Canvas(S)
     leather = col(d, o.get("key", "leather"))
     metal = st["metal"]

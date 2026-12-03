@@ -5,6 +5,7 @@ import com.beyondsolo.client.armor.ArmorModels;
 import com.beyondsolo.equip.AccessoryItem;
 import com.beyondsolo.equip.AccessoryKind;
 import com.beyondsolo.equip.EquipModule;
+import com.beyondsolo.equip.Relic;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
@@ -36,7 +37,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Cloaks and gloves on the hunter. Each is an armor model of its own ({@code models/armor/<item>.json} and its
+ * Cloaks and gloves on the hunter (relics among them). Each is an armor model of its own ({@code models/armor/<item>.json} and its
  * {@code textures/models/armor/<item>_layer_1.png}, drawn by {@code tools/gen_cloaks_gloves.py} with the armor sets'
  * painter), loaded by {@link ArmorModels}: only its extra parts are drawn, posed like the body under it. A cloak swings
  * as the hunter moves, as Minecraft's own capes do, and hides the cape of the chestplate under it; none is drawn over
@@ -126,6 +127,9 @@ public final class WornPieces {
                 for (DeferredItem<AccessoryItem> item : EquipModule.ACCESSORIES.get(kind).values()) {
                     CuriosRendererRegistry.register(item.get(), () -> RENDERER);
                 }
+            }
+            for (Relic relic : Relic.values()) {
+                if (relic.kind.isArmor()) CuriosRendererRegistry.register(relic.item(), () -> RENDERER);
             }
         });
     }

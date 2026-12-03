@@ -6,6 +6,7 @@ import com.beyondsolo.equip.AccessoryRolls;
 import com.beyondsolo.equip.AccessoryStats;
 import com.beyondsolo.equip.AccessoryStatsSync;
 import com.beyondsolo.equip.GearMenu;
+import com.beyondsolo.equip.Relic;
 import com.beyondsolo.equip.Worn;
 import com.beyondsolo.gate.GateLoot;
 import com.beyondsolo.item.ItemGrade;
@@ -38,6 +39,7 @@ import java.util.stream.Stream;
  *                                                     rolled at the grade (left out: as a gate of the player's rank
  *                                                     rolls it), with the main stat named (left out: any of the five;
  *                                                     cloaks and gloves have none)
+ * /solo gear relic &lt;id&gt;|all [players]                a relic, rolled (all: one of each of the sixteen)
  * /solo gear wear &lt;grade&gt; [stat] [players]           fills every empty place with a fresh piece of the grade, any design
  * /solo gear info [player]                           what the player wears, the stat points it adds and what counts
  * /solo gear strip [players]                         takes everything off the accessory places, into the inventory
@@ -53,6 +55,8 @@ final class SoloGear {
     static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
         root.then(Commands.literal("gear")
                 .then(Commands.literal("give").then(give()))
+                .then(Commands.literal("relic").then(Solo.targets(Solo.word("relic",
+                        () -> Stream.concat(Arrays.stream(Relic.values()).map(Relic::id), Stream.of("all"))), SoloGear::relic)))
                 .then(wear())
                 .then(Solo.target(Commands.literal("info"), (ctx, p) -> info(p)))
                 .then(Solo.targets(Commands.literal("strip"), (ctx, p) -> strip(p)))
@@ -97,6 +101,24 @@ final class SoloGear {
         SoloGive.hand(p, out);
         return kinds.size() == 1 ? Solo.t("give.done", p.getDisplayName(), 1, out.get(0).getDisplayName())
                 : Solo.t("gear.given_set", p.getDisplayName(), AccessoryRolls.clamp(g).displayName());
+    }
+
+    // ---------------------------------------------------------------- relics
+
+    /** {@code relic <id>|all [players]}: a relic, rolled (all: one of each). */
+    private static Component relic(CommandContext<CommandSourceStack> ctx, ServerPlayer p) throws CommandSyntaxException {
+        String name = StringArgumentType.getString(ctx, "relic");
+        List<ItemStack> out = new ArrayList<>();
+        if (name.equalsIgnoreCase("all")) {
+            for (Relic r : Relic.values()) out.add(r.create(p.getRandom()));
+        } else {
+            Relic r = Relic.byId(name);
+            if (r == null) throw Solo.error("unknown_relic", name);
+            out.add(r.create(p.getRandom()));
+        }
+        SoloGive.hand(p, out);
+        return out.size() == 1 ? Solo.t("give.done", p.getDisplayName(), 1, out.get(0).getDisplayName())
+                : Solo.t("gear.given_relics", p.getDisplayName(), out.size());
     }
 
     // ---------------------------------------------------------------- wear

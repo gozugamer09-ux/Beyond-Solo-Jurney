@@ -29,8 +29,8 @@ import java.util.Map;
 
 /**
  * The GEAR page and what is worn on its Curios places: 84 pieces (twelve jewelry designs, the cloak and the gloves,
- * each in six grades), their stat component, the page's container menu and its network message. Called once from the
- * mod constructor.
+ * each in six grades) and the sixteen relics, their stat component, the page's container menu and its network
+ * message. Called once from the mod constructor.
  */
 public final class EquipModule {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(BeyondSolo.MOD_ID);
@@ -62,6 +62,15 @@ public final class EquipModule {
         }
     }
 
+    /** The sixteen relics ({@link Relic}), by their own ids. */
+    public static final Map<Relic, DeferredItem<RelicItem>> RELICS = new EnumMap<>(Relic.class);
+
+    static {
+        for (Relic relic : Relic.values()) {
+            RELICS.put(relic, ITEMS.register(relic.id(), () -> new RelicItem(relic, new Item.Properties().rarity(Rarity.EPIC).fireResistant())));
+        }
+    }
+
     public static final DeferredHolder<MenuType<?>, MenuType<GearMenu>> GEAR_MENU = MENUS.register("gear",
             () -> IMenuTypeExtension.create(GearMenu::new));
 
@@ -77,6 +86,7 @@ public final class EquipModule {
                         out.accept(AccessoryRolls.create(kind, grade, null, RandomSource.create(kind.ordinal() * 31L + grade.ordinal())));
                     }
                 }
+                for (Relic relic : Relic.values()) out.accept(relic.create(RandomSource.create(977L + relic.ordinal())));
             })
             .build());
 
@@ -99,6 +109,10 @@ public final class EquipModule {
                 AccessoryItem a = item.get();
                 event.modify(a, b -> b.set(ModComponents.GRADE.get(), a.grade()));
             }
+        }
+        for (DeferredItem<RelicItem> item : RELICS.values()) {
+            RelicItem r = item.get();
+            event.modify(r, b -> b.set(ModComponents.GRADE.get(), r.grade()));
         }
     }
 

@@ -26,6 +26,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.capability.ICurio;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
@@ -81,14 +82,28 @@ public class AccessoryItem extends Item implements ICurioItem {
 
     // ------------------------------------------------------------------ name and tooltip
 
-    /** "Azure Ring of Vigor": the grade's colour, and the main stat it rolled. */
+    /** "Azure Ring of Vigor": the grade's colour, and the main stat it rolled (a relic keeps its own name). */
     @Override
     public Component getName(ItemStack stack) {
         Component base = super.getName(stack);
         Stat main = stats(stack).main();
-        Component named = main == null ? base
+        Component named = main == null || fixedMain() != null ? base
                 : Component.translatable("accessory.beyondsolo.named", base, Component.translatable("accessory.beyondsolo.affix." + main.key()));
         return ArsenalTooltip.gradedName(named, stack, grade);
+    }
+
+    /** The main stat this piece always rolls, or null for any (relics have one of their own). */
+    protected @Nullable Stat fixedMain() {
+        return null;
+    }
+
+    /** The tooltip's first line: "Divine Amulet". */
+    protected Component headLine(ItemGrade g) {
+        return Component.translatable("tooltip.beyondsolo.grade_kind", g.displayName(), kind.displayName());
+    }
+
+    /** Lines a piece adds under its stats (a relic's power). */
+    protected void power(ItemStack stack, List<Component> lines) {
     }
 
     @Override
@@ -99,8 +114,7 @@ public class AccessoryItem extends Item implements ICurioItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         ItemGrade g = ArsenalTooltip.gradeOf(stack, grade);
-        lines.add(Component.literal("◆ ").append(Component.translatable("tooltip.beyondsolo.grade_kind", g.displayName(), kind.displayName()))
-                .withStyle(s -> s.withColor(TextColor.fromRgb(g.color()))));
+        lines.add(Component.literal("◆ ").append(headLine(g)).withStyle(s -> s.withColor(TextColor.fromRgb(g.color()))));
         AccessoryStats stats = stats(stack);
         if (!rolled(stack)) {
             lines.add(Component.translatable("accessory.beyondsolo.unrolled").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
@@ -114,6 +128,7 @@ public class AccessoryItem extends Item implements ICurioItem {
                     .withStyle(s -> s.withColor(TextColor.fromRgb(STAT_COLOR)).withBold(true)));
         }
         GearTooltip.extras(stack, lines);
+        power(stack, lines);
         LivingEntity wearer = GearTooltip.clientWearer.get();
         boolean ready = wearer == null || wearableBy(wearer);
         if (requiredLevel() > 1) {
@@ -126,7 +141,7 @@ public class AccessoryItem extends Item implements ICurioItem {
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        if (!level.isClientSide && !rolled(stack)) AccessoryRolls.roll(stack, null, level.random);
+        if (!level.isClientSide && !rolled(stack)) AccessoryRolls.roll(stack, fixedMain(), level.random);
     }
 
     // ------------------------------------------------------------------ Curios
@@ -134,7 +149,7 @@ public class AccessoryItem extends Item implements ICurioItem {
     @Override
     public void curioTick(SlotContext slotContext, ItemStack stack) {
         LivingEntity e = slotContext.entity();
-        if (e != null && !e.level().isClientSide && !rolled(stack)) AccessoryRolls.roll(stack, null, e.level().random);
+        if (e != null && !e.level().isClientSide && !rolled(stack)) AccessoryRolls.roll(stack, fixedMain(), e.level().random);
     }
 
     @Override
