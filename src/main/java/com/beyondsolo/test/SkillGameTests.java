@@ -517,10 +517,9 @@ public final class SkillGameTests {
         for (PlayerClass c : PlayerClass.values()) {
             long own = Skills.all().stream().filter(s -> s.owner() == c && s.subclass() == null).count();
             long actives = Skills.all().stream().filter(s -> s.owner() == c && s.subclass() == null && s.isActive()).count();
-            // the first set (8, 6 of them active), and the second set's six (five active) for the classes that have it
-            boolean second = c != PlayerClass.GUARDIAN;
-            helper.assertTrue(own == (second ? 14 : 8), c + " has its own skills, found " + own);
-            helper.assertTrue(actives == (second ? 11 : 6), c + " has its actives, found " + actives);
+            // the first set (8, 6 of them active), and the second set's six (five active)
+            helper.assertTrue(own == 14, c + " has its own skills, found " + own);
+            helper.assertTrue(actives == 11, c + " has its actives, found " + actives);
         }
         helper.succeed();
     }

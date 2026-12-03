@@ -157,6 +157,7 @@ public final class SkillWorldFx {
                 case SPLIT, BLUNT, STAKES, FLARE, BALLISTA -> RangerFx.life(p);
                 case ICICLE, BOULDER, COFFIN, PYLON, FROST -> MageFx.life(p);
                 case FLASK, BANDAGE, BELL, SEED, CENSER -> HealerFx.life(p);
+                case GAUNTLET, VOW, STANDARD, MILLSTONE, ANCHOR -> GuardianFx.life(p);
             };
         }
     }
@@ -252,6 +253,22 @@ public final class SkillWorldFx {
             // it came down: the air stops tearing round it, and size 0 was only that
             ACTIVE.removeIf(f -> f.p.kind() == SkillFxPayload.Kind.HURL && f.p.entityId() == p.entityId() && f.p.duration() > 0);
             if (p.size() < 0.05f) return;
+        }
+        if (p.kind() == SkillFxPayload.Kind.VOW && Math.abs(p.size()) > 0.5f) {
+            int ally = holderId(p);
+            if (p.size() < 0) {
+                // the chain between these two snaps, and falls in two
+                float t = now(0);
+                for (Fx f : ACTIVE) {
+                    if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f && holderId(f.p) == ally) {
+                        f.endBy = Math.min(f.endBy, (t - f.start) / 20f + GuardianFx.SNAP);
+                    }
+                }
+                GuardianFx.snapped(p);
+                return;
+            }
+            // sworn again to the same hunter: the new chain takes the old one's place
+            ACTIVE.removeIf(f -> f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f && holderId(f.p) == ally);
         }
         boolean settled = false;
         if (p.kind() == SkillFxPayload.Kind.QUIVER) {
@@ -611,6 +628,7 @@ public final class SkillWorldFx {
             case SPLIT, BLUNT, STAKES, FLARE, BALLISTA -> RangerFx.start(level, p, e, o);
             case ICICLE, BOULDER, COFFIN, PYLON, FROST -> MageFx.start(level, p, e, o);
             case FLASK, BANDAGE, BELL, SEED, CENSER -> HealerFx.start(level, p, e, o);
+            case VOW, MILLSTONE -> GuardianFx.start(level, p, e, o);
             default -> {}
         }
     }
@@ -1010,6 +1028,7 @@ public final class SkillWorldFx {
                 case SPLIT, BLUNT, FLARE, BALLISTA -> RangerFx.tick(level, p, fx.origin, fx.yaw, age);
                 case ICICLE, BOULDER, COFFIN, PYLON, FROST -> MageFx.tick(level, p, e, fx.origin, fx.yaw, age);
                 case FLASK, BELL, SEED, CENSER -> HealerFx.tick(level, p, e, fx.origin, fx.yaw, age);
+                case GAUNTLET, STANDARD, MILLSTONE, ANCHOR -> GuardianFx.tick(level, p, e, fx.origin, fx.yaw, age);
                 default -> {}
             }
         }
@@ -2894,6 +2913,8 @@ public final class SkillWorldFx {
                         MageFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
                 case FLASK, BANDAGE, BELL, SEED, CENSER ->
                         HealerFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
+                case GAUNTLET, VOW, STANDARD, MILLSTONE, ANCHOR ->
+                        GuardianFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
             }
             pose.popPose();
         }
@@ -3091,7 +3112,7 @@ public final class SkillWorldFx {
     }
 
     /** A chain of links through {@code pts}, each {@code pitch} on from the last and turned a quarter from it. */
-    private static void chain(PoseStack pose, MultiBufferSource buffers, Solids.Mat mat, Vec3[] pts, float pitch, float whole) {
+    static void chain(PoseStack pose, MultiBufferSource buffers, Solids.Mat mat, Vec3[] pts, float pitch, float whole) {
         double run = 0, next = 0;
         for (int i = 0; i < pts.length - 1; i++) {
             Vec3 a = pts[i], b = pts[i + 1];

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><!-- drawn for this project in the icons' bold style: a ship's anchor with its stock, ring and flukes -->
+ <g fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="128" cy="34" r="18"/>
+  <path d="M128 54 V206"/>
+  <path d="M70 78 H186"/>
+  <path d="M54 152 Q128 262 202 152"/>
+ </g>
+ <circle cx="58" cy="78" r="17" fill="#000"/>
+ <circle cx="198" cy="78" r="17" fill="#000"/>
+ <path d="M30 170 L46 108 L84 150 Z" fill="#000" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
+ <path d="M226 170 L210 108 L172 150 Z" fill="#000" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
+</svg>

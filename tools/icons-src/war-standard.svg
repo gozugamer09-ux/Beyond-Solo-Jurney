@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><!-- drawn for this project in the icons' bold style: a war standard, its banner cut in a swallowtail -->
+ <g fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M128 46 V70"/>
+  <path d="M128 168 V238"/>
+  <path d="M60 66 H196"/>
+ </g>
+ <path d="M128 8 L144 42 H112 Z" fill="#000" stroke="#000" stroke-width="6" stroke-linejoin="round"/>
+ <path fill-rule="evenodd" fill="#000" d="M72 80 H184 V190 L128 160 L72 190 Z M128 98 L150 122 L128 146 L106 122 Z"/>
+</svg>

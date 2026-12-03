@@ -124,6 +124,12 @@ public final class Gestures {
             case BANDAGE, SEED -> "pray";
             case BELL -> "raise";
             case CENSER -> "spin";
+            // a gauntlet and an anchor thrown, a chain cast out to a hunter, a standard driven down, the ground stamped
+            // for the millstones to rise out of it
+            case GAUNTLET, ANCHOR -> "throw";
+            case VOW -> "point";
+            case STANDARD -> "slam";
+            case MILLSTONE -> "stomp";
             // the casting circle and element marks say nothing about the body; a kind added later falls back the same way
             default -> byClass(owner);
         };

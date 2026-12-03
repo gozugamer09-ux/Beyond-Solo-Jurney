@@ -162,6 +162,11 @@ aegis_dome DOME 170
 shield_bash SPLASH 1
 stone_spikes WAVE 1
 sunlance PILLAR 8
+thrown_gauntlet GAUNTLET 4
+iron_vow - 0
+war_standard STANDARD 172
+millstones MILLSTONE 100
+iron_anchor ANCHOR 10
 holy_judgment HEAL 0
 hammer_of_dawn HAMMER 8
 consecrate PULSE 0 1
