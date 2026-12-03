@@ -96,7 +96,7 @@ public final class GearModule {
         material("sovereign", 3, 7, 9, 4, 3.5f, 0.1f, SoundEvents.ARMOR_EQUIP_NETHERITE);
         for (ArmorSets.Set set : BossSets.ALL) {
             List<DeferredItem<SystemArmorItem>> pieces = new ArrayList<>();
-            int durability = 22 + 5 * set.grade.tier();
+            int durability = 2 * (22 + 5 * set.grade.tier());
             for (ArmorItem.Type type : new ArmorItem.Type[]{ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS}) {
                 String id = set.name + "_" + switch (type) {
                     case HELMET -> "helm";

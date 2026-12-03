@@ -764,8 +764,10 @@ public final class GateService {
             QuestEngine.progress(p, MOB_KEY, Short.MAX_VALUE);
             QuestEngine.progress(p, BOSS_KEY, 1);
         }
-        BlockPos center = boss.blockPosition();
-        Vec3 toDoor = doorward(g, boss.position());
+        // the cache and the way out come where the boss first stood, in the middle of its room: where it fell can be
+        // against a wall, and the gate opened inside the rock (Yordan, 2026-12-03)
+        BlockPos center = g.bossRoomCenter();
+        Vec3 toDoor = doorward(g, Vec3.atBottomCenterOf(center));
         Direction facing = Direction.getNearest(toDoor.x, 0, toDoor.z);
 
         // the reward cache comes down once the death animation is over, then the way out opens
@@ -796,7 +798,7 @@ public final class GateService {
         com.beyondsolo.util.ServerScheduler.schedule(GateBossEntity.DEATH_TICKS + 50, () -> openExit(level, g, center, facing));
     }
 
-    /** Opens the way out behind where the boss fell. */
+    /** Opens the way out behind the middle of the boss's room (where it first stood), its back to the way in. */
     public static void openExit(ServerLevel level, GateInstance g, BlockPos bossPos, Direction facing) {
         BlockPos pos = ground(level, bossPos.relative(facing.getOpposite(), 4));
         level.setBlock(pos, ModBlocks.GATE.get().defaultBlockState().setValue(GateBlock.FACING, facing), 3);

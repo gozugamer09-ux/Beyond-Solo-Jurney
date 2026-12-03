@@ -178,10 +178,20 @@ public final class GateGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(boss.introTicks() <= 0, "the intro is over: " + boss.introTicks()))
                 .thenExecute(() -> {
+                    // it falls off to one side, by a wall: the way out still opens in the middle of its room
+                    BlockPos c = g.bossRoomCenter();
+                    boss.teleportTo(c.getX() + 6.5, c.getY(), c.getZ() + 0.5);
                     boss.hurt(d.damageSources().generic(), 10_000f);
                     helper.assertTrue(g.bossDefeated() && g.state() == GateInstance.State.CLEARED, "the gate is cleared: hp " + boss.getHealth());
                 })
                 .thenWaitUntil(() -> helper.assertTrue(g.exitPos() != null && d.getBlockEntity(g.exitPos()) instanceof GateBlockEntity exit && exit.isExit(), "the way out opened"))
+                .thenExecute(() -> {
+                    BlockPos c = g.bossRoomCenter();
+                    net.minecraft.world.phys.Vec3 in = GateService.doorward(g, net.minecraft.world.phys.Vec3.atBottomCenterOf(c));
+                    BlockPos want = c.relative(net.minecraft.core.Direction.getNearest(in.x, 0, in.z).getOpposite(), 4);
+                    helper.assertTrue(g.exitPos().getX() == want.getX() && g.exitPos().getZ() == want.getZ(),
+                            "the way out is by the middle of the room, where the boss first stood: " + g.exitPos() + " want " + want);
+                })
                 .thenWaitUntil(() -> {
                     boolean cache = false;
                     BlockPos c = g.bossRoomCenter();

@@ -1,6 +1,8 @@
 package com.beyondsolo.item;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.system.PlayerClass;
+import com.beyondsolo.system.Stat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -62,6 +64,32 @@ public class SystemArmorItem extends ArmorItem {
         return set.grade;
     }
 
+    /**
+     * System stat points a worn piece adds by its grade, common..monarch. A full set adds about half what the GEAR page's
+     * six accessories of the same grade can: a little help, never a rank's worth.
+     */
+    static final int[] POINTS = {1, 1, 2, 2, 3, 4, 4};
+
+    /** The System stat points this piece adds while worn (by the stack's grade: a dropped piece can be higher). */
+    public int points(ItemStack stack) {
+        ItemGrade g = com.beyondsolo.item.arsenal.ArsenalTooltip.gradeOf(stack, grade());
+        return POINTS[Math.min(g.tier(), POINTS.length - 1)];
+    }
+
+    /** The stat its points go to: the one its set's class leans on most, VIT for a set made for anyone. */
+    public Stat pointStat() {
+        PlayerClass cls = set.playerClass;
+        Stat best = Stat.VIT;
+        if (cls == null) return best;
+        for (Stat s : Stat.values()) if (cls.statWeight(s) > cls.statWeight(best)) best = s;
+        return best;
+    }
+
+    /** True when this piece's points count for the wearer: a hunter it is made for who has the level it needs. */
+    public boolean givesPoints(LivingEntity wearer) {
+        return wearer instanceof Player p && ArmorSets.attuned(p, set) && ArmorSets.refusal(p, set) == null;
+    }
+
     @Override
     public Component getName(ItemStack stack) {
         return com.beyondsolo.item.arsenal.ArsenalTooltip.gradedName(super.getName(stack), stack, grade());
@@ -96,6 +124,12 @@ public class SystemArmorItem extends ArmorItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         ItemGrade g = com.beyondsolo.item.arsenal.ArsenalTooltip.gradeOf(stack, grade());
         lines.add(Component.literal("◆ ").append(g.displayName()).withStyle(s -> s.withColor(net.minecraft.network.chat.TextColor.fromRgb(g.color()))));
+        // its System stat points, grey for a hunter they don't count for (the set's lines below say why)
+        LivingEntity wearer = com.beyondsolo.gear.GearTooltip.clientWearer.get();
+        boolean counts = wearer == null || givesPoints(wearer);
+        lines.add(Component.literal(" ✦ ").append(Component.translatable("accessory.beyondsolo.stat_line", "+" + points(stack), pointStat().displayName()))
+                .withStyle(s -> counts ? s.withColor(net.minecraft.network.chat.TextColor.fromRgb(com.beyondsolo.equip.AccessoryItem.STAT_COLOR)).withBold(true)
+                        : s.withColor(ChatFormatting.DARK_GRAY)));
         com.beyondsolo.gear.GearTooltip.extras(stack, lines);
         com.beyondsolo.gear.GearTooltip.set(set, lines);
         if (set.weight > 0.09f) lines.add(Component.translatable("tooltip.beyondsolo.armor_weight").withStyle(ChatFormatting.DARK_GRAY));
