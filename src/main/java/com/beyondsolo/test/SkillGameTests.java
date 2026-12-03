@@ -342,7 +342,10 @@ public final class SkillGameTests {
         helper.assertTrue(SkillTomeItem.read(p, named), "a tome for a known skill raises it");
         helper.assertTrue(SkillAPI.level(p, Skills.MENDING_LIGHT) == 2, "Mending Light is level 2 now");
         // unread tomes run dry only when everything is mastered
-        for (int i = 0; i < 200; i++) SkillTomeItem.read(p, SkillTomeItem.unread());
+        for (int i = 0; i < 2000 && SkillTomeItem.read(p, SkillTomeItem.unread()); i++) {}
+        for (Skill s : Skills.forClass(PlayerClass.HEALER)) {
+            if (!s.advanced()) helper.assertTrue(SkillAPI.level(p, s) == Skill.MAX_LEVEL, s.path() + " mastered before the tomes ran dry");
+        }
         helper.assertTrue(!SkillTomeItem.read(p, SkillTomeItem.unread()), "nothing left to learn");
         ServerPlayer asleep = player(helper, null, null);
         helper.assertTrue(!SkillTomeItem.read(asleep, SkillTomeItem.unread()), "no tomes before the evaluation");
