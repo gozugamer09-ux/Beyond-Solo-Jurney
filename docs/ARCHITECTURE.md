@@ -867,8 +867,10 @@ for a new look), three lang lines (name, `.flavour`, `.desc`), an icon in `tools
   (the vertex colour's hue running to white), green the noise a body burns away along when its vertex alpha (its
   presence) drops under 1, with a glowing edge, blue grain, alpha the cover of glass. A dark tint is a dark body
   with a glow of its hue (shadow is black with burning edges). `Solids.blade`, `crystal` and `metal` give each
-  element its material; the pictures come from `tools/gen_solid_skins.py`. The light (`Skins`) stays round them as
-  glow, flash and wake.
+  element its material; the pictures come from `tools/gen_solid_skins.py`. Bodies are as lit as the world about the
+  camera (`Solids.ambient`, passed as the shader colour by `ModRenderTypes.solidLight` every frame), down to about a
+  third at night or in a dark cave; their own light (edges, veins, rims) is not. The light (`Skins`) stays round them
+  as glow, flash and wake.
 - *The ground.* Blows that hit the ground tear the ground itself up (`SkillMatter`): slabs heave up round a slam,
   crack, meteor, sword or strike (`crater`), lumps are flung out and bounce to rest (`debris`), rock, ice or crystal
   spikes burst up one after another along a wave (`spikes`) or as a spire (`spire`), slabs split either side of a

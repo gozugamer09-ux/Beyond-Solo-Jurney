@@ -4,11 +4,16 @@ import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.client.render.ModRenderTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -46,6 +51,20 @@ final class Solids {
         return BeyondSolo.id("textures/effect/solid/" + name + ".png");
     }
 
+    /**
+     * How lit the world about the camera is, for the bodies drawn this frame: about a third on a night or in a dark cave
+     * (their own light still burns), 1 by day or by a lamp.
+     */
+    static float ambient(Camera camera, float partial) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return 1;
+        BlockPos at = BlockPos.containing(camera.getPosition());
+        float day = Mth.clamp((level.getSkyDarken(partial) - 0.2f) / 0.8f, 0, 1);
+        float sky = level.getBrightness(LightLayer.SKY, at) / 15f * day;
+        float block = level.getBrightness(LightLayer.BLOCK, at) / 15f;
+        return 0.32f + 0.68f * Math.max(sky, block * 0.9f);
+    }
+
     /** Draws every solid batch still open, the see-through ones last. */
     static void flush(MultiBufferSource.BufferSource buffers) {
         for (ResourceLocation tex : SOLID) buffers.endBatch(ModRenderTypes.solid(tex));
@@ -71,7 +90,7 @@ final class Solids {
      */
     static Mat blade(Skins.Look look, int c) {
         int body = switch (look) {
-            case PHYSICAL -> SkillWorldFx.mix(c, 0xDCE4EE, 0.6f);
+            case PHYSICAL -> SkillWorldFx.mix(c, 0x7E8A9C, 0.6f);
             case FIRE -> SkillWorldFx.mix(c, 0x4A1206, 0.55f);
             case WATER -> SkillWorldFx.mix(c, 0x2A72D0, 0.35f);
             case LIGHTNING -> SkillWorldFx.mix(c, 0xD6EAFF, 0.45f);
@@ -101,13 +120,13 @@ final class Solids {
             case LIGHT -> new Mat(CRYSTAL, false, SkillWorldFx.mix(c, 0xFFF2C8, 0.5f));
             case SHADOW -> new Mat(CRYSTAL, false, SkillWorldFx.mix(c, 0x080510, 0.85f));
             case NATURE -> new Mat(BARK, false, SkillWorldFx.mix(c, 0x4A3A1C, 0.55f));
-            case PHYSICAL -> new Mat(METAL, false, SkillWorldFx.mix(c, 0xC4CCD8, 0.6f));
+            case PHYSICAL -> new Mat(METAL, false, SkillWorldFx.mix(c, 0x9AA4B4, 0.6f));
         };
     }
 
     /** Forged metal: chains, a sword's guard and grip, hammers. Tinted a little by the skill's colour. */
     static Mat metal(int c) {
-        return new Mat(METAL, false, SkillWorldFx.mix(c, 0x9AA2B0, 0.7f));
+        return new Mat(METAL, false, SkillWorldFx.mix(c, 0x8A93A3, 0.7f));
     }
 
     // ---- writing faces ----
@@ -382,6 +401,15 @@ final class Solids {
      */
     static void plate(PoseStack pose, MultiBufferSource buffers, Mat mat, Vec3 centre, Vec3 facing, float radius, float thick, float spin,
                       float presence) {
+        plate(pose, buffers, mat, centre, facing, radius, thick, spin, presence, true);
+    }
+
+    /**
+     * {@link #plate}, without its back face when {@code inner} is false: a tile of a shell seen from inside it is then only
+     * its rim, so who stands in a dome still sees out of it through a lattice.
+     */
+    static void plate(PoseStack pose, MultiBufferSource buffers, Mat mat, Vec3 centre, Vec3 facing, float radius, float thick, float spin,
+                      float presence, boolean inner) {
         if (presence <= 0.01f || radius <= 0.005f || facing.lengthSqr() < 1.0e-8) return;
         Vec3 f = facing.normalize();
         Vec3 sx = f.cross(Math.abs(f.y) < 0.95 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).normalize();
@@ -402,8 +430,10 @@ final class Solids {
         Vec3 nf = f, nb = f.scale(-1);
         mesh.quad(top[0], top[1], top[2], top[3], new float[]{uvx[0], uvy[0], uvx[1], uvy[1], uvx[2], uvy[2], uvx[3], uvy[3]}, nf, null);
         mesh.quad(top[3], top[4], top[5], top[0], new float[]{uvx[3], uvy[3], uvx[4], uvy[4], uvx[5], uvy[5], uvx[0], uvy[0]}, nf, null);
-        mesh.quad(bot[0], bot[1], bot[2], bot[3], new float[]{uvx[0], uvy[0], uvx[1], uvy[1], uvx[2], uvy[2], uvx[3], uvy[3]}, nb, null);
-        mesh.quad(bot[3], bot[4], bot[5], bot[0], new float[]{uvx[3], uvy[3], uvx[4], uvy[4], uvx[5], uvy[5], uvx[0], uvy[0]}, nb, null);
+        if (inner) {
+            mesh.quad(bot[0], bot[1], bot[2], bot[3], new float[]{uvx[0], uvy[0], uvx[1], uvy[1], uvx[2], uvy[2], uvx[3], uvy[3]}, nb, null);
+            mesh.quad(bot[3], bot[4], bot[5], bot[0], new float[]{uvx[3], uvy[3], uvx[4], uvy[4], uvx[5], uvy[5], uvx[0], uvy[0]}, nb, null);
+        }
         for (int i = 0; i < 6; i++) {
             int j = (i + 1) % 6;
             Vec3 out = top[i].add(top[j]).scale(0.5).subtract(front);

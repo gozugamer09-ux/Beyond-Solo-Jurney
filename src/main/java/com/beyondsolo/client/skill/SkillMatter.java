@@ -463,30 +463,44 @@ public final class SkillMatter {
     }
 
     /**
-     * A spike: five faces rising from a broken ring at its foot to a point, in bands a block high so its picture keeps
-     * the block's scale instead of stretching up it.
+     * A spike: five faces rising from a broken ring at its foot, breaking once at a craggy waist on the way up, to a
+     * point; in bands a block high so its picture keeps the block's scale instead of stretching up it.
      */
     private static void spike(VertexConsumer out, PoseStack pose, Piece p, int light) {
         RandomSource r = RandomSource.create(p.seed);
         int sides = 5;
-        Vec3[] base = new Vec3[sides];
+        Vec3 tip = new Vec3((r.nextDouble() - 0.5) * p.sx * 0.5, p.sy, (r.nextDouble() - 0.5) * p.sx * 0.5);
+        float kink = 0.36f + 0.22f * r.nextFloat();
+        Vec3[] base = new Vec3[sides], waist = new Vec3[sides], point = new Vec3[sides];
         for (int i = 0; i < sides; i++) {
             double th = Mth.TWO_PI * i / sides + r.nextDouble() * 0.35;
             float rr = p.sx * (0.75f + 0.4f * r.nextFloat());
             base[i] = new Vec3(Math.cos(th) * rr, 0, Math.sin(th) * rr);
+            double tw = th + (r.nextDouble() - 0.5) * 0.4;
+            float rw = rr * (1 - kink) * (0.85f + 0.4f * r.nextFloat());
+            waist[i] = tip.scale(kink).add(Math.cos(tw) * rw, 0, Math.sin(tw) * rw);
+            point[i] = tip;
         }
-        Vec3 tip = new Vec3((r.nextDouble() - 0.5) * p.sx * 0.5, p.sy, (r.nextDouble() - 0.5) * p.sx * 0.5);
-        int bands = Math.max(1, (int) Math.ceil(p.sy));
+        facets(out, pose, p, base, waist, tip, 0, light);
+        facets(out, pose, p, waist, point, tip, 0.37f, light);
+    }
+
+    /** The faces of a spike between two rings of its corners, in bands at most a block high. */
+    private static void facets(VertexConsumer out, PoseStack pose, Piece p, Vec3[] lo, Vec3[] hi, Vec3 tip, float shift, int light) {
+        int sides = lo.length;
+        double height = (hi[0].y + hi[sides / 2].y) * 0.5 - (lo[0].y + lo[sides / 2].y) * 0.5;
+        int bands = Math.max(1, (int) Math.ceil(height));
         for (int i = 0; i < sides; i++) {
-            Vec3 a = base[i], b = base[(i + 1) % sides];
-            Vec3 outward = a.add(b).scale(0.5).multiply(1, 0, 1);
-            float width = (float) a.distanceTo(b);
+            int j = (i + 1) % sides;
+            float width = (float) lo[i].distanceTo(lo[j]);
             for (int k = 0; k < bands; k++) {
                 float k0 = k / (float) bands, k1 = (k + 1) / (float) bands;
-                Vec3 a0 = a.lerp(tip, k0), b0 = b.lerp(tip, k0), a1 = a.lerp(tip, k1), b1 = b.lerp(tip, k1);
-                float h = p.sy / bands;
-                face(out, pose, a0, b0, b1, a1, outward.add(0, 0.35, 0), p.stuff.side, p.stuff.sideTint, Math.min(1, width * (1 - k0)), Math.min(1, h),
-                        (i * 0.31f) % 0.5f, 0, light);
+                Vec3 a0 = lo[i].lerp(hi[i], k0), b0 = lo[j].lerp(hi[j], k0), a1 = lo[i].lerp(hi[i], k1), b1 = lo[j].lerp(hi[j], k1);
+                Vec3 centre = a0.add(b0).add(a1).add(b1).scale(0.25);
+                // out from the spike's own axis at that height, so a leaning or crooked one is still wound right
+                Vec3 outward = centre.subtract(tip.scale(Mth.clamp(centre.y / Math.max(1.0e-3, tip.y), 0, 1)));
+                face(out, pose, a0, b0, b1, a1, outward, p.stuff.side, p.stuff.sideTint, Math.min(1, width * (1 - k0)), (float) Math.min(1, height / bands),
+                        (i * 0.31f + shift) % 0.5f, 0, light);
             }
         }
     }

@@ -988,7 +988,10 @@ public final class SkillWorldFx {
     /** Draws the light part of every effect. Called once per frame after particles. */
     public static void render(PoseStack pose, Camera camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || ACTIVE.isEmpty()) return;
+        if (mc.level == null) return;
+        // every frame, as weapon arts draw solids too
+        ModRenderTypes.solidLight(Solids.ambient(camera, partial));
+        if (ACTIVE.isEmpty()) return;
         MultiBufferSource.BufferSource buffers = LateFx.buffers();
         Vec3 cam = camera.getPosition();
         float time = now(partial);
@@ -1587,7 +1590,7 @@ public final class SkillWorldFx {
                             w[j] = (small ? 0.22f : 0.3f) * (1 - 0.7f * k);
                             al[j] = hold * (small ? 1f : 0.85f);
                         }
-                        if (vines) bramble(pose, buffers, mat, pts, small ? 0.09f : 0.12f, out2, i, whole);
+                        if (vines) bramble(pose, buffers, mat, pts, small ? 0.11f : 0.18f, out2, i, whole);
                         else chain(pose, buffers, mat, pts, small ? 0.22f : 0.3f, whole);
                         // the light it holds with, faint round the solid
                         for (int j = 0; j <= m; j++) {
@@ -2931,7 +2934,8 @@ public final class SkillWorldFx {
     /**
      * A barrier of hexagonal plates of the element's crystal round {@code centre}, {@code r} big: they fly in from further
      * out and lock into place ring by ring from the ground up, hold, and burn away when it falls. A big one stands on
-     * the ground as a dome; a small one is a ball round the body. Plates let the light through.
+     * the ground as a dome; a small one is a ball round the body. Plates let the light through, and from inside only their
+     * rims show.
      */
     private static void domePlates(PoseStack pose, MultiBufferSource buffers, Vec3 centre, float r, float age, float life, boolean big, Skins.Look look,
                                    int c, long seed) {
@@ -2953,7 +2957,8 @@ public final class SkillWorldFx {
                 float az = Mth.TWO_PI * (j + (i % 2) * 0.5f) / n;
                 Vec3 normal = new Vec3(Mth.cos(el) * Mth.cos(az), Mth.sin(el), Mth.cos(el) * Mth.sin(az));
                 Vec3 at = centre.add(normal.scale(r * (1 + 0.5f * (1 - k))));
-                Solids.plate(pose, buffers, glass, at, normal, spacing * 0.56f * (0.5f + 0.5f * k), 0.05f + r * 0.008f, spin, whole);
+                // no inner faces: from inside, the dome is a lattice of the plates' rims
+                Solids.plate(pose, buffers, glass, at, normal, spacing * 0.56f * (0.5f + 0.5f * k), 0.05f + r * 0.008f, spin, whole, false);
             }
         }
     }

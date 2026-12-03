@@ -42,8 +42,10 @@ void main() {
     if (present < 0.999 && edge < 0.0) {
         discard;
     }
+    // the shader colour is how lit the world about it is: the body takes it, its own light does not
+    float lit = max(max(ColorModulator.r, ColorModulator.g), max(ColorModulator.b, 0.05));
     vec3 tint = vertexColor.rgb * ColorModulator.rgb;
-    vec3 hue = tint / max(max(tint.r, tint.g), max(tint.b, 0.04));
+    vec3 hue = vertexColor.rgb / max(max(vertexColor.r, vertexColor.g), max(vertexColor.b, 0.04));
 
     vec3 n = normalize(normal);
     vec3 v = normalize(toEye);
@@ -54,10 +56,10 @@ void main() {
     float diffuse = max(dot(n, SUN), 0.0);
     float sky = 0.5 + 0.5 * n.y;
     float grain = 0.55 + 0.45 * tex.b;
-    vec3 body = tint * grain * (0.34 + 0.34 * sky + 0.52 * diffuse);
+    vec3 body = tint * grain * (0.2 + 0.3 * sky + 0.62 * diffuse);
     // a hard highlight where the sun glances off it toward the eye: what makes it read as a hard thing
     vec3 h = normalize(SUN + v);
-    float shine = pow(max(dot(n, h), 0.0), 36.0) * (0.25 + 0.5 * grain);
+    float shine = pow(max(dot(n, h), 0.0), 36.0) * (0.25 + 0.5 * grain) * lit;
     // the element's light at its silhouette
     float rim = pow(1.0 - abs(dot(n, v)), 2.6);
     float heat = tex.r;

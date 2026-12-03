@@ -110,10 +110,26 @@ public final class ModRenderTypes {
     private static final RenderStateShard.ShaderStateShard SOLID_SHADER = new RenderStateShard.ShaderStateShard(
             () -> ModShaders.solid() != null ? ModShaders.solid() : ModShaders.energy());
 
+    /** How lit the world about the camera is (see {@link #solidLight}). */
+    private static float solidLight = 1;
+
+    /** Solid bodies are as lit as the world about them: their shader colour is that light, which their own light ignores. */
+    private static final RenderStateShard.TexturingStateShard SOLID_LIGHT = new RenderStateShard.TexturingStateShard("beyondsolo_solid_light",
+            () -> RenderSystem.setShaderColor(solidLight, solidLight, solidLight, 1), () -> RenderSystem.setShaderColor(1, 1, 1, 1));
+
+    /**
+     * Sets how lit the world about the camera is for this frame's solid bodies, from about a third (night, a dark cave)
+     * to 1 (day): their bodies take it, the light of their edges, veins and rims does not.
+     */
+    public static void solidLight(float light) {
+        solidLight = light;
+    }
+
     private static final Function<ResourceLocation, RenderType> SOLID = Util.memoize(texture -> LateFx.create("beyondsolo_solid",
             DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS, 1536,
             RenderType.CompositeState.builder()
                     .setShaderState(SOLID_SHADER)
+                    .setTexturingState(SOLID_LIGHT)
                     .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
                     .setTransparencyState(RenderStateShard.NO_TRANSPARENCY)
                     .setWriteMaskState(RenderStateShard.COLOR_DEPTH_WRITE)
@@ -133,6 +149,7 @@ public final class ModRenderTypes {
             DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS, 1536,
             RenderType.CompositeState.builder()
                     .setShaderState(SOLID_SHADER)
+                    .setTexturingState(SOLID_LIGHT)
                     .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)

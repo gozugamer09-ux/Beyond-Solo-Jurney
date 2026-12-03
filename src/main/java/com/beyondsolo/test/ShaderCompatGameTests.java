@@ -66,7 +66,7 @@ public final class ShaderCompatGameTests {
         helper.assertTrue(e != null, "the anchor could not be made");
         helper.assertFalse(e.shouldBeSaved(), "the anchor is saved with its chunk");
         helper.assertFalse(e.isPickable() || e.isAttackable(), "the anchor can be hit");
-        helper.assertFalse(e instanceof net.minecraft.world.entity.LivingEntity, "the anchor is a creature");
+        helper.assertTrue(type.getCategory() == net.minecraft.world.entity.MobCategory.MISC, "the anchor counts as a creature");
         e.discard();
         Path textures = ModList.get().getModFileById(BeyondSolo.MOD_ID).getFile().findResource("assets", BeyondSolo.MOD_ID, "textures", "effect", "solid");
         for (String skin : new String[]{"edge", "crystal", "magma", "metal", "bark", "water", "hot"}) {
