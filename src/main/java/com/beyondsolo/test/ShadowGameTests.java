@@ -242,18 +242,18 @@ public final class ShadowGameTests {
         int limit = ShadowService.activeLimit(p);
         for (int i = 0; i < limit; i++) ShadowService.give(p, EntityType.ZOMBIE, ShadowRank.SOLDIER, false);
         helper.assertTrue(ShadowService.summonAll(p) == limit, "the field is full");
-        // in the full run a neighbouring test can fell one of them mid-wait (it did once, 2026-12-03); a fall frees a
-        // place and the wolf then rightly stays out, so nothing may hurt them here
-        List<ShadowEntity> standing = new java.util.ArrayList<>();
-        for (UUID id : ShadowService.army(p).active().values()) {
-            if (helper.getLevel().getEntity(id) instanceof ShadowEntity s) {
-                s.setInvulnerable(true);
-                standing.add(s);
-            }
-        }
-        // one fell all the same in a later full run: if one falls, the failure says what felled it
+        // in the full run a neighbouring test can fell one of them mid-wait (three times, 2026-12-03); a fall frees a
+        // place and the wolf then rightly stays out, so nothing may hurt them here. They come out a few ticks apart
+        // (summonAll staggers them), so each is made invulnerable as it arrives; if one falls all the same, the
+        // failure says what felled it.
+        List<UUID> fieldIds = List.copyOf(ShadowService.army(p).active().keySet());
+        java.util.Set<ShadowEntity> standing = new java.util.HashSet<>();
         String[] felled = {""};
         helper.onEachTick(() -> {
+            for (UUID id : fieldIds) {
+                UUID body = ShadowService.army(p).entityOf(id);
+                if (body != null && helper.getLevel().getEntity(body) instanceof ShadowEntity s && standing.add(s)) s.setInvulnerable(true);
+            }
             for (ShadowEntity s : standing) if (felled[0].isEmpty() && !s.isAlive()) felled[0] = "; felled by " + cause(s);
         });
         ShadowService.Soul soul = ShadowService.addSoul(p, helper.getLevel(), p.position().add(2, 0, 0), EntityType.WOLF, 8, 2, 0.3f, false, -1);
@@ -262,6 +262,7 @@ public final class ShadowGameTests {
         helper.assertTrue(ShadowService.army(p).isActive(r.id()), "and rises where it fell all the same");
         helper.runAfterDelay(ShadowService.RISE_THEN_REST_TICKS + 4, () -> {
             ShadowData army = ShadowService.army(p);
+            helper.assertTrue(standing.size() == limit, "the whole field stood up, kept from harm: " + standing.size() + " of " + limit);
             helper.assertFalse(army.isActive(r.id()), "then sinks into its master's shadow to wait (field " + army.used() + " of "
                     + ShadowService.activeLimit(p) + ": " + field(helper, p) + felled[0] + ")");
             helper.assertTrue(army.get(r.id()) != null && army.used() <= limit, "kept in the army, the field back to its limit");
