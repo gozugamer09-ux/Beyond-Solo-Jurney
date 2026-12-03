@@ -99,7 +99,7 @@ public final class RelicPowers {
     public static final float REGALIA_THREE = 0.20f;
     public static final float REGALIA_MANA = 0.04f;
     public static final float REGALIA_FATIGUE = 3f;
-    public static final float KINDLING = 10f;
+    public static final float KINDLING = 15f;
     public static final float TROPHY = 0.03f;
     public static final int TROPHY_MAX = 5;
     public static final int TROPHY_TICKS = 15 * 20;
@@ -135,8 +135,9 @@ public final class RelicPowers {
     public static final float RALLY_SHARE = 0.10f;
     public static final int RALLY_SECONDS = 5;
     public static final int RALLY_COOLDOWN = 60 * 20;
-    static final ResourceLocation RHYTHM_ID = BeyondSolo.id("relic_feral_rhythm");
-    static final ResourceLocation GALE_ID = BeyondSolo.id("relic_gale_step");
+    /** The Feral Rhythm's attack speed and the Gale Step's stride. */
+    public static final ResourceLocation RHYTHM_ID = BeyondSolo.id("relic_feral_rhythm");
+    public static final ResourceLocation GALE_ID = BeyondSolo.id("relic_gale_step");
 
     private RelicPowers() {}
 
@@ -566,9 +567,9 @@ public final class RelicPowers {
         if (!(event.getEntity() instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
         EnumSet<Relic> worn = Relic.worn(p);
         long now = p.level().getGameTime();
-        // the rhythm fades when the blows stop, and goes with the ring
+        // the rhythm fades when the blows stop, and goes with the ring (or with a player object it was not counted on)
         long[] rhythm = RHYTHM_STATE.get(p);
-        if (rhythm != null && (now > rhythm[1] || !worn.contains(Relic.BEASTCLAW_RING))) {
+        if (rhythm == null || now > rhythm[1] || !worn.contains(Relic.BEASTCLAW_RING)) {
             RHYTHM_STATE.remove(p);
             rhythm(p, 0);
         }

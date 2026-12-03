@@ -1245,7 +1245,7 @@ The license sprites and model come from `tools/gen_economy_assets.py`.
 Code in `equip/` (server) and `client/equip/` (client); `EquipModule.init` registers the accessories, their data
 component (`beyondsolo:accessory_stats`), the menu type (`gear`), the creative tab and `GearActionPayload`; lang
 namespace `assets/beyondsolo_equip/lang`. Item art from `tools/gen_accessory_assets.py` (jewelry),
-`tools/gen_cloaks_gloves.py` (cloaks and gloves, icons and worn models) and `tools/gen_relic_assets.py` (relics), slot
+`tools/gen_cloaks_gloves.py` (the back and hands pieces, icons and worn models) and `tools/gen_relic_assets.py` (relics), slot
 icons from `tools/gen_gear_page_icons.py`.
 
 - **E opens GEAR** (`GearClient`): the inventory key opens the System window's GEAR page (HUNTER section) instead of
@@ -1268,28 +1268,33 @@ icons from `tools/gen_gear_page_icons.py`.
   the stats (own and worn, a gold chip of unspent points that goes to STATUS) and the crafting grid on the right, the
   inventory below. Before the System is bound it is a plain window (no header, vitals instead of stats). `GearTab`
   (order 10) asks the server to open the menu (`GearActionPayload.OPEN`).
-- **Accessories** (`AccessoryItem`, `AccessoryKind`, `AccessoryRolls`, `AccessoryStats`): fourteen designs in six
+- **Accessories** (`AccessoryItem`, `AccessoryKind`, `AccessoryRolls`, `AccessoryStats`): thirty designs in six
   grades, one material a grade (iron, azure, umbral, sunforged, bloodstone, celestial: `iron_ring`,
-  `celestial_pendant`). Jewelry has three designs a place, each leaning to extras of its own (necklace: pendant,
-  amulet, torc; earring: earring, hoop, ear cuff; ring: ring, signet, band; bracelet: bracelet, bangle, chain); each
-  rolls System stat points (a main stat, a second from rare up) and extras from its design's list (`BonusStats`, at
-  0.6 of a weapon's roll). Sized on the curve: six of the grade a rank's gates drop, at their best, stay under a
-  quarter of the points a hunter at that rank's home level has. The cloak (back) and gloves (hands) are armor: armor
-  points by grade (`AccessoryKind.armor`) and extras, never stat points. Each grade needs a level (1, 10, 25, 40, 55,
-  70; Curios asks `canEquip`); forced on below it, a piece adds nothing.
-- **Cloaks and gloves on the hunter** (`client/equip/WornPieces`, a Curios renderer): each is an armor model of its
-  own (`models/armor/<item>.json` and `textures/models/armor/<item>_layer_1.png`, painted by the armor sets' painter)
-  loaded by `ArmorModels`; only its extra parts are drawn, posed like the body. A cloak swings as the hunter moves,
-  like Minecraft's capes, and hides the cape of the chestplate under it; none is drawn over an elytra.
-- **Relics** (`Relic`, `RelicItem`, `RelicPowers`): sixteen named accessories, each a design in a grade with a name,
-  a main stat that never changes (none for a cloak or gloves) and a power its tooltip spells out. Thirteen are single
-  pieces; three make the Crimson King's regalia (pendant, earring, ring), whose power grows with the pieces worn
+  `celestial_pendant`). Jewelry has six designs a place, each with a shape and extras of its own (necklace: pendant,
+  amulet, torc, fang necklace, talisman, shard pendant; earring: earring, hoop, ear cuff, stud, feather earring,
+  tassel earring; ring: ring, signet, band, serpent ring, claw ring, thorn ring; bracelet: bracelet, bangle, chain,
+  bead bracelet, spiked cuff, charm bracelet); each rolls System stat points (a main stat, a second from rare up) and
+  extras from its design's list (`BonusStats`, at 0.6 of a weapon's roll). Sized on the curve: six of the grade a
+  rank's gates drop, at their best, stay under a quarter of the points a hunter at that rank's home level has. The
+  back (cloak, capelet, scarf) and hands (gloves, bracers, hand wraps) pieces are armor: armor points by grade
+  (`AccessoryKind.armor`) and extras, never stat points. Each grade needs a level (1, 10, 25, 40, 55, 70; Curios asks
+  `canEquip`); forced on below it, a piece adds nothing.
+- **Back and hands pieces on the hunter** (`client/equip/WornPieces`, a Curios renderer): each is an armor model of
+  its own (`models/armor/<item>.json` and `textures/models/armor/<item>_layer_1.png`, painted by the armor sets'
+  painter) loaded by `ArmorModels`; only its extra parts are drawn, posed like the body. A cloak or capelet swings as
+  the hunter moves, like Minecraft's capes, and hides the cape of the chestplate under it; a scarf's two ends swing
+  the same way; no back piece is drawn over an elytra.
+- **Relics** (`Relic`, `RelicItem`, `RelicPowers`): thirty-two named accessories, each a design in a grade with a
+  name, a main stat that never changes (none for a back or hands piece) and a power its tooltip spells out. Twenty-nine
+  are single pieces; three make the Crimson King's regalia (pendant, earring, ring), whose power grows with the pieces worn
   together (2: skills 10% harder; 3: 20%, and kills give back mana and fatigue). Powers keep to the ceilings: guards
   through `BalanceHooks.keep`, slips through `avoids`, healing from blows through `Balance.regen`, great threats
   shrug fear off sooner and never lose a vanished hunter. Skills ask `RelicPowers.skillDamage` (in
-  `SkillActions.hit`), `costFactor` (in `Runes.manaCost`/`fatigueCost`) and `paid` (after `SkillAPI.cast` pays).
+  `SkillActions.hit`), `costFactor` (in `Runes.manaCost`/`fatigueCost`) and `paid` (after `SkillAPI.cast` pays); the
+  mana regen asks `manaRegen` (`SystemEventHandler`), a kill's gold `goldFactor` (`EconomyHooks.onKill`).
   Drops: a tenth of the great threats' accessories (`GateLoot.greatThreatAccessory`, `Relic.randomSingle`: legendary
-  three times as often as divine, mythic twice, never the regalia); the Citadel's lord leaves a piece in 40% of kills,
+  three times as often as divine, mythic twice, never the regalia), and the bosses of A and S gates leave one in place
+  of their accessory 3% and 6% of the time (`Relic.gateBossChance`, in `GateLoot.signature`); the Citadel's lord leaves a piece in 40% of kills,
   a missing one first (`Relic.regaliaDrop`, kept in `TowerData.regalia`). Each is announced by a System reward notice.
   Words in `beyondsolo_equip` lang (`relic.beyondsolo.<id>.power|desc|lore`, the regalia share `crimson_king`).
 - **Worn points** (`SystemData.gear`, `AccessoryStatsSync`, `SystemAPI.setGearStats`): kept apart from the hunter's

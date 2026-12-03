@@ -2,8 +2,11 @@ package com.beyondsolo.test;
 
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.combat.Buildups;
+import com.beyondsolo.combat.CombatDamage;
+import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.ModAttributes;
 import com.beyondsolo.combat.ModEffects;
+import com.beyondsolo.combat.Statuses;
 import com.beyondsolo.equip.AccessoryItem;
 import com.beyondsolo.equip.AccessoryRolls;
 import com.beyondsolo.equip.AccessoryStats;
@@ -24,6 +27,7 @@ import com.beyondsolo.shadow.ShadowService;
 import com.beyondsolo.skill.Skill;
 import com.beyondsolo.skill.SkillAPI;
 import com.beyondsolo.skill.Skills;
+import com.beyondsolo.system.Balance;
 import com.beyondsolo.system.Exhaustion;
 import com.beyondsolo.system.PlayerClass;
 import com.beyondsolo.system.PlayerRank;
@@ -54,13 +58,16 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import top.theillusivec4.curios.api.SlotContext;
@@ -165,6 +172,20 @@ public final class RelicGameTests {
 
     private static void drain(ServerPlayer p) {
         SystemAPI.consumeMana(p, SystemAPI.get(p).mana());
+    }
+
+    /** One second of the hunter's life, as the game ticks it. */
+    private static void second(ServerPlayer p) {
+        p.tickCount = (p.tickCount / 20 + 1) * 20;
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(p));
+    }
+
+    private static boolean burning(LivingEntity e) {
+        return Buildups.get(e, Statuses.BURN) > 0 || e.hasEffect(ModEffects.DEEP_BURN);
+    }
+
+    private static boolean envenomed(LivingEntity e) {
+        return Buildups.get(e, Statuses.VENOM) > 0 || e.hasEffect(ModEffects.VENOM) || e.hasEffect(ModEffects.HEAVY_VENOM);
     }
 
     private static int run(ServerPlayer p, String command) throws CommandSyntaxException {
@@ -457,20 +478,246 @@ public final class RelicGameTests {
         helper.succeed();
     }
 
+    // ------------------------------------------------------------------ the second sixteen
+
+    @GameTest(template = ARENA, timeoutTicks = 120)
+    public static void relicsOfTheSecondRoundSharpenTheirWearersBlows(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper);
+        // a roof over the hunter, for the Night Eyes at the end
+        helper.setBlock(new BlockPos(1, 4, 1), Blocks.STONE);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 3));
+        DamageSource swing = p.damageSources().playerAttack(p);
+        DamageSource bite = z.damageSources().mobAttack(z);
+        Arrow arrow = EntityType.ARROW.create(helper.getLevel());
+        arrow.setOwner(p);
+        DamageSource shot = p.damageSources().arrow(arrow, p);
+
+        // Kindling and Viper's Kiss: melee blows and arrows build up burning and poison
+        wear(p, Relic.HEARTHFIRE_SHARD);
+        landed(z, swing, 10);
+        helper.assertTrue(burning(z), "the shard's blow builds up burning");
+        Buildups.clear(z, Statuses.BURN);
+        z.removeAllEffects();
+        landed(z, shot, 10);
+        helper.assertTrue(burning(z), "and its arrow");
+        Buildups.clear(z, Statuses.BURN);
+        z.removeAllEffects();
+        z.clearFire();
+        Worn.takeAll(p);
+        wear(p, Relic.VIPERS_COIL);
+        landed(z, swing, 10);
+        helper.assertTrue(envenomed(z), "the coil's blow builds up poison");
+        Buildups.clear(z, Statuses.VENOM);
+        z.removeAllEffects();
+        Worn.takeAll(p);
+        helper.assertTrue(near(ratio(p, Relic.VIPERS_COIL, () -> incoming(z, swing)), 1f), "nothing added on a clean creature");
+        z.addEffect(new MobEffectInstance(ModEffects.VENOM, 400));
+        helper.assertTrue(z.hasEffect(ModEffects.VENOM), "the zombie is envenomed");
+        float viper = ratio(p, Relic.VIPERS_COIL, () -> incoming(z, swing));
+        helper.assertTrue(near(viper, 1 + RelicPowers.VIPER), "15% harder on a poisoned creature, got " + viper);
+        z.removeAllEffects();
+
+        // Shatterguard: each melee blow cracks the guard for 4% more, up to five cracks
+        wear(p, Relic.IRONBREAKER_CUFF);
+        landed(z, swing, 10);
+        landed(z, swing, 10);
+        helper.assertTrue(RelicPowers.shattered(z, p) == 2, "two blows, two cracks");
+        float cracked = ratio(p, Relic.IRONBREAKER_CUFF, () -> incoming(z, swing));
+        helper.assertTrue(near(cracked, 1 + 2 * RelicPowers.SHATTER), "8% harder after two, got " + cracked);
+        wear(p, Relic.IRONBREAKER_CUFF);
+        for (int i = 0; i < 6; i++) landed(z, swing, 10);
+        helper.assertTrue(RelicPowers.shattered(z, p) == RelicPowers.SHATTER_MAX, "never more than five");
+        Worn.takeAll(p);
+
+        // Trophy Hunt: a trophy for each kill, 3% each, up to five
+        wear(p, Relic.HUNTMASTER_FANGS);
+        Zombie prey = zombie(helper, new BlockPos(3, 2, 1));
+        prey.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20);
+        prey.setHealth(20);
+        for (int i = 0; i < 2; i++) NeoForge.EVENT_BUS.post(new LivingDeathEvent(prey, swing));
+        helper.assertTrue(RelicPowers.trophies(p) == 2, "two kills, two trophies");
+        float trophy = ratio(p, Relic.HUNTMASTER_FANGS, () -> incoming(z, swing));
+        helper.assertTrue(near(trophy, 1 + 2 * RelicPowers.TROPHY), "6% harder with two, got " + trophy);
+        wear(p, Relic.HUNTMASTER_FANGS);
+        for (int i = 0; i < 6; i++) NeoForge.EVENT_BUS.post(new LivingDeathEvent(prey, swing));
+        helper.assertTrue(RelicPowers.trophies(p) == RelicPowers.TROPHY_MAX, "never more than five");
+        Worn.takeAll(p);
+        prey.discard();
+
+        // Windborne: no fall damage, and a drop of 4 blocks or more readies one blow 30% harder
+        wear(p, Relic.WINDRIDER_FEATHER);
+        LivingFallEvent hop = new LivingFallEvent(p, 2, 1);
+        NeoForge.EVENT_BUS.post(hop);
+        helper.assertTrue(hop.getDamageMultiplier() == 0 && !RelicPowers.primed(p, Relic.WINDRIDER_FEATHER), "a hop: no fall damage, no blow readied");
+        NeoForge.EVENT_BUS.post(new LivingFallEvent(p, 8, 1));
+        helper.assertTrue(RelicPowers.primed(p, Relic.WINDRIDER_FEATHER), "a drop of 8 readies it");
+        float wind = ratio(p, Relic.WINDRIDER_FEATHER, () -> incoming(z, swing));
+        helper.assertTrue(near(wind, 1 + RelicPowers.WINDBORNE), "the next blow is 30% harder, got " + wind);
+        helper.assertTrue(near(ratio(p, Relic.WINDRIDER_FEATHER, () -> incoming(z, swing)), 1f), "only the one");
+
+        // Counterstroke: struck in melee, the next blow is 30% harder
+        wear(p, Relic.FENCER_BRACERS);
+        landed(p, bite, 2);
+        float counter = ratio(p, Relic.FENCER_BRACERS, () -> incoming(z, swing));
+        helper.assertTrue(near(counter, 1 + RelicPowers.COUNTER), "the answer is 30% harder, got " + counter);
+        helper.assertTrue(near(ratio(p, Relic.FENCER_BRACERS, () -> incoming(z, swing)), 1f), "only the one");
+
+        // Gale Step: a quicker stride while worn, and two seconds of sprinting ready a blow 25% harder
+        AttributeInstance stride = p.getAttribute(Attributes.MOVEMENT_SPEED);
+        wear(p, Relic.GALEWIND_SCARF);
+        second(p);
+        helper.assertTrue(stride.hasModifier(RelicPowers.GALE_ID), "the scarf quickens the stride");
+        p.setSprinting(true);
+        second(p);
+        second(p);
+        p.setSprinting(false);
+        helper.assertTrue(RelicPowers.primed(p, Relic.GALEWIND_SCARF), "two seconds of sprinting ready the blow");
+        float gale = ratio(p, Relic.GALEWIND_SCARF, () -> incoming(z, swing));
+        helper.assertTrue(near(gale, 1 + RelicPowers.GALE), "25% harder, got " + gale);
+        second(p);
+        helper.assertFalse(stride.hasModifier(RelicPowers.GALE_ID), "the stride goes with the scarf");
+
+        // Feral Rhythm: each melee blow 4% quicker, up to 20%, gone with the ring
+        AttributeInstance pace = p.getAttribute(Attributes.ATTACK_SPEED);
+        wear(p, Relic.BEASTCLAW_RING);
+        for (int i = 0; i < 3; i++) landed(z, swing, 10);
+        var rhythm = pace.getModifier(RelicPowers.RHYTHM_ID);
+        helper.assertTrue(rhythm != null && near((float) rhythm.amount(), 3 * RelicPowers.RHYTHM), "three blows, 12% quicker: " + rhythm);
+        for (int i = 0; i < 5; i++) landed(z, swing, 10);
+        rhythm = pace.getModifier(RelicPowers.RHYTHM_ID);
+        helper.assertTrue(rhythm != null && near((float) rhythm.amount(), RelicPowers.RHYTHM_MAX * RelicPowers.RHYTHM), "never past 20%: " + rhythm);
+        Worn.takeAll(p);
+        second(p);
+        helper.assertTrue(pace.getModifier(RelicPowers.RHYTHM_ID) == null, "the rhythm goes with the ring");
+
+        // Twin Fists: every third blow of the hunter's own lands again at half strength
+        wear(p, Relic.IRONFIST_WRAPS);
+        z.setHealth(400);
+        landed(z, swing, 20);
+        landed(z, swing, 20);
+        helper.assertTrue(z.getHealth() == 400, "two blows: no second fist yet");
+        landed(z, swing, 20);
+        helper.assertTrue(z.getHealth() < 400, "the third lands twice: " + z.getHealth());
+        Worn.takeAll(p);
+
+        // Night Eyes: in the dark (under the roof) the wearer sees, and strikes 10% harder
+        helper.runAfterDelay(20, () -> {
+            helper.assertFalse(helper.getLevel().canSeeSky(p.blockPosition()), "no sky over the hunter");
+            float night = ratio(p, Relic.NIGHTWATCH_TASSEL, () -> incoming(z, swing));
+            helper.assertTrue(near(night, 1 + RelicPowers.NIGHT_EYES), "10% harder in the dark, got " + night);
+            wear(p, Relic.NIGHTWATCH_TASSEL);
+            second(p);
+            helper.assertTrue(p.hasEffect(MobEffects.NIGHT_VISION), "and sees in it");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void relicsOfTheSecondRoundGuardAndMend(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper);
+        SystemData d = SystemAPI.get(p);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 3));
+        DamageSource bite = z.damageSources().mobAttack(z);
+        float grow = (float) p.getAttributeValue(ALObjects.Attributes.HEALING_RECEIVED);
+
+        // Nine Seals: magic and the elements 20% lighter, a bite as it was
+        helper.assertTrue(near(ratio(p, Relic.SEALKEEPER_TALISMAN, () -> incoming(p, bite)), 1f), "a bite as it was");
+        float sealed = ratio(p, Relic.SEALKEEPER_TALISMAN, () -> incoming(p, z.damageSources().indirectMagic(z, z)));
+        helper.assertTrue(near(sealed, RelicPowers.SEALS_KEEP), "magic 20% lighter, got " + sealed);
+        float scorched = ratio(p, Relic.SEALKEEPER_TALISMAN, () -> incoming(p, CombatDamage.source(p, DamageElement.FIRE, z)));
+        helper.assertTrue(near(scorched, RelicPowers.SEALS_KEEP), "fire too, got " + scorched);
+
+        // Quiet Prayer: unhurt for five seconds, 1% of health a second (regen, inside the ceiling)
+        wear(p, Relic.PILGRIM_BEADS);
+        p.setHealth(p.getMaxHealth() * 0.5f);
+        float before = p.getHealth();
+        second(p);
+        float prayer = Math.min(RelicPowers.PRAYER * grow, Balance.REGEN_CAP) * p.getMaxHealth();
+        helper.assertTrue(near(p.getHealth() - before, prayer), "1% mended: " + (p.getHealth() - before) + " vs " + prayer);
+        landed(p, bite, 2);
+        before = p.getHealth();
+        second(p);
+        helper.assertTrue(p.getHealth() == before, "not while freshly hurt");
+        Worn.takeAll(p);
+        p.setHealth(p.getMaxHealth());
+
+        // Barbed Hide: a melee blow comes back a quarter as hard
+        wear(p, Relic.THORNWOVEN_RING);
+        landed(p, bite, 8);
+        helper.assertTrue(z.getHealth() < 400, "the biter is pricked: " + z.getHealth());
+        Worn.takeAll(p);
+
+        // Clarity: mana back half again as fast, and skills a tenth cheaper
+        Skill spell = Skills.EMBER_BURST;
+        Skill martial = Skills.all().stream().filter(Skill::martial).findFirst().orElseThrow();
+        float mana = Runes.manaCost(p, spell, 3), fatigue = Runes.fatigueCost(p, martial);
+        drain(p);
+        second(p);
+        float plain = d.mana();
+        wear(p, Relic.STARGAZER_STUD);
+        drain(p);
+        second(p);
+        helper.assertTrue(plain > 0 && near(d.mana(), plain * RelicPowers.CLARITY_REGEN), "mana back 50% faster: " + d.mana() + " vs " + plain);
+        helper.assertTrue(near(Runes.manaCost(p, spell, 3), mana * RelicPowers.CLARITY_COST)
+                && near(Runes.fatigueCost(p, martial), fatigue * RelicPowers.CLARITY_COST), "a tenth cheaper");
+        Worn.takeAll(p);
+
+        // Fortune: the hunter's own kills give 40% more gold
+        helper.assertTrue(RelicPowers.goldFactor(p) == 1f, "no charms, no change");
+        wear(p, Relic.WANDERER_CHARMS);
+        helper.assertTrue(RelicPowers.goldFactor(p) == RelicPowers.FORTUNE, "the charms find 40% more");
+        Worn.takeAll(p);
+
+        // Stand Together: a blow that leaves the wearer under half rallies them and their shadows near, once a minute
+        // (a second on, so the heals above have not used up this second's share of regen)
+        helper.runAfterDelay(20, () -> {
+            ShadowRecord rec = ShadowService.give(p, EntityType.ZOMBIE, null, false);
+            ShadowEntity shadow = ShadowService.summonAt(p, rec, Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 2, 1))), false);
+            helper.assertTrue(shadow != null && shadow.master() == p, "a shadow of the hunter's");
+            shadow.setHealth(shadow.getMaxHealth() * 0.5f);
+            float hurtShadow = shadow.getHealth();
+            wear(p, Relic.BANNERBEARER_CAPELET);
+            // above half nothing happens (a rally here would leave none for the blow below, still cooling down)
+            p.setHealth(p.getMaxHealth() * 0.6f);
+            landed(p, bite, 2);
+            p.setHealth(p.getMaxHealth() * 0.4f);
+            float low = p.getHealth();
+            landed(p, bite, 2);
+            helper.runAfterDelay(RelicPowers.RALLY_SECONDS * 20 + 5, () -> {
+                float rally = RelicPowers.RALLY_SECONDS * Math.min(RelicPowers.RALLY_SHARE / RelicPowers.RALLY_SECONDS * grow, Balance.REGEN_CAP) * p.getMaxHealth();
+                helper.assertTrue(near(p.getHealth() - low, rally), "a tenth mended over five seconds: " + (p.getHealth() - low) + " vs " + rally);
+                helper.assertTrue(shadow.getHealth() > hurtShadow, "and the shadow beside them");
+                float now = p.getHealth();
+                p.setHealth(p.getMaxHealth() * 0.3f);
+                float lower = p.getHealth();
+                landed(p, bite, 2);
+                helper.runAfterDelay(30, () -> {
+                    helper.assertTrue(p.getHealth() == lower, "once a minute: " + p.getHealth() + " vs " + lower + " (was " + now + ")");
+                    ShadowService.reset(p);
+                    shadow.discard();
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
     // ------------------------------------------------------------------ where they come from
 
     @GameTest(template = ARENA)
     public static void relicsDropFromGreatThreatsAndTheLord(GameTestHelper helper) throws CommandSyntaxException {
         RandomSource r = RandomSource.create(3);
-        // a great threat's relic: any of the thirteen, never the regalia, legendary ones the most often
+        // a great threat's relic: any of the twenty-nine, never the regalia, legendary ones the most often
         Map<Relic, Integer> seen = new EnumMap<>(Relic.class);
         for (int i = 0; i < 3000; i++) seen.merge(Relic.of(Relic.randomSingle(r)), 1, Integer::sum);
-        helper.assertTrue(seen.keySet().stream().noneMatch(Relic::regalia) && seen.size() == 13, "the thirteen and never the regalia: " + seen.keySet());
+        helper.assertTrue(seen.keySet().stream().noneMatch(Relic::regalia) && seen.size() == 29, "the twenty-nine and never the regalia: " + seen.keySet());
         helper.assertTrue(seen.get(Relic.HEADSMAN_BAND) > 2 * seen.get(Relic.RAVENOUS_AMULET), "legendary ones three times as often as divine ones: " + seen);
         // about one great-threat accessory in ten is a relic
         int relics = 0;
         for (int i = 0; i < 2000; i++) if (GateLoot.greatThreatAccessory(r).getItem() instanceof RelicItem) relics++;
         helper.assertTrue(relics >= 130 && relics <= 280, "about 200 of 2000 are relics, got " + relics);
+        // the bosses of A and S gates sometimes leave one instead of an accessory, the lower gates' never
+        helper.assertTrue(Relic.gateBossChance(PlayerRank.S.tier()) == 0.06f && Relic.gateBossChance(PlayerRank.A.tier()) == 0.03f
+                && Relic.gateBossChance(PlayerRank.B.tier()) == 0f && Relic.gateBossChance(PlayerRank.E.tier()) == 0f, "S 6%, A 3%, none below");
         // the lord: a piece in 40% of kills, the missing one first, any once all three are had
         int pieces = 0;
         for (int i = 0; i < 1000; i++) {
@@ -506,7 +753,7 @@ public final class RelicGameTests {
                 count++;
             }
         }
-        helper.assertTrue(count == 16 && given.size() == 16, "one of each of the sixteen, got " + count);
+        helper.assertTrue(count == 32 && given.size() == 32, "one of each of the thirty-two, got " + count);
         p.getInventory().clearContent();
         run(p, "solo gear relic stormborn_ring");
         ItemStack ring = ItemStack.EMPTY;
@@ -516,7 +763,7 @@ public final class RelicGameTests {
             run(p, "solo gear relic no_such_relic");
             helper.fail("an unknown relic was given");
         } catch (CommandSyntaxException expected) {
-            // the System names the sixteen instead
+            // the System names the thirty-two instead
         }
         helper.succeed();
     }
