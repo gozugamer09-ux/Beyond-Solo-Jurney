@@ -231,6 +231,11 @@ public final class ShadowGameTests {
         int limit = ShadowService.activeLimit(p);
         for (int i = 0; i < limit; i++) ShadowService.give(p, EntityType.ZOMBIE, ShadowRank.SOLDIER, false);
         helper.assertTrue(ShadowService.summonAll(p) == limit, "the field is full");
+        // in the full run a neighbouring test can fell one of them mid-wait (it did once, 2026-12-03); a fall frees a
+        // place and the wolf then rightly stays out, so nothing may hurt them here
+        for (UUID id : ShadowService.army(p).active().values()) {
+            if (helper.getLevel().getEntity(id) instanceof ShadowEntity s) s.setInvulnerable(true);
+        }
         ShadowService.Soul soul = ShadowService.addSoul(p, helper.getLevel(), p.position().add(2, 0, 0), EntityType.WOLF, 8, 2, 0.3f, false, -1);
         ShadowRecord r = ShadowService.extractNow(p, soul);
         helper.assertTrue(r != null && r.type().getPath().equals("wolf"), "the wolf's shadow joins");
