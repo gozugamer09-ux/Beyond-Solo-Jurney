@@ -58,6 +58,8 @@ final class Skins {
 
     /** Draws every batch still open: the energy skins, then the light added over them. */
     static void flush(MultiBufferSource.BufferSource buffers) {
+        // the hardened shapes first, so the light drawn after them blends over them
+        Solids.flush(buffers);
         for (ResourceLocation tex : ENERGY) buffers.endBatch(ModRenderTypes.energy(tex));
         buffers.endBatch(ModRenderTypes.softTexture(SCORCH));
         buffers.endBatch(ModRenderTypes.softTexture(SMOKE));

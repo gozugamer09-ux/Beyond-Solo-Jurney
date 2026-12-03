@@ -70,6 +70,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void renderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerBlockEntityRenderer(ModBlockEntities.EVALUATION_CRYSTAL.get(), EvaluationCrystalRenderer::new);
+            event.registerEntityRenderer(com.beyondsolo.registry.ModEntities.SKILL_MATTER.get(), com.beyondsolo.client.skill.SkillMatterRenderer::new);
         }
 
         @SubscribeEvent

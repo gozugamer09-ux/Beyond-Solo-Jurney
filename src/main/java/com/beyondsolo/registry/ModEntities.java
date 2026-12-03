@@ -30,6 +30,11 @@ public final class ModEntities {
             () -> EntityType.Builder.<com.beyondsolo.awakening.ArbiterEntity>of(com.beyondsolo.awakening.ArbiterEntity::new, MobCategory.MONSTER)
                     .sized(3.4f, 10.5f).eyeHeight(9.2f).fireImmune().clientTrackingRange(16).build("arbiter"));
 
+    /** What skills tear out of the ground is drawn from: only ever in a client's own level, never spawned or saved. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.beyondsolo.skill.SkillMatterEntity>> SKILL_MATTER = ENTITY_TYPES.register("skill_matter",
+            () -> EntityType.Builder.<com.beyondsolo.skill.SkillMatterEntity>of(com.beyondsolo.skill.SkillMatterEntity::new, MobCategory.MISC)
+                    .sized(0.25f, 0.25f).noSave().noSummon().fireImmune().clientTrackingRange(1).build("skill_matter"));
+
     @SubscribeEvent
     static void attributes(EntityAttributeCreationEvent event) {
         event.put(TRAVELER.get(), TravelerEntity.attributes().build());
