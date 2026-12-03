@@ -37,15 +37,18 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Cloaks and gloves on the hunter (relics among them). Each is an armor model of its own ({@code models/armor/<item>.json} and its
+ * The back and hands pieces on the hunter (cloaks, capelets and scarves; gloves, bracers and hand wraps; relics among
+ * them). Each is an armor model of its own ({@code models/armor/<item>.json} and its
  * {@code textures/models/armor/<item>_layer_1.png}, drawn by {@code tools/gen_cloaks_gloves.py} with the armor sets'
- * painter), loaded by {@link ArmorModels}: only its extra parts are drawn, posed like the body under it. A cloak swings
- * as the hunter moves, as Minecraft's own capes do, and hides the cape of the chestplate under it; none is drawn over
- * an elytra.
+ * painter), loaded by {@link ArmorModels}: only its extra parts are drawn, posed like the body under it. A cape and a
+ * scarf's ends swing as the hunter moves, as Minecraft's own capes do; a cloak or a capelet hides the cape of the
+ * chestplate under it; no back piece is drawn over an elytra.
  */
 @EventBusSubscriber(modid = BeyondSolo.MOD_ID, value = Dist.CLIENT)
 public final class WornPieces {
     private static final String CAPE = "x_cape";
+    /** A scarf's two ends. */
+    private static final String[] TAILS = {"x_scarf1", "x_scarf2"};
     private static final Map<String, ResourceLocation> TEXTURES = new HashMap<>();
 
     private WornPieces() {
@@ -62,14 +65,27 @@ public final class WornPieces {
             String name = BuiltInRegistries.ITEM.getKey(item).getPath();
             HumanoidModel<LivingEntity> model = ArmorModels.model(name, false);
             if (model == null || entity == null) return;
-            boolean cloak = item.kind() == AccessoryKind.CLOAK;
-            if (cloak && entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ElytraItem) return;
+            boolean back = item.kind().slot.equals("back");
+            if (back && entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ElytraItem) return;
             body.copyPropertiesTo(model);
             // the vanilla boxes are there (the model is an armor model) but carry no paint: only the parts are drawn
             for (ModelPart part : new ModelPart[]{model.head, model.hat, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg}) {
                 part.skipDraw = true;
             }
-            if (cloak && model.body.hasChild(CAPE)) swing(model.body.getChild(CAPE), entity, partialTick);
+            if (back) {
+                float[] sway = sway(entity, partialTick);
+                if (model.body.hasChild(CAPE)) {
+                    ModelPart cape = model.body.getChild(CAPE);
+                    cape.xRot = (6f + sway[0]) * Mth.DEG_TO_RAD;
+                    cape.zRot = sway[1] * Mth.DEG_TO_RAD;
+                }
+                for (String tail : TAILS) {
+                    if (!model.body.hasChild(tail)) continue;
+                    ModelPart part = model.body.getChild(tail);
+                    part.xRot = part.getInitialPose().xRot + sway[0] * Mth.DEG_TO_RAD;
+                    part.zRot = part.getInitialPose().zRot + sway[1] * Mth.DEG_TO_RAD;
+                }
+            }
             ResourceLocation texture = TEXTURES.computeIfAbsent(name, n -> BeyondSolo.id("textures/models/armor/" + n + "_layer_1.png"));
             model.renderToBuffer(pose, buffers.getBuffer(RenderType.armorCutoutNoCull(texture)), light, OverlayTexture.NO_OVERLAY);
             if (stack.hasFoil()) model.renderToBuffer(pose, buffers.getBuffer(RenderType.armorEntityGlint()), light, OverlayTexture.NO_OVERLAY);
@@ -77,11 +93,12 @@ public final class WornPieces {
     };
 
     /**
-     * The cape hangs back from the shoulders and swings out behind as its wearer runs, falls and turns, as Minecraft's
-     * capes do (CapeLayer's numbers). It is a part of the body, so it already leans with a crouch.
+     * How far (degrees) a cape or a scarf's ends swing out behind and to the side as their wearer runs, falls and
+     * turns, as Minecraft's capes do (CapeLayer's numbers; at rest a cape hangs 6 degrees back). They are parts of the
+     * body, so they already lean with a crouch.
      */
-    static void swing(ModelPart cape, LivingEntity entity, float partialTick) {
-        float back = 6f, side = 0f;
+    static float[] sway(LivingEntity entity, float partialTick) {
+        float back = 0f, side = 0f;
         if (entity instanceof AbstractClientPlayer p) {
             double dx = Mth.lerp(partialTick, p.xCloakO, p.xCloak) - Mth.lerp(partialTick, p.xo, p.getX());
             double dy = Mth.lerp(partialTick, p.yCloakO, p.yCloak) - Mth.lerp(partialTick, p.yo, p.getY());
@@ -95,14 +112,15 @@ public final class WornPieces {
             fall += Mth.sin(Mth.lerp(partialTick, p.walkDistO, p.walkDist) * 6f) * 32f * bob;
             back += behind / 2f + fall;
         }
-        cape.xRot = back * Mth.DEG_TO_RAD;
-        cape.zRot = side / 2f * Mth.DEG_TO_RAD;
+        return new float[]{back, side / 2f};
     }
 
-    /** Is a cloak drawn on this entity (worn or as a cosmetic, its render switch on)? */
+    /** Is a cloak or a capelet drawn on this entity (worn or as a cosmetic, its render switch on)? */
     public static boolean showsCloak(LivingEntity entity) {
         return CuriosApi.getCuriosInventory(entity).flatMap(inv -> inv.getStacksHandler("back")).map(h -> {
-            for (int i = 0; i < h.getSlots(); i++) if (shown(h, i).getItem() instanceof AccessoryItem a && a.kind() == AccessoryKind.CLOAK) return true;
+            for (int i = 0; i < h.getSlots(); i++) {
+                if (shown(h, i).getItem() instanceof AccessoryItem a && (a.kind() == AccessoryKind.CLOAK || a.kind() == AccessoryKind.CAPELET)) return true;
+            }
             return false;
         }).orElse(false);
     }
@@ -123,7 +141,8 @@ public final class WornPieces {
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            for (AccessoryKind kind : new AccessoryKind[]{AccessoryKind.CLOAK, AccessoryKind.GLOVES}) {
+            for (AccessoryKind kind : AccessoryKind.values()) {
+                if (!kind.isArmor()) continue;
                 for (DeferredItem<AccessoryItem> item : EquipModule.ACCESSORIES.get(kind).values()) {
                     CuriosRendererRegistry.register(item.get(), () -> RENDERER);
                 }

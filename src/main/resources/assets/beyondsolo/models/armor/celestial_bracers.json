@@ -1,0 +1,36 @@
+{
+ "texture_height": {
+  "1": 64,
+  "2": 64
+ },
+ "parts": [
+  {
+   "name": "bracer",
+   "part": "right_arm",
+   "origin": [
+    -3,
+    4.0,
+    -2
+   ],
+   "size": [
+    4,
+    4.5,
+    4
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 1.2,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  }
+ ]
+}

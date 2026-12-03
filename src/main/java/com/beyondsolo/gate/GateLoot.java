@@ -117,8 +117,13 @@ public final class GateLoot {
             if (w != null) out.add(w);
         }
         if (level.random.nextFloat() < (ascended ? 0.7f : 0.35f)) {
-            ItemGrade g = ascended ? ascendedGrade(rank.tier(), level.random) : rollGrade(rank.tier(), level.random);
-            out.add(com.beyondsolo.equip.AccessoryRolls.random(g, level.random));
+            // the bosses of A and S gates sometimes leave a relic instead
+            if (level.random.nextFloat() < com.beyondsolo.equip.Relic.gateBossChance(rank.tier())) {
+                out.add(com.beyondsolo.equip.Relic.randomSingle(level.random));
+            } else {
+                ItemGrade g = ascended ? ascendedGrade(rank.tier(), level.random) : rollGrade(rank.tier(), level.random);
+                out.add(com.beyondsolo.equip.AccessoryRolls.random(g, level.random));
+            }
         }
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new BossLootEvent(level, boss, rank, ascended, out));
         return out;
