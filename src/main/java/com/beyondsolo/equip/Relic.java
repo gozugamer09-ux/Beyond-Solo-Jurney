@@ -21,9 +21,9 @@ import java.util.Locale;
 
 /**
  * The relics: named accessories with a power of their own ({@link RelicPowers}), worn in the GEAR page's places like
- * any piece of their design and rolling the stat points of their grade (each always the same main stat). Thirteen
- * come from the great threats ({@link #randomSingle}), and three make the Crimson King's regalia, which only the
- * Citadel's lord drops and whose power grows with the pieces worn together.
+ * any piece of their design and rolling the stat points of their grade (each always the same main stat). Twenty-nine
+ * come from the great threats and, rarely, the bosses of A and S rank gates ({@link #randomSingle}), and three make the
+ * Crimson King's regalia, which only the Citadel's lord drops and whose power grows with the pieces worn together.
  */
 public enum Relic {
     UNDAUNTED_TORC(AccessoryKind.TORC, ItemGrade.MYTHIC, Stat.VIT, 0xFF8A3D),
@@ -39,6 +39,22 @@ public enum Relic {
     DREAD_MANTLE(AccessoryKind.CLOAK, ItemGrade.DIVINE, null, 0xFFCF4A),
     CUTTHROAT_GAUNTLETS(AccessoryKind.GLOVES, ItemGrade.MYTHIC, null, 0xFF4060),
     HAWKEYE_GRIPS(AccessoryKind.GLOVES, ItemGrade.LEGENDARY, null, 0xFFD27A),
+    HEARTHFIRE_SHARD(AccessoryKind.SHARD_PENDANT, ItemGrade.LEGENDARY, Stat.INT, 0xFF8A3D),
+    HUNTMASTER_FANGS(AccessoryKind.FANG_NECKLACE, ItemGrade.MYTHIC, Stat.STR, 0xE8D9B0),
+    SEALKEEPER_TALISMAN(AccessoryKind.TALISMAN, ItemGrade.LEGENDARY, Stat.VIT, 0x7FE0C8),
+    WINDRIDER_FEATHER(AccessoryKind.FEATHER_EARRING, ItemGrade.LEGENDARY, Stat.AGI, 0xBFE8FF),
+    NIGHTWATCH_TASSEL(AccessoryKind.TASSEL_EARRING, ItemGrade.LEGENDARY, Stat.SENSE, 0x8FA8FF),
+    STARGAZER_STUD(AccessoryKind.STUD, ItemGrade.DIVINE, Stat.INT, 0xB8C8FF),
+    VIPERS_COIL(AccessoryKind.SERPENT_RING, ItemGrade.LEGENDARY, Stat.AGI, 0x6FE06F),
+    BEASTCLAW_RING(AccessoryKind.CLAW_RING, ItemGrade.MYTHIC, Stat.STR, 0xFF9A5A),
+    THORNWOVEN_RING(AccessoryKind.THORN_RING, ItemGrade.LEGENDARY, Stat.VIT, 0x9AD35A),
+    PILGRIM_BEADS(AccessoryKind.BEAD_BRACELET, ItemGrade.LEGENDARY, Stat.VIT, 0xE0C890),
+    IRONBREAKER_CUFF(AccessoryKind.SPIKED_CUFF, ItemGrade.MYTHIC, Stat.STR, 0xC0C8D0),
+    WANDERER_CHARMS(AccessoryKind.CHARM_BRACELET, ItemGrade.LEGENDARY, Stat.SENSE, 0xFFD86A),
+    GALEWIND_SCARF(AccessoryKind.SCARF, ItemGrade.MYTHIC, null, 0x9FF0E0),
+    BANNERBEARER_CAPELET(AccessoryKind.CAPELET, ItemGrade.DIVINE, null, 0xFFE28A),
+    FENCER_BRACERS(AccessoryKind.BRACERS, ItemGrade.LEGENDARY, null, 0xFFC0A0),
+    IRONFIST_WRAPS(AccessoryKind.HAND_WRAPS, ItemGrade.MYTHIC, null, 0xFF6A4A),
     CRIMSON_KING_PENDANT(AccessoryKind.NECKLACE, ItemGrade.DIVINE, Stat.VIT, 0xFF2A4A),
     CRIMSON_KING_EARRING(AccessoryKind.EARRING, ItemGrade.DIVINE, Stat.AGI, 0xFF2A4A),
     CRIMSON_KING_RING(AccessoryKind.RING, ItemGrade.DIVINE, Stat.STR, 0xFF2A4A);
@@ -115,6 +131,14 @@ public enum Relic {
             if (pick < 0) return relic.create(r);
         }
         return UNDAUNTED_TORC.create(r);
+    }
+
+    /**
+     * How likely a gate boss's accessory is a relic instead, by gate rank (E..S = 0..5): 3% for A, 6% for S, none
+     * below. A boss leaves an accessory 35% of the time (70% ascended), so about 1 in 50 S bosses leaves a relic.
+     */
+    public static float gateBossChance(int tier) {
+        return tier >= 5 ? 0.06f : tier == 4 ? 0.03f : 0f;
     }
 
     private static int weight(Relic relic) {

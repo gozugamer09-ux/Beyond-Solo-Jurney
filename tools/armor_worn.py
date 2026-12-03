@@ -2013,15 +2013,23 @@ def ex_heel_wings(w, key="trim", key2=None):
 
 # --- cloaks and gloves (the GEAR page's back and hands places): extra parts only, worn over whatever armor is on
 
-def p_cloak(w, bp, key="cloth", trim="trim", lining=None, emblem_=None, ragged=False, glow_key=None, runes=False):
+def p_cloak(w, bp, key="cloth", trim="trim", lining=None, emblem_=None, ragged=False, glow_key=None, runes=False, hem=None,
+            emblem_y=8):
     """A cloak's cape: a cape with a lining, the hem's trim, an emblem on the back (glowing if glow_key), glowing runes
-    down its edges (runes)."""
+    down its edges (runes), the hem cut to a point or a curve (hem "point" | "round")."""
     p_cape(w, bp, key, trim, lining, None, ragged)
     if emblem_:
-        emblem(w, bp, emblem_, 8, glow_key or trim, cx=0.0, face="back", glow=0.9 if glow_key else 0.0)
+        emblem(w, bp, emblem_, emblem_y, glow_key or trim, cx=0.0, face="back", glow=0.9 if glow_key else 0.0)
     if runes and w.has("glow"):
         rr = bp.back & (np.abs(np.abs(bp.bx) - (bp.W / 2.0 - 1.5)) < 0.6) & bp.rows(4, bp.H - 4) & ((bp.y.astype(int) % 3) != 0)
         glow_line(w, bp, rr, "glow", 0.8)
+    if hem:
+        # the outer columns of the lowest rows go, on the back face and the lining alike
+        d = min(bp.H - 1, max(3, bp.H // 2))
+        k = np.clip((bp.y + 0.5 - (bp.H - d)) / d, 0, 1)
+        dist = np.minimum(np.abs(bp.ax), np.abs(bp.bx)) / (bp.W / 2.0)
+        keep = dist < (1 - k if hem == "point" else np.sqrt(np.clip(1 - k * k, 0, 1)))
+        bp.erase(bp.rows(bp.H - d, bp.H) & ~keep)
 
 
 def p_cloak_collar(w, bp, key="cloth", trim="trim", clasp="trim", gem_=True, fur_key=None):
@@ -2056,11 +2064,11 @@ def p_hood_down(w, bp, key="cloth", trim=None):
 
 
 def ex_cloak(w, key="cloth", trim="trim", lining=None, emblem_=None, length=18, ragged=False, glow_key=None, runes=False,
-             collar=True, clasp="trim", hood=False, mantle=None, fur_key=None):
+             collar=True, clasp="trim", hood=False, mantle=None, fur_key=None, hem=None, emblem_y=8):
     """A cloak: a wide cape (named cape, so it swings), the collar it hangs from with a clasp at the throat, a hood
     pushed back or a mantle over the shoulders (cloth key, or fur_key)."""
     X(w, "cape", "body", (-5, 0, 0), (10, length, 0.6), (0, -0.5, 3.3), (6, 0, 0), _ex("cloak"), key=key, trim=trim,
-      lining=lining, emblem_=emblem_, ragged=ragged, glow_key=glow_key, runes=runes)
+      lining=lining, emblem_=emblem_, ragged=ragged, glow_key=glow_key, runes=runes, hem=hem, emblem_y=emblem_y)
     if collar:
         X(w, "collar", "body", (-4.75, -0.25, -3.45), (9.5, 1.75, 6.9), painter=_ex("cloak_collar"), key=key, trim=trim, clasp=clasp,
           fur_key=fur_key if mantle is None else None)
@@ -2139,10 +2147,142 @@ def ex_gloves(w, key="leather", plate_key=None, trim="trim", cuff="trim", cuff_t
             X(w, "claw%d" % i, "right_arm", (-0.25, 0, -0.25), (0.5, 2.2, 0.5), (-4.25, 9.3, z), (0, 0, 14), _ex("spike"), key=claws)
 
 
-PAINTERS.update(cloak=p_cloak, cloak_collar=p_cloak_collar, hood_down=p_hood_down, glove=p_glove, glove_cuff=p_glove_cuff)
+# --- the back and hands places' other designs: a capelet, a scarf, bracers, hand wraps
+
+def ex_capelet(w, key="cloth", trim="trim", lining=None, length=9, mantle="cloth", fur_key=None, hem="round", ragged=False,
+               emblem_=None, glow_key=None, runes=False, clasp="trim"):
+    """A capelet: a short cape over the shoulders (named cape, so it swings), its hem cut round or to a point, the
+    mantle it falls from (cloth key, or fur_key) and the collar with its clasp."""
+    ex_cloak(w, key, trim, lining, emblem_, length, ragged, glow_key, runes, True, clasp, False, mantle, fur_key, hem,
+             max(2, length // 2 - 2))
+
+
+def p_scarf_wrap(w, bp, key="cloth", trim=None, glow_key=None):
+    """A scarf wound round the neck: a thick roll of cloth, the turns slanting round it, darker where they overlap."""
+    col, kind = w.c(key, "cloth")
+    turn = ((bp.sx + bp.y.astype(int) * 2) % 6) == 0
+    t = ak.cloth_folds(bp.H, bp.SW, 53, 2.0, 0.7) + np.where(turn, -0.9, 0) + np.interp((bp.y + 0.5) / max(1, bp.H), [0, 1], [0.6, -0.7])
+    bp.paint(bp.S(True), col, kind, t, top=bp.T(True), top_tone=0.4, bottom=bp.T(True), bottom_tone=-1.3, edge=(0.6, 0.3, -1.0, -0.4))
+    inner = (bp.tx >= 1.5) & (bp.tx < bp.W - 1.5) & (bp.ty >= 1.5) & (bp.ty < bp.D - 1.5)
+    bp.erase(top=inner, bottom=inner)
+    if trim:
+        band(w, bp, bp.H - 1, bp.H, trim)
+    if glow_key and w.has(glow_key):
+        glow_line(w, bp, turn & bp.rows(0, bp.H - 1), glow_key, 0.5)
+
+
+def p_scarf_tail(w, bp, key="cloth", trim=None, stripe=None, ragged=False, glow_key=None):
+    """A scarf's end: cloth falling in soft folds, a stripe or two near its end, fringed or torn there (ragged)."""
+    p_cloth_box(w, bp, key, trim, None, None, 2.5, hem=bool(trim))
+    if stripe:
+        for y in (bp.H - 4, bp.H - 6):
+            if y > 1:
+                band(w, bp, y, y + 1, stripe)
+    if glow_key and w.has(glow_key):
+        glow_line(w, bp, (bp.back | bp.front) & bp.around_back(0.6) & bp.rows(1, bp.H - 2), glow_key, 0.6)
+    if ragged:
+        bp.erase(bp.rows(bp.H - 1, bp.H) & ((bp.sx % 2) == 0))
+
+
+def ex_neck_scarf(w, key="cloth", trim=None, length=11, stripe=None, ragged=False, glow_key=None, knot=None):
+    """A scarf: wound round the neck and knotted at the back, its two ends trailing down it (named scarf1/scarf2,
+    so they swing)."""
+    X(w, "scarf_wrap", "body", (-4.75, -0.75, -3.45), (9.5, 2.5, 6.9), painter=_ex("scarf_wrap"), key=key, trim=None,
+      glow_key=glow_key)
+    X(w, "scarf_knot", "body", (-1.5, 0.25, 3.2), (3, 2, 1.2), painter=_ex("cloth"), key=knot or key, trim=None, hem=False, fold=2.0)
+    X(w, "scarf1", "body", (-1.25, 0, 0), (2.5, length, 0.5), (-1.0, 1.25, 3.6), (8, 0, 7), _ex("scarf_tail"), key=key,
+      trim=trim, stripe=stripe, ragged=ragged, glow_key=glow_key)
+    X(w, "scarf2", "body", (-1.25, 0, 0), (2.5, length - 3, 0.5), (1.1, 1.25, 3.7), (12, 0, -11), _ex("scarf_tail"), key=key,
+      trim=trim, stripe=stripe, ragged=ragged, glow_key=glow_key)
+
+
+def p_bracer(w, bp, key="leather", plate_key=None, trim="trim", straps=None, studs=False, gem_=False, glow=False,
+             fur_key=None, pattern=None):
+    """A bracer round the forearm: leather (or steel), a plate down its outer face with a ridge, straps round the
+    rest, rims at both ends, fur at the elbow end (fur_key)."""
+    H = bp.H
+    col, kind = w.c(key, "leather")
+    m = bp.S(True)
+    rim = np.where(bp.y == 0, 0.7, np.where(bp.y == H - 1, -0.7, 0))
+    if kind in ("leather", "cloth"):
+        leather(w, bp, m, key, seed=81, extra=rim)
+    else:
+        plate(w, bp, m, key, extra=rim)
+    bp.paint(None, col, kind, top=bp.T(True), top_tone=0.9, bottom=bp.T(True), bottom_tone=-1.6, edge=(0.8, 0.4, -1.0, -0.5))
+    inner = (bp.tx >= 1.5) & (bp.tx < bp.W - 1.5) & (bp.ty >= 1.5) & (bp.ty < bp.D - 1.5)
+    bp.erase(top=inner, bottom=inner)
+    pl = (bp.outer | (bp.front & (bp.ax < -1.0)) | (bp.back & (bp.bx > 1.0))) & bp.rows(1, H - 1)
+    if straps:
+        for y in (1, H - 2):
+            band(w, bp, y, y + 1, straps, where=~pl)
+    if plate_key:
+        ridge_ = bp.outer & (np.abs(bp.lx + 0.5 - bp.D / 2.0) < 0.6)
+        plate(w, bp, pl, plate_key, extra=np.where(ridge_, 1.3, 0) + np.where(bp.y == 1, 0.6, 0), edge=EDGE.get(w.c(plate_key)[1]), ao=1.3)
+    if trim:
+        band(w, bp, 0, 1, trim, pattern=pattern)
+        band(w, bp, H - 1, H, trim, pattern=pattern)
+    if studs:
+        tc, tk = w.c(trim)
+        rivets(w, bp, [(x, y) for x in (-bp.W / 2.0 - 1.0, -bp.W / 2.0 - bp.D + 1.0) for y in (2, H - 3)], tc, tk)
+    if gem_:
+        gem(w, bp, -bp.W / 2.0 - bp.D / 2.0, max(1, H // 2 - 1), w.gem_color(), 2)
+    if glow and w.has("glow"):
+        glow_line(w, bp, bp.outer & (np.abs(bp.lx + 0.5 - bp.D / 2.0) < 0.6) & bp.rows(1, H - 1), "glow")
+    if fur_key:
+        fur(w, bp, bp.rows(0, 2) & (bp.y < 1 + (ak.hash01(bp.sx, 1, 23) > 0.5)), fur_key)
+
+
+def ex_bracers(w, key="leather", plate_key=None, trim="trim", straps=None, studs=False, gem_=False, glow=False, fur_key=None,
+               pattern=None, spikes=None, flare=1.12):
+    """Bracers (right arm; the left one is its mirror): a guard round the forearm from the elbow to the wrist, the
+    hand left bare, spikes down its outer face (spikes key)."""
+    X(w, "bracer", "right_arm", (-3, 4.0, -2), (4, 4.5, 4), painter=_ex("bracer"), inflate=flare, key=key, plate_key=plate_key,
+      trim=trim, straps=straps, studs=studs, gem_=gem_, glow=glow, fur_key=fur_key, pattern=pattern)
+    if spikes:
+        for i, y in enumerate((4.9, 7.1)):
+            X(w, "bspike%d" % i, "right_arm", (-0.3, 0, -0.3), (0.6, 1.7, 0.6), (-4.1, y, 0), (0, 0, 90), _ex("spike"), key=spikes)
+
+
+def p_wraps(w, bp, key="cloth", trim=None, studs=None, glow=False):
+    """Cloth wound round the hand and wrist: turns two rows deep, each lit along its upper edge and shaded below,
+    spiralling (a row lower on the back than on the front), the fingertips bare, knuckle studs (studs key)."""
+    H = bp.H
+    col, kind = w.c(key, "cloth")
+    spiral = np.where(bp.front | bp.outer, 0, 1)
+    row = (bp.y.astype(int) + spiral) % 2
+    tips = bp.rows(H - 1, H) & ((bp.sx % 2) == 0) & (bp.outer | bp.inner | bp.back)
+    t = np.where(row == 0, 0.55, -0.45) + np.where(((bp.sx + bp.y.astype(int)) % 3) == 0, -0.25, 0)
+    bp.paint(~tips, col, kind, t, edge=(0.6, 0.3, -1.0, -0.4), ao=1.1)
+    inner = (bp.tx >= 1.5) & (bp.tx < bp.W - 1.5) & (bp.ty >= 1.5) & (bp.ty < bp.D - 1.5)
+    bp.erase(top=inner)
+    if trim:
+        band(w, bp, 0, 1, trim)
+    if studs:
+        tc, tk = w.c(studs)
+        kn = bp.outer & bp.rows(H - 2, H - 1) & ((bp.lx % 2) == 0)
+        bp.paint(kn, tc, tk, 1.6, edge=(0.6, 0.3, -1.6, -1.0), ao=1.6)
+    if glow and w.has("glow"):
+        glow_line(w, bp, (row == 0) & bp.rows(1, H - 2) & bp.outer & ((bp.lx % 2) == 1), "glow", 0.6)
+
+
+def ex_hand_wraps(w, key="cloth", trim=None, studs=None, glow=False, tail=True, charm=None):
+    """Hand wraps (right hand; the left one is its mirror): cloth wound from the wrist over the knuckles, a loose end
+    hanging from the wrist, a charm tied to it (charm key)."""
+    X(w, "wraps", "right_arm", (-3, 5.75, -2), (4, 4.25, 4), painter=_ex("wraps"), inflate=1.12, key=key, trim=trim, studs=studs,
+      glow=glow)
+    if tail:
+        X(w, "wrap_tail", "right_arm", (-0.5, 0, -0.25), (1, 4, 0.5), (-3.9, 6.25, 1.6), (14, 0, 10), _ex("cloth"), key=key,
+          trim=None, hem=False, fold=2.0)
+    if charm:
+        X(w, "wrap_charm", "right_arm", (-0.5, 0, -0.5), (1, 1, 1), (-4.5, 9.9, 2.6), (0, 45, 0), _ex("spike"), key=charm)
+
+
+PAINTERS.update(cloak=p_cloak, cloak_collar=p_cloak_collar, hood_down=p_hood_down, glove=p_glove, glove_cuff=p_glove_cuff,
+                scarf_wrap=p_scarf_wrap, scarf_tail=p_scarf_tail, bracer=p_bracer, wraps=p_wraps)
 
 EXTRAS = dict(spider_legs=ex_spider_legs, wizard_hat=ex_wizard_hat, scarf=ex_scarf, brim=ex_brim, pauldrons=ex_pauldrons, fur_mantle=ex_fur_mantle, collar=ex_collar, cape=ex_cape, tabard=ex_tabard, plume=ex_plume,
               crest=ex_crest, horns=ex_horns, wings=ex_wings, back_wings=ex_back_wings, wolf=ex_wolf, ears=ex_ears, halo=ex_halo,
               hood_tip=ex_hood_tip, crystals=ex_crystals, quiver=ex_quiver, spine=ex_spine, tassets=ex_tassets, skirt=ex_skirt,
               knee=ex_knee, toes=ex_toes, boot_cuff=ex_boot_cuff, boot_spikes=ex_boot_spikes, heel_wings=ex_heel_wings,
-              cloak=ex_cloak, gloves=ex_gloves)
+              cloak=ex_cloak, gloves=ex_gloves, capelet=ex_capelet, neck_scarf=ex_neck_scarf, bracers=ex_bracers,
+              hand_wraps=ex_hand_wraps)
