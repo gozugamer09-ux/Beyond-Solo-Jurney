@@ -2,12 +2,14 @@ package com.beyondsolo.equip;
 
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.combat.ArsenalHits;
+import com.beyondsolo.combat.CombatDamage;
 import com.beyondsolo.combat.CombatFx;
 import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.ElementalHits;
 import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.combat.Statuses;
 import com.beyondsolo.network.CombatFxPayload;
+import com.beyondsolo.party.Parties;
 import com.beyondsolo.quest.situation.Foes;
 import com.beyondsolo.shadow.ShadowEntity;
 import com.beyondsolo.skill.SkillSounds;
@@ -15,9 +17,11 @@ import com.beyondsolo.system.Balance;
 import com.beyondsolo.system.BalanceHooks;
 import com.beyondsolo.system.Exhaustion;
 import com.beyondsolo.system.SystemAPI;
+import com.beyondsolo.util.ServerScheduler;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -31,20 +35,28 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -87,6 +99,45 @@ public final class RelicPowers {
     public static final float REGALIA_THREE = 0.20f;
     public static final float REGALIA_MANA = 0.04f;
     public static final float REGALIA_FATIGUE = 3f;
+    public static final float KINDLING = 15f;
+    public static final float TROPHY = 0.03f;
+    public static final int TROPHY_MAX = 5;
+    public static final int TROPHY_TICKS = 15 * 20;
+    public static final float SEALS_KEEP = 0.80f;
+    public static final float WINDBORNE_FALL = 4f;
+    public static final float WINDBORNE = 0.30f;
+    public static final int WINDBORNE_TICKS = 3 * 20;
+    public static final float NIGHT_EYES = 0.10f;
+    public static final float CLARITY_REGEN = 1.5f;
+    public static final float CLARITY_COST = 0.90f;
+    public static final float VIPER_BUILDUP = 10f;
+    public static final float VIPER = 0.15f;
+    public static final float RHYTHM = 0.04f;
+    public static final int RHYTHM_MAX = 5;
+    public static final int RHYTHM_TICKS = 2 * 20;
+    public static final float BARBED = 0.25f;
+    public static final int PRAYER_AFTER = 5 * 20;
+    public static final float PRAYER = 0.01f;
+    public static final float SHATTER = 0.04f;
+    public static final int SHATTER_MAX = 5;
+    public static final int SHATTER_TICKS = 6 * 20;
+    public static final float FORTUNE = 1.40f;
+    public static final float GALE_SPEED = 0.10f;
+    public static final int GALE_SPRINT_SECONDS = 2;
+    public static final float GALE = 0.25f;
+    public static final int GALE_TICKS = 3 * 20;
+    public static final float COUNTER = 0.30f;
+    public static final int COUNTER_TICKS = 3 * 20;
+    public static final int TWIN_EVERY = 3;
+    public static final float TWIN = 0.5f;
+    public static final float RALLY_BELOW = 0.50f;
+    public static final int RALLY_RADIUS = 12;
+    public static final float RALLY_SHARE = 0.10f;
+    public static final int RALLY_SECONDS = 5;
+    public static final int RALLY_COOLDOWN = 60 * 20;
+    /** The Feral Rhythm's attack speed and the Gale Step's stride. */
+    public static final ResourceLocation RHYTHM_ID = BeyondSolo.id("relic_feral_rhythm");
+    public static final ResourceLocation GALE_ID = BeyondSolo.id("relic_gale_step");
 
     private RelicPowers() {}
 
@@ -95,6 +146,16 @@ public final class RelicPowers {
     private static final Map<LivingEntity, Map<Relic, Long>> READY = new WeakHashMap<>();
     private static final Map<LivingEntity, Integer> STORM_COUNT = new WeakHashMap<>();
     private static final Map<LivingEntity, Long> VANISHED = new WeakHashMap<>();
+    /** Game time until which a primed blow waits (Windborne, Gale Step, Counterstroke). */
+    private static final Map<LivingEntity, Map<Relic, Long>> PRIMED = new WeakHashMap<>();
+    /** {stacks, until} of a hunter's trophies and rhythm. */
+    private static final Map<LivingEntity, long[]> TROPHIES = new WeakHashMap<>();
+    private static final Map<LivingEntity, long[]> RHYTHM_STATE = new WeakHashMap<>();
+    /** A creature's cracked guard: who cracked it, {stacks, until}. */
+    private static final Map<LivingEntity, Map<LivingEntity, long[]>> SHATTERED = new WeakHashMap<>();
+    private static final Map<LivingEntity, Integer> TWIN_COUNT = new WeakHashMap<>();
+    private static final Map<LivingEntity, Integer> SPRINTED = new WeakHashMap<>();
+    private static final Map<LivingEntity, Long> HURT = new WeakHashMap<>();
 
     /** True when the relic's power has cooled down, and starts its cooldown again. */
     static boolean ready(LivingEntity e, Relic relic, int cooldown) {
@@ -111,6 +172,50 @@ public final class RelicPowers {
         READY.remove(e);
         STORM_COUNT.remove(e);
         VANISHED.remove(e);
+        PRIMED.remove(e);
+        TROPHIES.remove(e);
+        RHYTHM_STATE.remove(e);
+        SHATTERED.remove(e);
+        SHATTERED.values().forEach(m -> m.remove(e));
+        TWIN_COUNT.remove(e);
+        SPRINTED.remove(e);
+        HURT.remove(e);
+        rhythm(e, 0);
+        speed(e, false);
+    }
+
+    /** Primes a relic's next blow until a moment from now. */
+    static void prime(LivingEntity e, Relic relic, int ticks) {
+        PRIMED.computeIfAbsent(e, k -> new EnumMap<>(Relic.class)).put(relic, e.level().getGameTime() + ticks);
+    }
+
+    /** True (once) if a relic's next blow is primed. */
+    static boolean spend(LivingEntity e, Relic relic) {
+        Map<Relic, Long> m = PRIMED.get(e);
+        Long until = m == null ? null : m.remove(relic);
+        return until != null && e.level().getGameTime() <= until;
+    }
+
+    public static boolean primed(LivingEntity e, Relic relic) {
+        Map<Relic, Long> m = PRIMED.get(e);
+        Long until = m == null ? null : m.get(relic);
+        return until != null && e.level().getGameTime() <= until;
+    }
+
+    /** {stacks, until} still running, or 0 stacks. */
+    private static int stacks(long[] state, LivingEntity e) {
+        return state != null && e.level().getGameTime() <= state[1] ? (int) state[0] : 0;
+    }
+
+    /** The Huntmaster's trophies a hunter carries now. */
+    public static int trophies(LivingEntity e) {
+        return stacks(TROPHIES.get(e), e);
+    }
+
+    /** How many times the Ironbreaker has cracked this creature's guard for this hunter (still cracked). */
+    public static int shattered(LivingEntity target, LivingEntity by) {
+        Map<LivingEntity, long[]> m = SHATTERED.get(target);
+        return m == null ? 0 : stacks(m.get(by), target);
     }
 
     /** Is the Duskwalker's wearer still unseen? */
@@ -133,9 +238,22 @@ public final class RelicPowers {
         return m;
     }
 
-    /** What a skill's mana or fatigue cost is multiplied by for its caster (the Glutton's Bargain asks more). */
+    /** What a skill's mana or fatigue cost is multiplied by for its caster (the Glutton's Bargain asks more, the Stargazer's Clarity less). */
     public static float costFactor(Player p) {
-        return Relic.wears(p, Relic.RAVENOUS_AMULET) ? 1f + BARGAIN_COST : 1f;
+        EnumSet<Relic> worn = Relic.worn(p);
+        if (worn.isEmpty()) return 1f;
+        float f = worn.contains(Relic.RAVENOUS_AMULET) ? 1f + BARGAIN_COST : 1f;
+        return worn.contains(Relic.STARGAZER_STUD) ? f * CLARITY_COST : f;
+    }
+
+    /** What a hunter's mana regen each second is multiplied by (the Stargazer's Clarity). */
+    public static float manaRegen(Player p) {
+        return Relic.wears(p, Relic.STARGAZER_STUD) ? CLARITY_REGEN : 1f;
+    }
+
+    /** What the gold a hunter's kill gives is multiplied by (the Wanderer's Fortune). */
+    public static float goldFactor(Player p) {
+        return Relic.wears(p, Relic.WANDERER_CHARMS) ? FORTUNE : 1f;
     }
 
     /** A cast has been paid for: the Wellspring may give it back. */
@@ -157,6 +275,26 @@ public final class RelicPowers {
     static boolean melee(DamageSource s, LivingEntity attacker) {
         return s.getDirectEntity() == attacker && !s.is(DamageTypeTags.IS_PROJECTILE)
                 && !s.is(DamageTypes.INDIRECT_MAGIC) && !s.is(DamageTypes.MAGIC);
+    }
+
+    static boolean arrow(DamageSource s) {
+        return s.getDirectEntity() instanceof AbstractArrow;
+    }
+
+    /** Magic or an element: spells, fire, poison, crimson, blood, wither. */
+    static boolean arcane(DamageSource s) {
+        return s.is(Tags.DamageTypes.IS_MAGIC) || s.is(DamageTypes.MAGIC) || s.is(DamageTypes.INDIRECT_MAGIC) || s.is(DamageTypes.WITHER)
+                || s.is(DamageTypeTags.IS_FIRE) || s.is(CombatDamage.FIRE) || s.is(CombatDamage.POISON) || s.is(CombatDamage.CRIMSON)
+                || s.is(CombatDamage.BLOOD);
+    }
+
+    static boolean poisoned(LivingEntity e) {
+        return e.hasEffect(MobEffects.POISON) || e.hasEffect(ModEffects.VENOM) || e.hasEffect(ModEffects.HEAVY_VENOM);
+    }
+
+    /** Night above, or no sky over the head (caves, gates, the depths). */
+    static boolean dark(LivingEntity e) {
+        return !e.level().canSeeSky(e.blockPosition()) || e.level().isNight();
     }
 
     /** Is the attacker behind the target (outside a wide cone in front of it)? */
@@ -186,6 +324,7 @@ public final class RelicPowers {
                 return;
             }
             if (worn.contains(Relic.UNDAUNTED_TORC) && target.getHealth() < target.getMaxHealth() * STEADFAST_BELOW) keep = STEADFAST_KEEP;
+            if (worn.contains(Relic.SEALKEEPER_TALISMAN) && arcane(source)) keep *= SEALS_KEEP;
         }
 
         // a shadow of the Court strikes
@@ -211,6 +350,23 @@ public final class RelicPowers {
                     mult += FAR_SHOT;
                     burst(target, ParticleTypes.CRIT, 6, 0.3);
                 }
+                if (worn.contains(Relic.HUNTMASTER_FANGS)) mult += TROPHY * trophies(attacker);
+                if (worn.contains(Relic.NIGHTWATCH_TASSEL) && dark(attacker)) mult += NIGHT_EYES;
+                if (worn.contains(Relic.VIPERS_COIL) && poisoned(target)) mult += VIPER;
+                if (worn.contains(Relic.IRONBREAKER_CUFF)) mult += SHATTER * shattered(target, attacker);
+                if (melee && worn.contains(Relic.WINDRIDER_FEATHER) && spend(attacker, Relic.WINDRIDER_FEATHER)) {
+                    mult += WINDBORNE;
+                    burst(target, ParticleTypes.CLOUD, 8, 0.4);
+                }
+                if (melee && worn.contains(Relic.GALEWIND_SCARF) && spend(attacker, Relic.GALEWIND_SCARF)) {
+                    mult += GALE;
+                    burst(target, ParticleTypes.SWEEP_ATTACK, 1, 0.1);
+                }
+                if (melee && worn.contains(Relic.FENCER_BRACERS) && spend(attacker, Relic.FENCER_BRACERS)) {
+                    mult += COUNTER;
+                    burst(target, ParticleTypes.CRIT, 8, 0.3);
+                    sound(attacker, SoundEvents.PLAYER_ATTACK_STRONG, 0.8f, 1.4f);
+                }
             }
         }
         if (keep < 1f) mult *= BalanceHooks.keep(target, keep);
@@ -226,11 +382,20 @@ public final class RelicPowers {
         float dealt = event.getNewDamage();
         if (dealt <= 0) return;
         DamageSource source = event.getSource();
+        if (target instanceof ServerPlayer) HURT.put(target, target.level().getGameTime());
 
         // the wearer was struck
         if (target instanceof ServerPlayer wearer && wearer.isAlive() && source.getEntity() != null && source.getEntity() != wearer) {
             EnumSet<Relic> worn = Relic.worn(wearer);
             float share = wearer.getHealth() / wearer.getMaxHealth();
+            boolean struck = source.getEntity() instanceof LivingEntity by && melee(source, by) && !source.is(DamageTypes.THORNS);
+            if (worn.contains(Relic.THORNWOVEN_RING) && struck && !ArsenalHits.inProc() && source.getEntity() instanceof LivingEntity by && by.isAlive()) {
+                ArsenalHits.proc(() -> by.hurt(wearer.damageSources().thorns(wearer), dealt * BARBED));
+            }
+            if (worn.contains(Relic.FENCER_BRACERS) && struck) prime(wearer, Relic.FENCER_BRACERS, COUNTER_TICKS);
+            if (worn.contains(Relic.BANNERBEARER_CAPELET) && share < RALLY_BELOW && ready(wearer, Relic.BANNERBEARER_CAPELET, RALLY_COOLDOWN)) {
+                standTogether(wearer);
+            }
             if (worn.contains(Relic.DUSKWALKER_CLOAK) && share < VANISH_BELOW && ready(wearer, Relic.DUSKWALKER_CLOAK, VANISH_COOLDOWN)) {
                 vanish(wearer);
             }
@@ -256,6 +421,73 @@ public final class RelicPowers {
                 ArsenalHits.chainLightning(attacker, target, dealt * STORM);
             }
         }
+        if (target.isAlive() && (melee || arrow(source))) {
+            if (worn.contains(Relic.HEARTHFIRE_SHARD)) Statuses.apply(target, DamageElement.FIRE, KINDLING * ElementalHits.power(attacker), attacker);
+            if (worn.contains(Relic.VIPERS_COIL)) Statuses.apply(target, DamageElement.POISON, VIPER_BUILDUP * ElementalHits.power(attacker), attacker);
+        }
+        if (!melee) return;
+        long now = attacker.level().getGameTime();
+        if (worn.contains(Relic.BEASTCLAW_RING)) {
+            long[] st = RHYTHM_STATE.computeIfAbsent(attacker, k -> new long[]{0, 0});
+            st[0] = now <= st[1] ? Math.min(RHYTHM_MAX, st[0] + 1) : 1;
+            st[1] = now + RHYTHM_TICKS;
+            rhythm(attacker, (int) st[0]);
+        }
+        if (worn.contains(Relic.IRONBREAKER_CUFF) && target.isAlive()) {
+            long[] st = SHATTERED.computeIfAbsent(target, k -> new WeakHashMap<>()).computeIfAbsent(attacker, k -> new long[]{0, 0});
+            st[0] = now <= st[1] ? Math.min(SHATTER_MAX, st[0] + 1) : 1;
+            st[1] = now + SHATTER_TICKS;
+        }
+        // every third blow of the hunter's own lands twice (a skill's hits don't count)
+        if (worn.contains(Relic.IRONFIST_WRAPS) && !SkillSounds.inSkill() && target.isAlive()) {
+            int n = TWIN_COUNT.merge(attacker, 1, Integer::sum);
+            if (n >= TWIN_EVERY) {
+                TWIN_COUNT.put(attacker, 0);
+                ArsenalHits.proc(() -> {
+                    int inv = target.invulnerableTime;
+                    target.invulnerableTime = 0;
+                    target.hurt(attacker.damageSources().playerAttack(attacker), dealt * TWIN);
+                    if (target.isAlive()) target.invulnerableTime = Math.max(inv, 0);
+                });
+                burst(target, ParticleTypes.CRIT, 6, 0.3);
+            }
+        }
+    }
+
+    /** The Feral Rhythm's quickened attacks: a modifier of 4% per stack (none at 0). */
+    static void rhythm(LivingEntity e, int stacks) {
+        AttributeInstance speed = e.getAttribute(Attributes.ATTACK_SPEED);
+        if (speed == null) return;
+        speed.removeModifier(RHYTHM_ID);
+        if (stacks > 0) {
+            speed.addTransientModifier(new AttributeModifier(RHYTHM_ID, RHYTHM * stacks, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
+    }
+
+    /** The Galewind's stride, on or off. */
+    static void speed(LivingEntity e, boolean on) {
+        AttributeInstance move = e.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (move == null || move.hasModifier(GALE_ID) == on) return;
+        if (on) move.addTransientModifier(new AttributeModifier(GALE_ID, GALE_SPEED, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        else move.removeModifier(GALE_ID);
+    }
+
+    /** The Bannerbearer's rally: the wearer, their party and every shadow of theirs near mend a tenth over five seconds. */
+    static void standTogether(ServerPlayer p) {
+        List<LivingEntity> allies = new ArrayList<>();
+        allies.add(p);
+        for (ServerPlayer mate : Parties.mates(p)) if (mate.level() == p.level() && mate.distanceTo(p) <= RALLY_RADIUS) allies.add(mate);
+        List<LivingEntity> masters = new ArrayList<>(allies);
+        allies.addAll(p.level().getEntitiesOfClass(ShadowEntity.class, p.getBoundingBox().inflate(RALLY_RADIUS),
+                s -> s.isAlive() && masters.contains(s.master())));
+        for (int i = 0; i < RALLY_SECONDS; i++) {
+            ServerScheduler.schedule(1 + 20 * i, () -> {
+                for (LivingEntity e : allies) if (e.isAlive()) Balance.regen(e, e.getMaxHealth() * RALLY_SHARE / RALLY_SECONDS);
+            });
+        }
+        CombatFx.play(p, CombatFxPayload.Kind.NOVA, ArsenalHits.packNova(Relic.BANNERBEARER_CAPELET.color, RALLY_RADIUS));
+        sound(p, SoundEvents.RAID_HORN.value(), 0.6f, 1.3f);
+        sound(p, SoundEvents.BEACON_POWER_SELECT, 0.8f, 1.2f);
     }
 
     /** The Duskwalker's cloak: the wearer fades, and whatever hunted them loses them until they strike or it wears off. */
@@ -299,9 +531,61 @@ public final class RelicPowers {
                 && Relic.wears(master, Relic.SHADOW_COURT_SIGNET)) {
             SystemAPI.restoreMana(master, SystemAPI.get(master).maxMana() * COURT_MANA);
         }
-        if (event.getSource().getEntity() instanceof ServerPlayer p && Relic.regalia(Relic.worn(p)) >= 3) {
-            SystemAPI.restoreMana(p, SystemAPI.get(p).maxMana() * REGALIA_MANA);
-            SystemAPI.addExhaustion(p, -REGALIA_FATIGUE);
+        if (event.getSource().getEntity() instanceof ServerPlayer p) {
+            EnumSet<Relic> worn = Relic.worn(p);
+            if (Relic.regalia(worn) >= 3) {
+                SystemAPI.restoreMana(p, SystemAPI.get(p).maxMana() * REGALIA_MANA);
+                SystemAPI.addExhaustion(p, -REGALIA_FATIGUE);
+            }
+            if (worn.contains(Relic.HUNTMASTER_FANGS)) {
+                long[] st = TROPHIES.computeIfAbsent(p, k -> new long[]{0, 0});
+                long now = p.level().getGameTime();
+                st[0] = now <= st[1] ? Math.min(TROPHY_MAX, st[0] + 1) : 1;
+                st[1] = now + TROPHY_TICKS;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ falling
+
+    @SubscribeEvent
+    static void fall(LivingFallEvent event) {
+        LivingEntity e = event.getEntity();
+        if (e.level().isClientSide || !(e instanceof Player) || !Relic.wears(e, Relic.WINDRIDER_FEATHER)) return;
+        if (event.getDistance() >= WINDBORNE_FALL) {
+            prime(e, Relic.WINDRIDER_FEATHER, WINDBORNE_TICKS);
+            burst(e, ParticleTypes.CLOUD, 12, 0.6);
+            sound(e, SoundEvents.PHANTOM_FLAP, 0.8f, 1.2f);
+        }
+        event.setDamageMultiplier(0f);
+    }
+
+    // ------------------------------------------------------------------ each second
+
+    @SubscribeEvent
+    static void tick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
+        EnumSet<Relic> worn = Relic.worn(p);
+        long now = p.level().getGameTime();
+        // the rhythm fades when the blows stop, and goes with the ring (or with a player object it was not counted on)
+        long[] rhythm = RHYTHM_STATE.get(p);
+        if (rhythm == null || now > rhythm[1] || !worn.contains(Relic.BEASTCLAW_RING)) {
+            RHYTHM_STATE.remove(p);
+            rhythm(p, 0);
+        }
+        speed(p, worn.contains(Relic.GALEWIND_SCARF));
+        if (worn.isEmpty()) return;
+        if (worn.contains(Relic.GALEWIND_SCARF)) {
+            int seconds = p.isSprinting() ? SPRINTED.merge(p, 1, Integer::sum) : 0;
+            if (!p.isSprinting()) SPRINTED.remove(p);
+            if (seconds >= GALE_SPRINT_SECONDS) prime(p, Relic.GALEWIND_SCARF, GALE_TICKS);
+        }
+        if (worn.contains(Relic.NIGHTWATCH_TASSEL) && dark(p)) {
+            MobEffectInstance sight = p.getEffect(MobEffects.NIGHT_VISION);
+            if (sight == null || sight.getDuration() < 240) p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 280, 0, true, false, true));
+        }
+        if (worn.contains(Relic.PILGRIM_BEADS) && now - HURT.getOrDefault(p, Long.MIN_VALUE / 2) >= PRAYER_AFTER) {
+            Balance.regen(p, p.getMaxHealth() * PRAYER);
         }
     }
 
