@@ -6,6 +6,11 @@ earthsplitter DASH 10
 bull_rush DASH 10
 flame_wave WAVE 0
 whirlwind SPIN 20
+returning_axe AXE 5
+sundering_blow CRACK 0
+plunge PLUNGE 40
+break_free BREAK 0
+guillotine GUILLOTINE 8
 blood_frenzy ROAR 0
 crimson_cleave SLASH 0 1
 gore_rush DASH 10

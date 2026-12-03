@@ -815,6 +815,22 @@ for hunters who raise shadows):
   hunter stood (`ShadowService.exchange` summons a fresh entity that keeps the old one's health and effects: a
   teleported entity is interpolated by the client and would be seen sliding from one spot to the other).
 
+**The second set** (`SharedSkills` for every class, then one file per base class with six more: `WarriorSkills` so
+far). Same shape as the class paths, plain `Skills.add` entries with no subclass, taught by level like the first eight.
+Every class: Knife Volley (three knives at the creature in your sights, the last pins it), Grappling Hook (hauls you
+to the wall you aim at, or bites a creature and you strike it as you arrive; too close is refused), Parry (the first
+blow in a short window keeps only the guard floor, `BalanceHooks.keep(p, 0)`, and the attacker reels and takes a
+riposte; a shot is knocked down), Respite (fatigue, mana, a little mending; refused when there is nothing to mend),
+and two passives (Tempered Body: burns, venom and bleeding build up slower; Practiced Hands: skill haste). Warrior:
+Returning Axe (cuts out and back), Sundering Blow (cracks stack up to three, each makes every blow on it hit
+harder), Plunge (a leap and a dive, the fall adds strength), Break Free (throws off stuns, heavy slows and the cold,
+and keeps them off a while; light slows still land), Overkill (passive: a killing blow's spare carries into the
+nearest foe, at most the fallen one's health) and Guillotine (falls harder on the wounded, the wait halves after a
+kill). The fighter's ones are `.martial(true)`. Their looks are things, drawn by `client.skill.MartialFx` (kinds
+`KNIFE`, `GRAPPLE` with size 0 letting go, `PARRY` with duration 0 the clash, `AXE`, `BREAK` fetters snapping,
+`PLUNGE` with size 0 ending it, `SHARDS`, `GUILLOTINE` a headsman's frame); signals that end a look go through
+`SkillFx.aside`. Tests: `test/SkillSetGameTests`.
+
 Skill tomes (`SkillTomeItem`): an unread one teaches a random fitting skill the player lacks, or raises one they
 have; a named one (`ModComponents.SKILL`) teaches that skill. Gate caches drop them (`GateLoot`), two System quests
 reward them. Events for other modules: `SkillEvent.Learned` (with its source), `LevelUp`, `Cast`.

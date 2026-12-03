@@ -76,11 +76,11 @@ public final class WarriorSkills {
 
     /** How fast the axe flies, in blocks a tick. */
     static final double AXE_SPEED = 1.1;
-    static final int MAX_SUNDER = 3;
+    public static final int MAX_SUNDER = 3;
     /** Plunge: the fall that counts, at most, and how many blocks of it add the blow's whole strength again. */
     static final float PLUNGE_HEIGHT = 24, PLUNGE_PER = 8;
     /** Ticks the executioner's blade takes to fall. */
-    static final int BLADE_DROP = 8;
+    public static final int BLADE_DROP = 8;
 
     public static float axeRange(int l) { return 12 + 0.4f * (l - 1); }
     public static float axeDamage(int l, int t) { return 4 * m(l, t); }

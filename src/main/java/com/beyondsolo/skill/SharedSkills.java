@@ -10,6 +10,7 @@ import com.beyondsolo.system.PlayerRank;
 import com.beyondsolo.system.Stat;
 import com.beyondsolo.system.SystemAPI;
 import com.beyondsolo.system.SystemData;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
@@ -20,6 +21,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -156,24 +158,27 @@ public final class SharedSkills {
     private static void reel(ServerPlayer p, Skill s, Vec3 point, @Nullable LivingEntity target, float dmg, int tick, int max, double[] last) {
         if (target != null && !target.isAlive()) target = null;
         Vec3 to = target != null ? target.position().add(0, target.getBbHeight() * 0.5, 0) : point;
-        Vec3 d = to.subtract(p.position().add(0, p.getBbHeight() * 0.5, 0));
+        // where the body will be once the pull already on its way has moved it: the position the client last sent is
+        // a tick behind, and without this the hunter flies a whole pull past the stop
+        Vec3 d = to.subtract(p.position().add(0, p.getBbHeight() * 0.5, 0).add(p.getDeltaMovement()));
         double dist = d.length();
-        boolean arrived = dist < (target != null ? target.getBbWidth() / 2 + 1.4 : 1.5);
+        double stop = target != null ? target.getBbWidth() / 2 + 1.4 : 1.5;
         // a wall or a ledge in the way: it gets no closer
         boolean stuck = tick > 4 && last[0] - dist < 0.1;
-        if (arrived || stuck || tick >= max || p.isPassenger()) {
-            arrive(p, s, d, target, dmg);
+        if (dist < stop || stuck || tick >= max || p.isPassenger()) {
+            arrive(p, s, point, d, target, dmg);
             return;
         }
         last[0] = dist;
-        Vec3 v = d.normalize().scale(Math.min(HAUL_SPEED, dist * 0.55));
+        // the last pull ends at the stop, not past it (in a big creature's face the eyes would end up inside its body)
+        Vec3 v = d.normalize().scale(Math.min(HAUL_SPEED, Math.max(0.3, dist - stop + 0.3)));
         move(p, new Vec3(v.x, v.y + 0.05, v.z));
         if (tick % 4 == 0) sound(p, SoundEvents.CHAIN_STEP, 0.5f, 1.4f);
         LivingEntity t = target;
         later(p, 1, () -> reel(p, s, point, t, dmg, tick + 1, max, last));
     }
 
-    private static void arrive(ServerPlayer p, Skill s, Vec3 travel, @Nullable LivingEntity target, float dmg) {
+    private static void arrive(ServerPlayer p, Skill s, Vec3 point, Vec3 travel, @Nullable LivingEntity target, float dmg) {
         Vec3 v = p.getDeltaMovement();
         if (target != null) {
             // land the blow and stop in front of it
@@ -183,13 +188,77 @@ public final class SharedSkills {
             sound(target, SoundEvents.PLAYER_ATTACK_STRONG, 1f, 0.9f);
             fxAt(p.serverLevel(), Kind.SHARDS, s.color(), target.position().add(0, target.getBbHeight() * 0.6, 0), 0.8f, 1);
         } else {
-            // at a wall: a pull up and over the lip, the way a climber goes over
-            move(p, new Vec3(v.x * 0.25, travel.y > -0.5 ? 0.5 : Math.max(0.1, v.y * 0.2), v.z * 0.25));
+            // at a wall whose top is in reach: up and over the lip, the way a climber goes over; else a last pull up
+            Vec3 flat = new Vec3(travel.x, 0, travel.z);
+            double top = flat.lengthSqr() < 1e-4 ? Double.NaN : climb(p, point, flat.normalize());
+            if (!Double.isNaN(top)) mantle(p, flat.normalize(), top);
+            else move(p, new Vec3(v.x * 0.25, travel.y > -0.5 ? 0.5 : Math.max(0.1, v.y * 0.2), v.z * 0.25));
         }
         p.fallDistance = 0;
         sound(p, SoundEvents.CHAIN_BREAK, 0.6f, 1.2f);
         // the hook lets go and is reeled back in
         SkillFx.aside(() -> fx(p, Kind.GRAPPLE, s.color(), p.position(), 0, 0));
+    }
+
+    /**
+     * The height to stand at on top of the wall the hook bit, when that top is at most two blocks above the bite and has
+     * room to stand; NaN when it has not.
+     */
+    public static double climb(ServerPlayer p, Vec3 point, Vec3 into) {
+        // only from the bite itself, never from wherever the chain got stuck on the way (measured, like the haul, from
+        // where the last pull is taking the body)
+        if (p.position().add(p.getDeltaMovement()).add(0, p.getBbHeight() * 0.5, 0).distanceTo(point) > 2.5) return Double.NaN;
+        Level level = p.level();
+        BlockPos bite = BlockPos.containing(point.add(into.scale(0.3)));
+        for (int up = 0; up <= 2; up++) {
+            BlockPos at = bite.above(up);
+            if (solid(level, at)) continue;
+            if (!solid(level, at.below()) || solid(level, at.above())) return Double.NaN;
+            return at.getY();
+        }
+        return Double.NaN;
+    }
+
+    /**
+     * Springs the body up the wall and over its lip onto {@code top}. The wall takes the push toward it away every tick
+     * the body still rubs against it, so the push is given again each tick, with the rise the body has by then (the
+     * game's own gravity and drag), until it stands up there or starts to fall back.
+     */
+    private static void mantle(ServerPlayer p, Vec3 into, double top) {
+        double vy = springFor(Math.max(0.3, top + 0.3 - (p.getY() + p.getDeltaMovement().y)));
+        // once the feet are up at the lip, one gentle push carries the body just over the edge, not across the top
+        int[] over = {0};
+        for (int t = 0; t < 16 && vy > -0.4; t++) {
+            Vec3 v = into.scale(0.3).add(0, vy, 0);
+            if (t == 0) {
+                move(p, v);
+            } else {
+                later(p, t, () -> {
+                    if (!p.isAlive()) return;
+                    boolean up = p.getY() > top - 0.05;
+                    if (up && (p.onGround() || ++over[0] > 1)) return;
+                    move(p, up ? new Vec3(into.x * 0.12, v.y, into.z * 0.12) : v);
+                });
+            }
+            vy = (vy - 0.08) * 0.98;
+        }
+    }
+
+    private static boolean solid(Level level, BlockPos pos) {
+        return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+    }
+
+    /** The upward speed a body needs to rise {@code height} blocks under the game's gravity and drag. */
+    public static double springFor(double height) {
+        for (double v = 0.3; v < 1.5; v += 0.02) {
+            double y = 0, vy = v;
+            for (int t = 0; t < 40 && vy > 0; t++) {
+                y += vy;
+                vy = (vy - 0.08) * 0.98;
+            }
+            if (y >= height) return v;
+        }
+        return 1.5;
     }
 
     // ================================================================ Parry
