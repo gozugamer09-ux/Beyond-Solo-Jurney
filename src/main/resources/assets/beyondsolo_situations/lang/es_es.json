@@ -97,7 +97,7 @@
   "situation.beyondsolo.outcome.streak_broken": "Te golpearon. La racha se rompió.",
   "situation.beyondsolo.outcome.flawless": "Impecable.",
   "situation.beyondsolo.frenzy.tier1": "Frenesí",
-  "situation.beyondsolo.frenzy.tier1.desc": "Estás desatado. Derrota a %s criaturas en %s segundos.",
+  "situation.beyondsolo.frenzy.tier1.desc": "Furia desatada. Derrota a %s criaturas en %s segundos.",
   "situation.beyondsolo.frenzy.tier2": "Sed de sangre",
   "situation.beyondsolo.frenzy.tier2.desc": "No te detengas ahora. %s más en %s segundos.",
   "situation.beyondsolo.frenzy.tier3": "Masacre",

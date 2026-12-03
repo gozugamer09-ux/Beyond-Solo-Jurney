@@ -62,7 +62,7 @@
   "notify.beyondsolo.tower.key_cold.body": "Solo responde al Sistema de un cazador despertado.",
   "notify.beyondsolo.tower.key_bound.title": "Llave vinculada",
   "notify.beyondsolo.tower.key_bound.body": "La Ciudadela Carmesí se abrirá para ti: mira la página CIUDADELA de la ventana del Sistema.",
-  "notify.beyondsolo.tower.key_already.body": "Ya estás vinculado a la Ciudadela.",
+  "notify.beyondsolo.tower.key_already.body": "Ya tienes un vínculo con la Ciudadela.",
   "notify.beyondsolo.tower.conquered.title": "La Ciudadela ha sido conquistada",
   "notify.beyondsolo.tower.reconquered.title": "El trono es tuyo de nuevo",
   "notify.beyondsolo.tower.conquered.body": "El señor ha caído. La escalera sigue hacia la Aguja Infinita.",

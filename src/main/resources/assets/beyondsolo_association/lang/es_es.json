@@ -87,7 +87,7 @@
   "notify.beyondsolo.association.exam_passed.body": "Tu licencia de cazador se ha vuelto a emitir con el rango %s.",
   "notify.beyondsolo.association.exam_failed.title": "EXAMEN DE RANGO SUSPENDIDO",
   "notify.beyondsolo.association.exam_failed.body": "La Asociación te dejará repetirlo dentro de %s día(s).",
-  "notify.beyondsolo.association.exam_failed.body_now": "Puedes repetirlo cuando estés listo.",
+  "notify.beyondsolo.association.exam_failed.body_now": "Puedes repetirlo cuando quieras.",
   "notify.beyondsolo.association.standing.title": "POSICIÓN: %s",
   "message.beyondsolo.association.exam_gate": "Este portal se está usando para un examen de rango. Solo puede entrar el examinado.",
   "message.beyondsolo.association.permit_gate": "La Asociación ha concedido los derechos de este portal a otro cazador.",
