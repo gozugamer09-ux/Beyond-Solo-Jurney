@@ -126,11 +126,21 @@ public final class Enemies {
 
     /**
      * The health a kill is worth in System XP: its max health, counted as if its rank's pool had not been evened out
-     * ({@link #poolScale}), so the heavier ranks pay what their creatures' size says they should.
+     * ({@link #poolScale}), so the heavier ranks pay what their creatures' size says they should; and of how much tougher
+     * than the plain curve the System's creatures are ({@link Balance#tougherAt}), only the square root is paid. They take
+     * that much longer to fell, so a gate pays about as much XP for the time it takes as when they were plain: paid in
+     * full, the extra health would level a hunter several times faster; not paid, several times slower.
      */
     public static float killWorth(LivingEntity victim) {
         float health = victim.getMaxHealth();
-        return victim instanceof Mob mob ? (float) (health / poolScale(rankOf(mob))) : health;
+        if (victim instanceof com.beyondsolo.worldboss.ColossalBoss threat) return threat.xpHealth();
+        if (!(victim instanceof Mob mob)) return health;
+        PlayerRank rank = rankOf(mob);
+        double scale = poolScale(rank);
+        // the level it was made for: read back from its growth, else its rank's (a gate boss carries its size in its base)
+        double growth = healthGrowth(mob);
+        double level = growth > 1 ? Balance.levelForHealth(growth / scale) : rank != null ? Balance.homeLevel(rank) : 1;
+        return (float) (health / scale / Math.sqrt(Balance.tougherAt(level)));
     }
 
     /** Gives {@code to} the same strength multipliers {@code from} has (when it has any). */

@@ -149,6 +149,8 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
     private int threatLevel;
     /** How many hunters are at a monarch's or a ruler's fight, counted each second ({@link #crowd}). */
     private int crowd = 1;
+    /** When each hunter last struck it or was struck by it (game time): who is at its fight ({@link #crowd}). */
+    private final Map<UUID, Long> fought = new HashMap<>();
     /** Its entrance: from where to where it moves while it plays (rising out of the earth, coming down from the sky). */
     @Nullable private Vec3 enterFrom;
     @Nullable private Vec3 enterTo;
@@ -269,16 +271,32 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
     }
 
     /**
-     * How many times over a monarch or a ruler takes each hunter's blow smaller: once for every awakened hunter within
-     * {@link #CROWD_RANGE} of it (1 for any other great threat). A party wears it down no faster than one hunter would,
-     * it only spreads its blows: the fight stays as long as a monarch's should, however many come.
+     * How many hunters are at a monarch's or a ruler's fight: one who struck it or was struck by it in the last
+     * {@link #CROWD_MEMORY} ticks (1 for any other great threat). Each hunter's blow lands smaller by
+     * {@link #CROWD_SHARE} for every other one, so a party wears it down faster than one hunter would, but nowhere near
+     * as many times faster as it has hunters: the fight stays as long as a monarch's should, however many come.
      */
     public int crowd() {
         return crowd;
     }
 
-    /** How far round a monarch or a ruler the hunters at its fight are counted ({@link #crowd}). */
-    public static final double CROWD_RANGE = 48;
+    /** How much smaller a hunter's blow lands on a monarch or a ruler for each other hunter at its fight ({@link #crowd}). */
+    public static final float CROWD_SHARE = 0.5f;
+
+    /** How long after their last blow given or taken a hunter still counts as at a monarch's or a ruler's fight. */
+    public static final int CROWD_MEMORY = 20 * 30;
+
+    /** {@code hunter} is at its fight now: they struck it or it struck them. */
+    private void fought(UUID hunter) {
+        fought.put(hunter, level().getGameTime());
+    }
+
+    /** Counts the hunters at its fight now ({@link #crowd}); it does so once a second. */
+    public void countCrowd() {
+        long now = level().getGameTime();
+        fought.values().removeIf(t -> now - t > CROWD_MEMORY);
+        crowd = kind().sovereign() ? Math.max(1, fought.size()) : 1;
+    }
 
     /** The most health a great threat carries (the game's health stops at a million): the rest is {@link #bulk}. */
     public static final float HEALTH_CEILING = 800_000f;
@@ -286,6 +304,14 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
     /** The level of the hunters it is sized for: what it was called for, at least its kind's floor. */
     public int threatLevel() {
         return Math.max(kind().floorLevel(), Math.min(com.beyondsolo.system.Balance.MAX_LEVEL, threatLevel));
+    }
+
+    /**
+     * The health its System XP is counted from, for its kill and for its hunters' pay: its max health, and of how much
+     * tougher than the plain curve it is only the square root, like any kill's ({@code Enemies.killWorth}).
+     */
+    public float xpHealth() {
+        return (float) (getMaxHealth() / Math.sqrt(com.beyondsolo.system.Balance.tougherAt(threatLevel())));
     }
 
     /** Sizes it for hunters of {@code level} ({@link WorldBosses#threatLevel}); {@link #setupStats} reads it. */
@@ -498,7 +524,7 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
         if (level().isClientSide) return super.hurt(source, amount);
         if (ally(source.getEntity())) amount *= allyShare();
         amount /= bulk();
-        if (hunterBehind(source) != null) amount /= crowd;
+        if (hunterBehind(source) != null) amount /= 1 + CROWD_SHARE * (crowd - 1);
         DamageSource outer = taking;
         float outerFrom = takingFrom;
         taking = source;
@@ -535,6 +561,7 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
             return;
         }
         dealt.merge(who, lost, Float::sum);
+        fought(who);
         engaged();
     }
 
@@ -675,8 +702,7 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
             List<Player> near = level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(48, 24, 48),
                     p -> !p.isSpectator() && !p.isCreative());
             if (!near.isEmpty()) engaged();
-            crowd = kind().sovereign() ? Math.max(1, (int) near.stream().filter(p -> p instanceof ServerPlayer sp
-                    && com.beyondsolo.system.SystemAPI.isAwakened(sp) && horizontalTo(p) <= CROWD_RANGE).count()) : 1;
+            countCrowd();
         }
     }
 
@@ -966,6 +992,7 @@ public abstract class ColossalBoss extends Monster implements GeoEntity {
     public boolean hit(LivingEntity e, float scale, Vec3 away, double push, double lift) {
         if (!canHit(e)) return false;
         if (!e.hurt(damageSources().mobAttack(this), damage() * scale)) return false;
+        if (e instanceof Player p) fought(p.getUUID());
         afflict(e, scale);
         Vec3 d = away.multiply(1, 0, 1);
         d = d.lengthSqr() < 1e-4 ? Vec3.ZERO : d.normalize().scale(push);

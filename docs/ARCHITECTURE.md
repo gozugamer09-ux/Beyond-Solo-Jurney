@@ -275,21 +275,35 @@ and the great threats' sizing below, measured on a bench of hunters of every cla
   summon grows with the level bonus times `1 + 3%` for each point of a stat the class leans on (weighted by
   `PlayerClass.statWeight`, the main stat fully). Parts of a skill's damage that are already in today's sizes (health
   paid, blows taken and thrown back) go through `keepSize` so the power is not applied twice. The STATUS tab's stat
-  tooltip shows what each stat adds (`powerFrom`).
-- **Creatures** keep pace: a gate rank's typical creature is an even match for a hunter at the rank's home level
-  (`homeLevel`: E 3, D 13, C 26, B 41, A 56, S 74). Its health is multiplied by `health(rank)` (E 1 up to S 55: as much
-  as a hunter's blows grew by then) and its damage by `damage(rank)` (E 1 up to S 70: as much as a hunter's staying
-  power grew). The higher ranks' pools hold heavier kinds (an S pool's average kind is about 2.7 times an E pool's
-  `HiddenLevel.power`, `EnemyRoster.basePower`), so both are evened out by `Enemies.poolScale` (E 1, D 0.78, C 0.57,
-  B 0.46, A 0.40, S 0.37, worked out from the pools, so adding a kind to a pool moves it): the pool's average creature
-  lands on the curve and its kinds keep their spread around it (`Enemies.rankHealth`/`rankDamage`, through
-  `Enemies.apply`). A kill's System XP counts the health before that evening (`Enemies.killWorth`), so a level costs
-  about 70 to 150 home-rank kills. Bosses are `300 x health` and `7 x damage`. `healthAt`/`damageAt` are the same
-  curve by level for content made for one hunter (job trials, the penalty zone, nests; `Enemies.strengthForLevel`,
-  evened out by the pool the creature came from), and `strengthAt` is both in one number (`levelForStrength` reads it
-  back).
-  Summons, Call of the Pack and the shadow army grow with their master (`summonHealth`, `summonDamage`); a soul is sized
-  the old way (`ShadowService.soulSize`). The sealed door's cave stays at an old D-rank gate's strength (it is fought
+  tooltip shows what each stat adds (`powerFrom`), and every skill's tooltip on the SKILLS page shows the multiplier
+  and the stats it grows with (`skills.beyondsolo.scaling`).
+- **Weapon arts** (the signature arts of legendary, mythic and divine weapons) grow with the stat the weapon's kind
+  leans on, whoever wields it (`WeaponKind.stat`: daggers, rapiers, katanas and claws AGI, battlestaves INT, bows
+  SENSE, every other kind STR): their flat part by `Balance.artPower` (the level bonus and +5% a point, `ART_PER_POINT`) and the
+  share of the weapon's own blow with that stat in place of STR (`ArsenalAbilities.power`, `flat`). The weapon's
+  tooltip says which stat (`tooltip.beyondsolo.signature.scaling`).
+- **Creatures and the rank bands** (the gate rebalance, 2026-12): each rank's gates are made for a hunter at its
+  home level (`homeLevel`: E 3, D 15, C 30, B 46, A 62, S 90), who clears one alone with real danger; a party of three
+  takes them on from the start of the rank's band (`bandStart`: E 1, D 11, C 24, B 39, A 54, S 72, the level a hunter
+  reaches the rank at, and what `rankFor` reads). Below the band a rank's creatures crush a hunter: a level 50 hunter
+  of any class dies dozens of times in an S gate. The creatures' curve is the hunters' own growth (`HUNTER_HEALTH`, how
+  their blows grew; `HUNTER_DAMAGE`, how their staying power grew) times how much a hunter's skills, sweeps and gear
+  outgrow it (`TOUGHER`, `FIERCER`, measured on the fight bench, `test/GateBench`): from x1 at E to about x11 health
+  and x1.3 damage at A, and past A steeper still, about x20 health and x2.2 damage at S, which makes S gates a party's
+  fight (one hunter alone needs the top levels and real skill). So `health(rank)` runs E 1, D 10, C 53, B 207, A 420,
+  S 1,540 and `damage(rank)` E 1, D 4.4, C 13, B 32, A 62, S 226. The higher ranks' pools hold heavier kinds (an S
+  pool's average kind is about 2.7 times an E pool's `HiddenLevel.power`, `EnemyRoster.basePower`), so both are evened
+  out by `Enemies.poolScale` (E 1, D 0.78, C 0.57, B 0.46, A 0.40, S 0.37, worked out from the pools, so adding a kind
+  to a pool moves it): the pool's average creature lands on the curve and its kinds keep their spread around it
+  (`Enemies.rankHealth`/`rankDamage`, through `Enemies.apply`). A kill's System XP counts the health before that
+  evening, and of the extra toughness only its square root (`Enemies.killWorth`, `Balance.tougherAt`): the tougher
+  creatures take that much longer to fell, so a gate pays about what it did for the time it takes. Bosses are
+  `300 x health` and `7 x damage`. `healthAt`/`damageAt` are the same curve by level for content made for one hunter
+  (the penalty zone, nests, great threats; `Enemies.strengthForLevel`, evened out by the pool the creature came from),
+  `strengthAt` is both in one number (`levelForStrength` reads it back, `levelForHealth` the health alone).
+  Summons, Call of the Pack, the shadow army, allies, duelists and the job and throne trials grow with the hunters
+  instead (`hunterHealthAt`, `hunterDamageAt`, `summonHealth`, `summonDamage`); a soul is sized the old way
+  (`ShadowService.soulSize`). The sealed door's cave stays at an old D-rank gate's strength (it is fought
   without the System); the Citadel's lord has 60,000 health.
 - **Old flat numbers** (`BalanceHooks`): flat heals (food, potions, regeneration, most healing skills), Absorption
   shields, hazards with no attacker and the blows of creatures the System did not make are multiplied by
@@ -331,11 +345,17 @@ and the great threats' sizing below, measured on a bench of hunters of every cla
     come from their kind's affinity (`ElementalProfile`), heralds and rulers take more from shadow and less from light.
 - **Great threats** (`worldboss/ColossalBoss`: world bosses, monarchs, rulers, the hive's royalty):
   - sized for the strongest awakened hunter within 256 blocks of where they rise, else anywhere in the world
-    (`WorldBosses.threatLevel`), never below their floor (`WorldBossKind.floorLevel`: world bosses `worldbosses.minLevel`,
-    C's home level; the rest S's home level) and never past 100. Monarchs and rulers grow past S's home level up to x2
-    health and x1.6 damage at 100 (`SOVEREIGN_*_GROWTH`), and their army or heralds keep pace (`hostScale`). A level 100
-    crowned hunter fells one in about 45 to 100 s of steady blows and falls to about 16 of its blows; one met at S's
-    home level is unchanged.
+    (`WorldBosses.threatLevel`), never below their floor (`WorldBossKind.floorLevel`: world bosses `worldbosses.minLevel`;
+    the rest S's home level, 90) and never past 100. Monarchs and rulers grow past S's home level up to x2 health and
+    x1.35 damage at 100 (`SOVEREIGN_*_GROWTH`), and their army or heralds keep pace (`hostScale`).
+  - a monarch or a ruler takes each hunter's blow smaller by half again for every other hunter at its fight
+    (`ColossalBoss.crowd`: the hunters who struck it or were struck by it in the last 30 s, `CROWD_MEMORY`;
+    `CROWD_SHARE`), so three hunters wear it down one and a half times as fast as one, not three times. On the bench
+    (`test/GateBench`: hunters who stand and trade blows, never dodging, and stand again when they fall), a crowned
+    level 100 bloodrager alone fells one in 8 to 9 minutes falling up to 4 times and a crowned paladin in 12 minutes;
+    the frail classes alone fall dozens of times (a crowned pyromancer 71 times in 6 minutes). Three crowned level 100
+    hunters take about 8 minutes and fall 17 times between them; three level 90 hunters about 4 minutes against one
+    sized for them. World bosses and the hive's royalty fall faster to more hunters.
   - burns, venom, crimson bursts and blood pops take `GREAT_DOT_SHARE` (5%) of their share of max health from them
     (`Balance.dotShare`; a duelist `DUEL_DOT_SHARE`, 25%), so a status is a nick, not the fight.
   - the hunters who fight beside players without being one (hired hands, guild hunters, guests, the father) land
@@ -1360,7 +1380,7 @@ Textures come from `tools/gen_gear_assets.py`.
   perks (`SetEffects`: Unbroken, Venom Skin, Frost Aegis, Night's Edge, Living Flame, Crimson Dominion) and an
   innate element for un-infused weapons. They are class sets now, like the armory's (see "The armory").
 - **Boss signature loot** (`BossLoot`): each rank's table has a chance at its weighted signature weapons, refining
-  stones, crystals and (C and up) ward seals. Set pieces are no longer in it: they come from `armory/ArmorDrops`
+  stones (one or two, and one more for each rank above E), crystals and (C and up) ward seals. Set pieces are no longer in it: they come from `armory/ArmorDrops`
   through `GateLoot.BossLootEvent`. `GateLoot` adds both to the reward cache, which calls out signature drops with a
   pop-up (`BossLoot.isSignature(stack, rank)`: the rank's weapons, any boss set piece, any divine piece).
 - **Forge tab** (`client/gear/ForgeTab`, order 125 in the System window): pick gear, REFINE or INFUSE, see chances and
@@ -1548,14 +1568,15 @@ their level or a little above, **red** when it is far stronger. A boss's name on
   kind and ascension): `sqrt(health x (1 + 0.04 armour + 0.01 toughness) x damage)`, the product an even fight comes
   down to. `powerAt(level)` is the same measure for a hunter of each level: an E gate's typical creature
   (`EnemyRoster.basePower(E)`) grown along the power curve (`Balance.strengthAt`), so a gate rank's typical plain
-  creature sits at its rank's home level (E 3, D 13, C 26, B 41, A 56, S 74; each rank's pool is evened out to it by
+  creature sits at its rank's home level (E 3, D 15, C 30, B 46, A 62, S 90; each rank's pool is evened out to it by
   `Enemies.poolScale`; `CreatureNameGameTests` checks it). Elites, champions, giants, a pool's heavy kinds and bosses
   climb from there.
 - **The hunter's level** for the comparison (`hunterLevel` = `Balance.powerLevel`): their level, plus every stat point
   beyond what their levels gave (the rank's bonus points, rewards, the job change, unspent points), 6 to a level, and
   never below E's home level (E gates are made for hunters who have just awakened). Gear does not count yet.
 - **The colour**: the ratio of the two powers. Under 0.85 white, from 1.5 red, orange in between
-  (`Threat.WEAKER_BELOW`, `Threat.FAR_FROM`): in the middle levels about three levels below to seven above is orange.
+  (`Threat.WEAKER_BELOW`, `Threat.FAR_FROM`): in the middle levels, where the creatures' curve is steepest, about
+  one level below to four above is orange; past S's home level about three below to seven above.
   All of it is first guesses for the balancing pass.
 - **Kept, not recomputed**: the level is worked out the first time it is asked for (a player starts seeing the
   creature) and kept in its persistent data under `beyondsolo_level`. Code that makes a creature stronger or weaker
@@ -1628,10 +1649,13 @@ Code in `penalty/` (server) and `client/penalty/` (client); `PenaltyModule.init`
   `PenaltyData` until the player is free (not in a gate, the job trial, the awakening or an evaluation), then:
   `WARNING` (10 s, red window and countdown, the player can still move) -> `ARRIVAL` (pulled into the zone, frozen
   and unharmed while a camera glides in) -> `SURVIVE` (3 min by default) -> `SURVIVED` or `FAILED` -> home.
-- **Surviving**: creatures of the player's rank (`EnemyRoster.random`, `Enemies.spawn`, tagged `PenaltyZone.FOE_TAG`)
-  claw out of the sand around the player, more of them as time passes; a surge at one third and two thirds; a
-  champion for the last 30 s; sand eruptions under the player (a red ring warns for 1.5 s; creatures caught in one
-  take double damage); the edge at `PenaltyArena.RADIUS` pushes back and singes.
+- **Surviving**: creatures of the player's rank, A at the least (`FLOOR_RANK`), claw out of the sand around the
+  player (`EnemyRoster.random`, `Enemies.spawn`, tagged `PenaltyZone.FOE_TAG`): every one an elite and every pack
+  leader a champion, as strong as creatures made for the player's level and never below the start of A's band
+  (`foeLevel`, level 54), so below about level 50 a hunter can only last by running. More of them come as time
+  passes; a surge at one third and two thirds; a champion for the last 30 s; sand eruptions under the player (a red
+  ring warns for 1.5 s; creatures caught in one take double damage); the edge at `PenaltyArena.RADIUS` pushes back
+  and singes.
 - **Ending**: when the time runs out the creatures crumble, light lifts the player and they are sent home healed. A
   blow that would kill ends it instead (no death, nothing dropped): home, collapsed, weak and slow for 90 s.
   Logging out does not escape: the player is sent home at login and the sentence starts over 15 s later.
@@ -2012,12 +2036,12 @@ and how many have been slain.
   Ghorrath, the Walking Mountain (`TitanBoss`, flame) and Thurvok, the Horned Calamity (`BehemothBoss`, blood). Three
   monarchs (`MonarchBoss`: they walk, leap and blink): Veyrith of Stillness (`StillnessMonarch`, frost), Khorvane of
   Hunger (`HungerMonarch`, blood) and Thyrax of Storms (`StormMonarch`, storm). Each kind has its health and damage (multiples of an S-rank gate
-  boss's, `Balance.bossHealth`/`bossDamage`, so they move with the power curve: about 85,000 to 105,000 health when sized for S's home level; each is sized for the strongest hunter near where it rises, see "The power curve"), colour and two phase lines (world bosses 66% and 33%, monarchs 60% and 25%). Each class comment lists its moves
+  boss's, `Balance.bossHealth`/`bossDamage`, so they move with the power curve: about 1.5 to 3 million health when sized for S's home level, past 800,000 carried as bulk; each is sized for the strongest hunter near where it rises, see "The power curve"), colour and two phase lines (world bosses 66% and 33%, monarchs 60% and 25%). Each class comment lists its moves
   phase by phase.
-- **When they come** (`WorldBosses`): once an awakened hunter in the overworld reaches `minLevel` (26, a C-rank gate's home level), the first
+- **When they come** (`WorldBosses`): once an awakened hunter in the overworld reaches `minLevel` (30, a C-rank gate's home level), the first
   world boss rises `firstMinutes` (30) later, about 80 to 130 blocks from a hunter (`minDistance`, `maxDistance`),
   and the next comes `intervalMinutes` (75) after the last one left. Once `monarchAfterKills` (2) world bosses have
-  fallen and a hunter is `monarchMinLevel` (56, an A-rank gate's), the next is a monarch by `monarchChance` (0.3). A Monarch's Seal
+  fallen and a hunter is `monarchMinLevel` (62, an A-rank gate's), the next is a monarch by `monarchChance` (0.3). A Monarch's Seal
   (`MonarchSealItem`, the best hunter's chance gift from a world boss, `sealChance`) calls one down at once when
   broken in the overworld. The System calls every hunter in the overworld (a pop-up, a banner, a quest from
   `world_boss/hunt`, its mark on screen), and the status goes out every two seconds (`WorldBossPayload`). If no hunter
@@ -2033,12 +2057,13 @@ and how many have been slain.
 - **Monarchs** (`MonarchBoss`): a gate tears open in the sky (`GATE_HEIGHT` up), and `descentSeconds` (60) later the
   monarch comes down through it and lands with a blow. Its domain (`DOMAIN` blocks round it) is its own rule:
   Stillness slows and freezes, Hunger starves and bleeds, Storms calls lightning down (drawn on the ground first).
-  Hunters below `PRESSURE_LEVEL` (74, an S-rank gate's home level) within `PRESSURE_RANGE` are weighed down. Its army (`MonarchArmy`, tagged `ARMY_TAG`)
+  Hunters below `PRESSURE_LEVEL` (90, an S-rank gate's home level) within `PRESSURE_RANGE` are weighed down. Its army (`MonarchArmy`, tagged `ARMY_TAG`)
   is S-rank gate creatures of its affinity, called up as it lands and again as it angers; they crumble when it falls
   or leaves (soldiers in unloaded land as soon as it loads). Its authority, in the last phase, is named on every
   hunter's screen with the time left to get clear.
 - **The kill** (`slain`, `pay`): every hunter with at least `MIN_SHARE` of the damage is paid by their share (in full
-  from half of it up, so a pair both get everything): System XP (a quarter of its health, seven tenths for a monarch), gold, greater mana stones, a supreme healing elixir,
+  from half of it up, so a pair both get everything): System XP (a quarter of its health, seven tenths for a monarch, its health counted like any kill's with only the
+  square root of its extra toughness, `ColossalBoss.xpHealth`), gold, greater mana stones, a supreme healing elixir,
   S-rank weapons, an Elixir of Rebirth from a monarch, a quest step for `SLAY_KEY`, and a line on their record.
 - **The chronicle** (`WorldBossJournal`): each kind has a journal page among the bosses (`boss:<asset name>`,
   `JournalService.pageOf` maps the entity, `JournalArt` draws it), a kill counts as a boss for the boss titles and

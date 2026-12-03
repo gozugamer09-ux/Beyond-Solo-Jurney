@@ -73,8 +73,9 @@ import java.util.UUID;
  * above, and the timer starts: they must <b>survive</b> until it runs out while creatures claw out of the sand around
  * them, ever more of them, with surges at a third and two thirds of the time and a champion for the last stretch. They
  * are A-rank at the least (the hunter's own rank above that), every one an elite and every leader a champion, and never
- * weaker than a party of A-rank hunters' prey ({@link #FLOOR_RANK}): below about level 50 a hunter can only run. The sand under their feet erupts now and then (red rings warn first; creatures caught in it are hit too).
- * The zone's edge pushes back.</p>
+ * weaker than a party of A-rank hunters' prey ({@link #FLOOR_RANK}): below about level 50 a hunter can only run. The
+ * sand under their feet erupts now and then (red rings warn first; creatures caught in it are hit too). The zone's
+ * edge pushes back.</p>
  *
  * <p>Surviving: every creature crumbles, a pillar of light lifts the player and they are sent home. A blow that would
  * kill them ends it instead (no death, nothing dropped): they are thrown home collapsed (full exhaustion) and weak.

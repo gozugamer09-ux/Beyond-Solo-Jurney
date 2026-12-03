@@ -465,7 +465,7 @@ public final class Rulers {
         WorldBossKind kind = boss.kind();
         // a full reward from half the damage up: a party of two gets all of it each
         double cut = 0.4 + 0.6 * Math.min(1.0, share * 2.0);
-        long xp = Math.round(boss.getMaxHealth() * 0.7 * cut);
+        long xp = Math.round(boss.xpHealth() * 0.7 * cut);
         long gold = Math.round(24_000 * cut);
         boolean system = SystemAPI.hasSystem(p);
         if (system) {

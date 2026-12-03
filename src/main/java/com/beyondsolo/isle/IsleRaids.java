@@ -1446,7 +1446,7 @@ public final class IsleRaids {
     private static long payShare(ServerPlayer p, ColossalBoss boss, float share, boolean top, RandomSource rnd) {
         WorldBossKind kind = boss.kind();
         double cut = 0.4 + 0.6 * Math.min(1.0, share * 2.0);
-        long xp = Math.round(boss.getMaxHealth() * 0.25 * cut);
+        long xp = Math.round(boss.xpHealth() * 0.25 * cut);
         long gold = Math.round((kind == WorldBossKind.KING ? 12_000 : 8_000) * cut);
         boolean system = SystemAPI.hasSystem(p);
         if (system) {

@@ -24,7 +24,7 @@ import net.minecraft.world.entity.player.Player;
  * the weight of its blows, the product an even fight between two sides comes down to ({@link #power}). {@link #powerAt}
  * is the same measure for a hunter of each level: an E gate's typical creature ({@link EnemyRoster#basePower}) grown
  * along the power curve in {@link Balance} ({@link Balance#strengthAt}). A gate's typical plain creature stands at its
- * rank's home level (E 3, D 13, C 26, B 41, A 56, S 74; each rank's pool is evened out to that, see
+ * rank's home level (E 3, D 15, C 30, B 46, A 62, S 90; each rank's pool is evened out to that, see
  * {@link Enemies#poolScale}), and the curve goes on past S and the level cap. A hunter's own side of the comparison is
  * their level plus every stat point they have beyond what their levels gave, {@link #POINTS_PER_LEVEL} to a level
  * ({@link #hunterLevel}).</p>

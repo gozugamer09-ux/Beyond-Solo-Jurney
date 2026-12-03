@@ -166,7 +166,8 @@ public final class EnemyGameTests {
                 float size = com.beyondsolo.enemy.Enemies.sizeOf(boss);
                 helper.assertTrue(size >= 0.5f && size <= 2f, kind + " size roll in range: " + size);
                 float hp = GateTheme.of(kind.maxRank).bossHealth() * kind.healthScale * (ascended ? 1.4f : 1f) * (1 + (size - 1) * 0.8f);
-                helper.assertTrue(Math.abs(boss.getMaxHealth() - hp) < 0.05f, kind + " has its health: " + boss.getMaxHealth() + " vs " + hp);
+                // a float rounds big health pools (an S boss carries hundreds of thousands): compare by share
+                helper.assertTrue(Math.abs(boss.getMaxHealth() - hp) < 0.05f + hp * 1e-6f, kind + " has its health: " + boss.getMaxHealth() + " vs " + hp);
                 float w = kind.width * (ascended ? 1.15f : 1f) * size;
                 helper.assertTrue(Math.abs(boss.getBbWidth() - w) < 0.05f, kind + " has its own size: " + boss.getBbWidth() + " vs " + w);
                 helper.assertTrue(EnemyTraits.of(boss).affinity() == kind.affinity, kind + " has its affinity");

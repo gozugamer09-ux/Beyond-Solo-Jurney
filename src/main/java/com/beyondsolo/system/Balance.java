@@ -119,12 +119,12 @@ public final class Balance {
     public static final float DOOR_BOSS_HEALTH = 228f;
     public static final float DOOR_BOSS_DAMAGE = 10.5f;
 
-    /** Creature health multiplier for a gate rank: the creatures' curve at its home level (E 1, S about 450). */
+    /** Creature health multiplier for a gate rank: the creatures' curve at its home level (E 1, S about 1,540). */
     public static double health(PlayerRank rank) {
         return healthAt(homeLevel(rank));
     }
 
-    /** Creature damage multiplier for a gate rank (E 1, S about 100). */
+    /** Creature damage multiplier for a gate rank (E 1, S about 226). */
     public static double damage(PlayerRank rank) {
         return damageAt(homeLevel(rank));
     }
@@ -179,6 +179,27 @@ public final class Balance {
      */
     public static double strengthAt(double level) {
         return Math.sqrt(healthAt(level) * damageAt(level));
+    }
+
+    /**
+     * How much tougher than the hunters' own growth the System's creatures of a level are ({@link #TOUGHER}): their
+     * health next to the plain curve's.
+     */
+    public static double tougherAt(double level) {
+        return healthAt(level) / hunterHealthAt(level);
+    }
+
+    /** The level whose content has this health multiplier ({@link #healthAt}): fractions allowed, at least 1, on past the cap. */
+    public static double levelForHealth(double health) {
+        int last = CURVE_LEVELS.length - 1;
+        if (!(health > CURVE_HEALTH[0])) return CURVE_LEVELS[0];
+        for (int i = 1; i <= last; i++) {
+            if (health <= CURVE_HEALTH[i] || i == last) {
+                double t = Math.log(health / CURVE_HEALTH[i - 1]) / Math.log(CURVE_HEALTH[i] / CURVE_HEALTH[i - 1]);
+                return CURVE_LEVELS[i - 1] + t * (CURVE_LEVELS[i] - CURVE_LEVELS[i - 1]);
+            }
+        }
+        return CURVE_LEVELS[last];
     }
 
     /** The level whose content has this strength ({@link #strengthAt}): fractions allowed, at least 1, on past the cap. */
