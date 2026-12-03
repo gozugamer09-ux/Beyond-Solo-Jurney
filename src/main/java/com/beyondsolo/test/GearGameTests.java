@@ -316,22 +316,28 @@ public final class GearGameTests {
         double armor0 = z.getAttributeValue(Attributes.ARMOR);
         z.setItemSlot(EquipmentSlot.HEAD, new ItemStack(pieces.get(0).get()));
         z.setItemSlot(EquipmentSlot.CHEST, new ItemStack(pieces.get(1).get()));
-        helper.runAfterDelay(2, () -> {
-            helper.assertTrue(ArmorSets.pieces(z, BossSets.STONEHIDE) == 2, "two pieces");
-            helper.assertTrue(z.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) >= 0.1 - 1e-6, "2-piece knockback resistance");
-            helper.assertTrue(!ArmorSets.hasPerk(z, "unbroken"), "no perk yet");
-            z.setItemSlot(EquipmentSlot.LEGS, new ItemStack(pieces.get(2).get()));
-            z.setItemSlot(EquipmentSlot.FEET, new ItemStack(pieces.get(3).get()));
-            helper.runAfterDelay(2, () -> {
-                helper.assertTrue(ArmorSets.hasPerk(z, "unbroken"), "four pieces: Unbroken");
-                helper.assertTrue(z.getAttributeValue(Attributes.ARMOR_TOUGHNESS) >= 2 - 1e-6, "4-piece toughness");
-                // Unbroken: a hit that takes it under 30% hardens it
-                z.setHealth(z.getMaxHealth() * 0.35f);
-                z.hurt(z.damageSources().generic(), z.getMaxHealth() * 0.1f);
-                helper.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE), "Unbroken triggered");
-                helper.succeed();
-            });
-        });
+        int t0 = z.tickCount;
+        // bonuses come with the wearer's next tick, which in a full run can come late (a fixed two turns failed 2 of 3 full
+        // runs, never alone): wait for them, and say what the zombie was doing if they never come
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(z.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) >= 0.1 - 1e-6,
+                        "2-piece knockback resistance: " + z.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) + " after "
+                                + (z.tickCount - t0) + " ticks of its own, " + ArmorSets.pieces(z, BossSets.STONEHIDE) + " pieces"))
+                .thenExecute(() -> {
+                    helper.assertTrue(ArmorSets.pieces(z, BossSets.STONEHIDE) == 2, "two pieces");
+                    helper.assertTrue(!ArmorSets.hasPerk(z, "unbroken"), "no perk yet");
+                    z.setItemSlot(EquipmentSlot.LEGS, new ItemStack(pieces.get(2).get()));
+                    z.setItemSlot(EquipmentSlot.FEET, new ItemStack(pieces.get(3).get()));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(z.getAttributeValue(Attributes.ARMOR_TOUGHNESS) >= 2 - 1e-6, "4-piece toughness"))
+                .thenExecute(() -> {
+                    helper.assertTrue(ArmorSets.hasPerk(z, "unbroken"), "four pieces: Unbroken");
+                    // Unbroken: a hit that takes it under 30% hardens it
+                    z.setHealth(z.getMaxHealth() * 0.35f);
+                    z.hurt(z.damageSources().generic(), z.getMaxHealth() * 0.1f);
+                    helper.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE), "Unbroken triggered");
+                })
+                .thenSucceed();
     }
 
     @GameTest(template = ARENA)
