@@ -670,18 +670,16 @@ final class GuardianFx {
     /** A hoop of {@code mat} round {@code centre}, square to {@code axis}, {@code radius} out and {@code thick} through. */
     static void hoop(PoseStack pose, MultiBufferSource buffers, Solids.Mat mat, Vec3 centre, Vec3 axis, float radius, float thick, float presence) {
         if (presence <= 0.01f) return;
-        Vec3 a = axis.normalize();
-        Vec3 e1 = a.cross(Math.abs(a.y) < 0.95 ? UP : new Vec3(1, 0, 0)).normalize(), e2 = a.cross(e1);
-        int n = 24;
-        Vec3[] path = new Vec3[n + 1];
-        float[] rad = new float[n + 1], al = new float[n + 1];
-        for (int i = 0; i <= n; i++) {
-            double th = Mth.TWO_PI * i / n;
-            path[i] = centre.add(e1.scale(Math.cos(th) * radius)).add(e2.scale(Math.sin(th) * radius));
-            rad[i] = thick;
-            al[i] = presence;
+        // turned round its axis on the lathe: swept along a path that closes on itself it would have no way to run, and
+        // Solids.sweep draws nothing then
+        int m = 6;
+        float[] profile = new float[2 * (m + 1)];
+        for (int i = 0; i <= m; i++) {
+            double ph = Mth.TWO_PI * i / m;
+            profile[2 * i] = radius + thick * (float) Math.cos(ph);
+            profile[2 * i + 1] = thick * (float) Math.sin(ph);
         }
-        Solids.sweep(pose, buffers, mat, path, rad, 5, 0, 0, 1, 2, al);
+        Solids.lathe(pose, buffers, mat, centre, axis, profile, 24, 0, Math.max(1, Math.round(4 * Mth.PI * radius)), 1 / (Mth.TWO_PI * thick), presence);
     }
 
     private static float[] scaled(float[] outline, float k) {

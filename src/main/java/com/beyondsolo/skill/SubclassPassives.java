@@ -277,6 +277,8 @@ public final class SubclassPassives {
         if (target instanceof ServerPlayer p && attacker != p) {
             SkillData data = SkillAPI.get(p);
             float struck = amount;
+            // a warden's seal on the creature takes the edge off what it lands (inside the guards floor below)
+            amount = GuardianPath.sealed(attacker, event.getSource(), amount, now);
             // a cut thrown back (thorns) is no melee blow: it is never thrown back again, or two thorned would trade cuts forever
             boolean blow = direct == attacker && !event.getSource().is(net.minecraft.world.damagesource.DamageTypes.THORNS);
             amount = WarriorPath.whenStruck(p, data, attacker instanceof LivingEntity foe ? foe : null, blow, event.getSource(), amount);
@@ -333,14 +335,15 @@ public final class SubclassPassives {
     }
 
     /**
-     * A blow landed: a creature in irons passes a share of it down its chain (Chain Gang), and a hunter under a running
-     * hourglass has it counted (Hourglass).
+     * A blow landed: a creature in irons passes a share of it down its chain (Chain Gang), a hunter under a running
+     * hourglass has it counted (Hourglass), and a blow on a hunter is held against the creature (Grievance).
      */
     @SubscribeEvent
     static void onDamaged(LivingDamageEvent.Post event) {
         if (event.getEntity().level().isClientSide) return;
         AssassinPath.shackleBlow(event.getEntity(), event.getSource(), event.getNewDamage());
         HealerPath.counted(event.getEntity(), event.getNewDamage());
+        GuardianPath.aggrieve(event.getEntity(), event.getSource(), event.getNewDamage());
     }
 
     // ================================================================ deaths

@@ -59,7 +59,8 @@ public final class SkillWorldFx {
     static final ResourceLocation FLARE = BeyondSolo.id("textures/effect/fx/flare.png");
     /** A ring with a bright leading edge and a soft wake inside it: a shock running out. */
     static final ResourceLocation SHOCK = BeyondSolo.id("textures/effect/fx/shock.png");
-    private static final ResourceLocation[] ALL = {GLOW, RING, SIGIL, BURST, CIRCLE, STREAK, SLASH, ARC, FLARE, SHOCK};
+    private static final ResourceLocation[] ALL = {GLOW, RING, SIGIL, BURST, CIRCLE, STREAK, SLASH, ARC, FLARE, SHOCK,
+            GuardianPathFx.RUNES[0], GuardianPathFx.RUNES[1], GuardianPathFx.RUNES[2]};
 
     private static final class Fx {
         final SkillFxPayload p;
@@ -162,6 +163,8 @@ public final class SkillWorldFx {
                 case GARROTE, STING, TESSEN, SHACKLE, IMPALE -> AssassinPathFx.life(p);
                 case CRUCIBLE, ANVIL, JAWS, WYRM, ORRERY -> MagePathFx.life(p);
                 case PRISM, MANDRAKE, HOURGLASS, PUPPET, SUNWHEEL -> HealerPathFx.life(p);
+                case PILLORY, PORTCULLIS, SEAL, GRIEVANCE, GIANT -> GuardianPathFx.life(p);
+                case SENTRY, COIL, PENDULUM, KITE, GREATBOW -> RangerPathFx.life(p);
             };
         }
     }
@@ -306,6 +309,41 @@ public final class SkillWorldFx {
             for (Fx f : ACTIVE) {
                 if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f) f.endBy = Math.min(f.endBy, (t - f.start) / 20f + left);
             }
+        }
+        if (p.kind() == SkillFxPayload.Kind.PORTCULLIS && p.size() < 0.05f) {
+            // a boss crashed through the gate at that spot: its bars fly apart and its posts crumble, and size 0 is only that
+            float t = now(0);
+            Vec3 spot = new Vec3(p.x(), p.y(), p.z());
+            for (Fx f : ACTIVE) {
+                if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.05f && f.endBy == Float.MAX_VALUE
+                        && f.target().distanceToSqr(spot) < 0.25) {
+                    float age = (t - f.start) / 20f;
+                    f.endBy = age + GuardianPathFx.BURST;
+                    GuardianPathFx.broken(f.p, age);
+                }
+            }
+            GuardianPathFx.crash(mc.level, spot, p.color());
+            return;
+        }
+        if (p.kind() == SkillFxPayload.Kind.SEAL && p.size() < 0.5f) {
+            // a seal's time is up, or its foe died: the oldest one on that foe is gone as this bursts
+            float t = now(0);
+            for (Fx f : ACTIVE) {
+                if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f && f.endBy == Float.MAX_VALUE) {
+                    f.endBy = (t - f.start) / 20f;
+                    break;
+                }
+            }
+        }
+        if ((p.kind() == SkillFxPayload.Kind.GRIEVANCE || p.kind() == SkillFxPayload.Kind.GREATBOW) && p.size() < 0
+                || p.kind() == SkillFxPayload.Kind.KITE && Math.abs(p.size()) < 0.05f) {
+            // the chain snaps, the arrow is loosed, the kite's foe is down: what hung, was drawn or flew is over, and this goes on from it
+            float t = now(0);
+            for (Fx f : ACTIVE) {
+                if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f) f.endBy = Math.min(f.endBy, (t - f.start) / 20f);
+            }
+            // a kite gliding on to the next foe is shown by that one's own
+            if (p.kind() == SkillFxPayload.Kind.KITE && p.duration() > 0) return;
         }
         boolean settled = false;
         if (p.kind() == SkillFxPayload.Kind.QUIVER) {
@@ -670,6 +708,8 @@ public final class SkillWorldFx {
             case STING, SHACKLE, IMPALE -> AssassinPathFx.start(level, p, e, o, fx.seed);
             case JAWS, WYRM, ORRERY -> MagePathFx.start(level, p, e, o, fx.seed);
             case PRISM, MANDRAKE, HOURGLASS, PUPPET, SUNWHEEL -> HealerPathFx.start(level, p, e, o, fx.seed);
+            case PILLORY, PORTCULLIS, SEAL, GRIEVANCE, GIANT -> GuardianPathFx.start(level, p, e, o, fx.seed);
+            case SENTRY, COIL, PENDULUM, KITE, GREATBOW -> RangerPathFx.start(level, p, e, o, fx.seed);
             default -> {}
         }
     }
@@ -1074,6 +1114,8 @@ public final class SkillWorldFx {
                 case GARROTE, STING, TESSEN, IMPALE -> AssassinPathFx.tick(level, p, e, fx.origin, fx.seed, age);
                 case CRUCIBLE, ANVIL, JAWS, WYRM, ORRERY -> MagePathFx.tick(level, p, e, fx.origin, fx.seed, age);
                 case PRISM, MANDRAKE, PUPPET, SUNWHEEL -> HealerPathFx.tick(level, p, e, fx.origin, fx.seed, age);
+                case PILLORY, PORTCULLIS, SEAL, GRIEVANCE, GIANT -> GuardianPathFx.tick(level, p, e, fx.origin, fx.seed, age);
+                case SENTRY, COIL, PENDULUM, KITE, GREATBOW -> RangerPathFx.tick(level, p, e, fx.origin, fx.seed, age);
                 default -> {}
             }
         }
@@ -2968,6 +3010,10 @@ public final class SkillWorldFx {
                         MagePathFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
                 case PRISM, MANDRAKE, HOURGLASS, PUPPET, SUNWHEEL ->
                         HealerPathFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
+                case PILLORY, PORTCULLIS, SEAL, GRIEVANCE, GIANT ->
+                        GuardianPathFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
+                case SENTRY, COIL, PENDULUM, KITE, GREATBOW ->
+                        RangerPathFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
             }
             pose.popPose();
         }
@@ -3562,6 +3608,8 @@ public final class SkillWorldFx {
         ACTIVE.clear();
         WarriorPathFx.clear();
         MagePathFx.clear();
+        GuardianPathFx.clear();
+        RangerPathFx.clear();
     }
 
     private SkillWorldFx() {}

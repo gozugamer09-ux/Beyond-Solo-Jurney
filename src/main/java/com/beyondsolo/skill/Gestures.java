@@ -153,6 +153,16 @@ public final class Gestures {
             case PRISM -> "place";
             case HOURGLASS -> "pray";
             case PUPPET -> "point";
+            // stocks called down out of the sky, a gate brought down, seals thrown, a sword called over a pointed-at foe,
+            // a giant stamped up out of the ground; a crossbow and a trap set down, a python called up at a pointed hand,
+            // a kite shot off the bow, a bow taller than a house drawn with the archer's own
+            case PILLORY -> "raise";
+            case PORTCULLIS -> "slam";
+            case SEAL -> "throw";
+            case GRIEVANCE, COIL -> "point";
+            case GIANT -> "stomp";
+            case SENTRY, PENDULUM -> "place";
+            case KITE, GREATBOW -> "bow";
             // the casting circle and element marks say nothing about the body; a kind added later falls back the same way
             default -> byClass(owner);
         };

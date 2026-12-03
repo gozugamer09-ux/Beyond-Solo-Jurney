@@ -208,6 +208,8 @@ SKILLS.update({
     "ashen_hide": "campfire", "eye_for_an_eye": "scales", "funeral_pyre": "fire", "blood_debt": "drop", "day_of_reckoning": "meteor",
     "stone_fist": "boxing-glove", "bedrock_skin": "cube", "titanic_frame": "barbell", "landslide": "mountains", "monolith": "columns",
     "deep_roots": "tree", "grasp_of_the_earth": "hand-grabbing", "stonewake": "arrows-out", "mountain_heart": "heart", "pillars_of_creation": "triangle",
+    # one more each, at level 40
+    "pillory": "lock-key", "portcullis": "grid-nine", "rune_seals": "stamp", "grievance": "sword", "stone_giant": "hand-fist",
 })
 
 # the Healer subclasses' own skill sets (keep in sync with HealerPath.java)
@@ -238,6 +240,8 @@ SKILLS.update({
     "storm_battery": "battery-high", "thunderhead": "cloud", "thunderbolt_arrow": "cloud-lightning", "chain_reaction": "share-network", "stormfall": "tornado",
     "starseekers": "shooting-star", "ascend": "arrow-fat-up", "skys_grace": "feather", "falling_star": "asterisk-simple", "arrow_halo": "arrows-out-cardinal",
     "unerring": "crosshair", "windcutter": "scissors", "gale_barrier": "wall", "killing_wind": "paper-plane-tilt", "fall_of_heaven": "cloud-arrow-down",
+    # one more each, at level 40
+    "sentry_crossbow": "user-focus", "constrictor": "arrows-in", "pendulum": "metronome", "storm_kite": "kite", "heavens_greatbow": "arrow-line-up-right",
 })
 
 
