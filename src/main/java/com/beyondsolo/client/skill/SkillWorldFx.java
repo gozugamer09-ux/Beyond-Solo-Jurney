@@ -155,6 +155,8 @@ public final class SkillWorldFx {
                 case KNIFE, GRAPPLE, PARRY, AXE, BREAK, PLUNGE, SHARDS, GUILLOTINE -> MartialFx.life(p);
                 case STAB, CALTROPS, CUTS, SMOKE, WEB -> AssassinFx.life(p);
                 case SPLIT, BLUNT, STAKES, FLARE, BALLISTA -> RangerFx.life(p);
+                case ICICLE, BOULDER, COFFIN, PYLON, FROST -> MageFx.life(p);
+                case FLASK, BANDAGE, BELL, SEED, CENSER -> HealerFx.life(p);
             };
         }
     }
@@ -216,6 +218,18 @@ public final class SkillWorldFx {
                 if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId()) f.endBy = Math.min(f.endBy, (t - f.start) / 20f + 0.15f);
             }
             return;
+        }
+        if ((p.kind() == SkillFxPayload.Kind.COFFIN || p.kind() == SkillFxPayload.Kind.SEED || p.kind() == SkillFxPayload.Kind.BANDAGE)
+                && p.size() >= 0.05f) {
+            // laid on again before it ran out: the new one takes the old one's place instead of doubling it
+            ACTIVE.removeIf(f -> f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() >= 0.05f);
+        }
+        if ((p.kind() == SkillFxPayload.Kind.COFFIN || p.kind() == SkillFxPayload.Kind.SEED) && p.size() < 0.05f) {
+            // the ice breaks, the seed blooms: what this one carried of it is gone now, and this shows it going
+            float t = now(0);
+            for (Fx f : ACTIVE) {
+                if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() >= 0.05f) f.endBy = Math.min(f.endBy, (t - f.start) / 20f);
+            }
         }
         if (p.kind() == SkillFxPayload.Kind.PARRY && p.duration() == 0) {
             // the blow met the guard: it is spent
@@ -585,6 +599,8 @@ public final class SkillWorldFx {
             case KNIFE, GRAPPLE, PARRY, AXE, BREAK, PLUNGE, SHARDS, GUILLOTINE -> MartialFx.start(level, p, e, o);
             case STAB, CALTROPS, CUTS, SMOKE, WEB -> AssassinFx.start(level, p, e, o);
             case SPLIT, BLUNT, STAKES, FLARE, BALLISTA -> RangerFx.start(level, p, e, o);
+            case ICICLE, BOULDER, COFFIN, PYLON, FROST -> MageFx.start(level, p, e, o);
+            case FLASK, BANDAGE, BELL, SEED, CENSER -> HealerFx.start(level, p, e, o);
             default -> {}
         }
     }
@@ -982,6 +998,8 @@ public final class SkillWorldFx {
                 case KNIFE, GRAPPLE, GUILLOTINE -> MartialFx.tick(level, p, fx.origin, age);
                 case CUTS, CALTROPS, WEB -> AssassinFx.tick(level, p, fx.origin, age);
                 case SPLIT, BLUNT, FLARE, BALLISTA -> RangerFx.tick(level, p, fx.origin, fx.yaw, age);
+                case ICICLE, BOULDER, COFFIN, PYLON, FROST -> MageFx.tick(level, p, e, fx.origin, fx.yaw, age);
+                case FLASK, BELL, SEED, CENSER -> HealerFx.tick(level, p, e, fx.origin, fx.yaw, age);
                 default -> {}
             }
         }
@@ -2862,6 +2880,10 @@ public final class SkillWorldFx {
                         AssassinFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
                 case SPLIT, BLUNT, STAKES, FLARE, BALLISTA ->
                         RangerFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial);
+                case ICICLE, BOULDER, COFFIN, PYLON, FROST ->
+                        MageFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
+                case FLASK, BANDAGE, BELL, SEED, CENSER ->
+                        HealerFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
             }
             pose.popPose();
         }

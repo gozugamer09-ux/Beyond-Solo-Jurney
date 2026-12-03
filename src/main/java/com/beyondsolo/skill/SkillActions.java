@@ -960,6 +960,7 @@ public final class SkillActions {
         damage *= SkillCombat.comboMultiplier(p) * com.beyondsolo.rune.Runes.damageMultiplier(p, s) * com.beyondsolo.equip.RelicPowers.skillDamage(p);
         int steady = SkillAPI.level(p, Skills.STEADY_AIM);
         if (steady > 0 && e.distanceTo(p) > STEADY_RANGE) damage *= 1 + 0.03f * steady;
+        damage *= 1 + MageSkills.shatter(p, e);
         damage = SkillCombat.strike(p, e, s.element(), damage);
         e.invulnerableTime = 0;
         float before = e.getHealth();

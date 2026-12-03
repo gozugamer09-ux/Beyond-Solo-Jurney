@@ -319,6 +319,8 @@ public final class Skills {
         WarriorSkills.init();
         AssassinSkills.init();
         RangerSkills.init();
+        MageSkills.init();
+        HealerSkills.init();
         SubclassSkills.init();
         RuneArts.init();
         MonarchPowers.init();

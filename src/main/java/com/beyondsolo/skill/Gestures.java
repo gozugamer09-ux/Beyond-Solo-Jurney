@@ -113,6 +113,17 @@ public final class Gestures {
             case WEB -> "sweep";
             case SPLIT, BLUNT, FLARE, BALLISTA -> "bow";
             case STAKES -> melee ? "slam" : "ground";
+            // ice and frost cast from a hand, a boulder shoved off with both palms, a foe sealed in ice with a pointed
+            // finger, a pylon called up out of the ground; a flask thrown, linen and a seed given with a prayer, a bell
+            // called down, a censer swung round
+            case ICICLE, FROST -> "cast";
+            case BOULDER -> "cast_both";
+            case COFFIN -> "point";
+            case PYLON -> "ground";
+            case FLASK -> "throw";
+            case BANDAGE, SEED -> "pray";
+            case BELL -> "raise";
+            case CENSER -> "spin";
             // the casting circle and element marks say nothing about the body; a kind added later falls back the same way
             default -> byClass(owner);
         };

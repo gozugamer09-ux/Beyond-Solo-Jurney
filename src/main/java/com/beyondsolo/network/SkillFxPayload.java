@@ -267,7 +267,45 @@ public record SkillFxPayload(int entityId, Kind kind, int color, float x, float 
          * A ballista bolt from the entity's hand to (x,y,z) in {@code duration} ticks, standing there a moment after.
          * Size 1: it struck a wall.
          */
-        BALLISTA
+        BALLISTA,
+        /**
+         * A spear of ice from the entity's hand to (x,y,z) in {@code duration} ticks. Size 0: it struck there and
+         * shatters; more: it went through and on that many blocks into a second; -1: it found nothing and flies on.
+         */
+        ICICLE,
+        /**
+         * A boulder rolling from (x,y,z) along yaw {@code size} over the ground for {@code duration} ticks, crumbling where it
+         * stops (both sides roll it alike: {@code MageSkills.roll}).
+         */
+        BOULDER,
+        /**
+         * Ice sealing the entity for {@code duration} ticks; size = how much of it (1 all of it, less: up its legs). Size 0:
+         * the ice breaks now.
+         */
+        COFFIN,
+        /**
+         * Size more than 0: a crystal pylon that high rising out of the ground at (x,y,z) and standing {@code duration}
+         * ticks. Size 0: a shard it shoots from (x,y,z) into the entity in {@code duration} ticks.
+         */
+        PYLON,
+        /**
+         * Size 1 or more: an orb of ice from the entity's hand drifting to (x,y,z), there after {@code size} ticks, bursting
+         * after {@code duration}. Size 0: an icicle it throws from (x,y,z) into the entity in {@code duration} ticks.
+         */
+        FROST,
+        /** A flask of holy water thrown from the entity's hand to break on (x,y,z) in {@code duration} ticks; size = its splash. */
+        FLASK,
+        /** Linen bound round the entity for {@code duration} ticks; size = how wide it is. */
+        BANDAGE,
+        /** A bronze bell brought down over (x,y,z), tolling three times and standing {@code duration} ticks; size = its mouth's radius. */
+        BELL,
+        /** Size 1: a seed of life on the entity for {@code duration} ticks. Size 0: it blooms now. */
+        SEED,
+        /**
+         * A censer swung on its chain round the entity, {@code size} out, then its incense hanging where it was swung until
+         * {@code duration} ticks have gone.
+         */
+        CENSER
     }
 
     /** The species a {@link Kind#BEAST} can be. */

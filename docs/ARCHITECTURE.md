@@ -836,15 +836,15 @@ for hunters who raise shadows):
   teleported entity is interpolated by the client and would be seen sliding from one spot to the other).
 
 **The second set** (`SharedSkills` for every class, then one file per base class with six more: `WarriorSkills`,
-`AssassinSkills` and `RangerSkills` so far). Same shape as the class paths, plain `Skills.add` entries with no
-subclass, taught by level like the first eight. Every class: Knife Volley (three knives at the creature in your
-sights, the last pins it), Grappling Hook (hauls you to the wall you aim at, or bites a creature and you strike it as
-you arrive; too close is refused), Parry (the first blow in a short window keeps only the guard floor,
-`BalanceHooks.keep(p, 0)`, and the attacker reels and takes a riposte; a shot is knocked down), Respite (fatigue,
-mana, a little mending; refused when there is nothing to mend), and two passives (Tempered Body: burns, venom and
-bleeding build up slower; Practiced Hands: skill haste). Warrior: Returning Axe (cuts out and back), Sundering Blow
-(cracks stack up to three, each makes every blow on it hit harder), Plunge (a leap and a dive, the fall adds
-strength), Break Free (throws off stuns, heavy slows and the cold, and keeps them off a while; light slows still
+`AssassinSkills`, `RangerSkills`, `MageSkills` and `HealerSkills` so far). Same shape as the class paths, plain
+`Skills.add` entries with no subclass, taught by level like the first eight. Every class: Knife Volley (three knives
+at the creature in your sights, the last pins it), Grappling Hook (hauls you to the wall you aim at, or bites a
+creature and you strike it as you arrive; too close is refused), Parry (the first blow in a short window keeps only
+the guard floor, `BalanceHooks.keep(p, 0)`, and the attacker reels and takes a riposte; a shot is knocked down),
+Respite (fatigue, mana, a little mending; refused when there is nothing to mend), and two passives (Tempered Body:
+burns, venom and bleeding build up slower; Practiced Hands: skill haste). Warrior: Returning Axe (cuts out and back),
+Sundering Blow (cracks stack up to three, each makes every blow on it hit harder), Plunge (a leap and a dive, the fall
+adds strength), Break Free (throws off stuns, heavy slows and the cold, and keeps them off a while; light slows still
 land), Overkill (passive: a killing blow's spare carries into the nearest foe, at most the fallen one's health) and
 Guillotine (falls harder on the wounded, the wait halves after a kill). The fighter's ones are `.martial(true)`. Their
 looks are things, drawn by `client.skill.MartialFx` (kinds `KNIFE`, `GRAPPLE` with size 0 letting go, `PARRY` with
@@ -860,8 +860,26 @@ stops anything walking through), Flare Arrow (creatures near it glow and take mo
 blows from 6 blocks and further, `RangerSkills.lit`), Barbed Arrows (passive: arrows add bleed buildup) and Ballista
 Bolt (through a line, carrying the first along to nail it to a wall close behind). Looks: `client.skill.AssassinFx`
 (`STAB`, `CALTROPS`, `CUTS`, `SMOKE`, `WEB`) and `client.skill.RangerFx` (`SPLIT`, `BLUNT`, `STAKES`, `FLARE`,
-`BALLISTA`). A new skill's name must not be taken by a weapon trait (`trait.beyondsolo.*`) either: Backstab and Split
-Shot were, so the skills are Blindside and Forked Shot. Tests: `test/SkillSetGameTests`.
+`BALLISTA`). Mage: Icicle Spear (goes on through to one close behind on the same line for less; what was slowed
+already freezes solid), Runaway Boulder (rolls over the land the way you face and strikes each in its way once, harder
+the further it rolled; both sides roll it from the same numbers, `MageSkills.roll`), Ice Coffin (it can't move or
+strike, and the first blow a hunter lands breaks it for more; bosses and elites are frozen a moment instead), Arcane
+Pylon (a crystal column that shoots the nearest creature once a second), Shatterpoint (passive: skills hit harder on
+what is frozen or sealed, `MageSkills.brittle`, and what dies so bursts into shards) and Frost Orb (drifts the way you
+look throwing icicles at the nearest, then bursts and freezes the chilled). Healer: Holy Water (a flask that heals and
+puts out hunters where it breaks and sears creatures, the undead worst), Bind Wounds (linen on the hunter in your
+sights or yourself: a heal, the bleeding cleared, `BalanceHooks.keep` on every blow for a while and a slow
+`Balance.regen`), Tolling Bell (a bronze bell over the creature in your sights: trapped under it, three tolls),
+Lifeseed (blooms on its bearer below 35%), Grace Under Fire (passive: a blow lights stronger heals,
+`HealerSkills.grace` in `HealerPath.healPower`) and Censer Sweep (two laps on its chain, the second flings; its
+incense heals the healer and their party). Blows that come again and again at one creature (pylon shots, orb icicles,
+tolls, the censer's first lap) go through `RangerPath.unmoved` so they don't drive it out of reach. Looks:
+`client.skill.MageFx` (`ICICLE`, `BOULDER`, `COFFIN` with size 0 its breaking, `PYLON` with size 0 a shot, `FROST`
+with size 0 an icicle) and `client.skill.HealerFx` (`FLASK`, `BANDAGE`, `BELL`, `SEED` with size 0 its bloom,
+`CENSER`), made with `Solids.lathe` (a turned profile: the hollow bell, the flask, the censer), `Solids.band` (strips
+of linen) and `Solids.leaf`, and a `CLOTH` skin (`tools/gen_solid_skins.py`). A new skill's name must not be taken by
+a weapon trait (`trait.beyondsolo.*`) either: Backstab and Split Shot were, so the skills are Blindside and Forked
+Shot. Tests: `test/SkillSetGameTests`.
 
 Skill tomes (`SkillTomeItem`): an unread one teaches a random fitting skill the player lacks, or raises one they
 have; a named one (`ModComponents.SKILL`) teaches that skill. Gate caches drop them (`GateLoot`), two System quests

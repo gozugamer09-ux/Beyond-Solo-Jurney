@@ -110,6 +110,11 @@ starfall ZONE 50
 tidal_orb SPLASH 0
 chain_lightning BOLT 0
 cyclone VORTEX 80
+icicle_spear ICICLE 1
+runaway_boulder BOULDER 5
+ice_coffin COFFIN 54
+arcane_pylon PYLON 168
+frost_orb FROST 60
 inferno_pillar METEOR 8
 fire_lance BEAM 6
 flame_wall GEYSER 0 1
@@ -204,6 +209,11 @@ sanctuary ZONE 160
 radiant_lance SHOT 0
 tidewell HEAL 0
 thornbind ZONE 100
+holy_water FLASK 3
+bind_wounds BANDAGE 120
+tolling_bell BELL 58
+lifeseed SEED 600
+censer_sweep CENSER 144
 radiant_burst HEAL 0
 sunbeam PILLAR 6
 binding_light BIND 64
