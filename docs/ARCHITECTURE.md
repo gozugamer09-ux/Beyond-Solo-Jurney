@@ -1354,10 +1354,11 @@ for the worn texture) and the ARMORY creative tab. Lang lives in `assets/beyonds
 `tools/armory_lang.py`); icons, worn layers, 3D parts and item models come from `tools/gen_armory_assets.py`
 (`--sheet <png>` writes a contact sheet of every icon), see "Worn armor art".
 
-- **The catalogue** (`ArmorCatalog`): 39 sets on top of the brute's six, 45 class sets in all, every one made for a
+- **The catalogue** (`ArmorCatalog`): 60 sets on top of the brute's six, 66 class sets in all, every one made for a
   single class. Each class has a set at every gate rank E..S and a divine set. Sources: the villages (one plain
-  common set per class, `villager:<set>`), every gate creature (`creature:<kind>`, one to three sets across the ranks
-  it lives in), every boss (`boss:<kind>`) and `divine`. Grade follows source and rank (`ArmorCatalog.gradeFor`:
+  common set per class, `villager:<set>`), every gate creature (`creature:<kind>`: an original kind has one to three
+  sets across the ranks it lives in, a later kind one of its own on top of its kin's, `forCreature`), every boss
+  (`boss:<kind>`; the warchief also leaves the brute's sets, the serpent the broodmother's) and `divine`. Grade follows source and rank (`ArmorCatalog.gradeFor`:
   village common; creatures common to legendary; bosses rare to mythic; divine). A set is heavy, medium or light
   (`Build`): its armor values (`ArmoryModule.VALUES`, by rank and build, never above netherite until A rank) and how
   much more tiring sprinting gets.
@@ -1371,11 +1372,17 @@ for the worn texture) and the ARMORY creative tab. Lang lives in `assets/beyonds
   Divine pieces are also bound to their class. `SystemArmorItem.canEquip` and `use` refuse with the reason;
   `ArmoryEvents` puts back anything that got on some other way (dispensers, commands) every second, and works the
   bonuses out again when the class changes. Creative players are never refused.
-- **Perks** (`SetPerks`, 33): four-piece mechanics for the armory's creature, boss and divine sets (village sets are
+- **Perks** (`SetPerks`, 54): four-piece mechanics for the armory's creature, boss and divine sets (village sets are
   stats only). Offence: Venom Fangs, Hunter's Mark, Cinder Burst, Pounce, Webshot, Prism Charge, Pyre Burst, Hollow
   Echo, Moonlit Hunt, Alpha's Howl, Vanguard Cleave, Storm Sigil, Frostbite Arrows, Empress Venom, Ashfall, Phantom
-  Blade, Arcane Cascade, Dragon's Blood. Defence and support: Crystal Spines, Bone Ward, Tower Guard, Saint's Grace,
-  Ashen Bulwark, Cradle Silk, Rime Bloom, Oath of Iron, Starbinding. Divine: Warlord's Fury, Shadow Veil, Arcane
+  Blade, Arcane Cascade, Dragon's Blood, Rising Rage, Trample (sprinting into foes, `tick`), Reaper's Opening, Gutter
+  Knife, Blood Drinker, Coiled Strike, Rime Edge, Static Field, Death Knell, Bone Splinter, Wasp Sting, Tightening
+  Coil. Defence and support: Crystal Spines, Bone Ward, Tower Guard, Saint's Grace, Ashen Bulwark, Cradle Silk, Rime
+  Bloom, Oath of Iron, Starbinding, Warband (both ways), Imp Blink, Tidebound, Crag Shell, Unshaken (knockback,
+  frostbite and the combat freeze refused through `LivingKnockBackEvent` and `MobEffectEvent.Applicable`; slows and
+  the vanilla freezing meter, which penalties and red gates use, still reach the wearer), Rune Ward (Absorption II after 8 s
+  unhit), Grave Vigil, Bloomseed, Ancestors' Chant. Guards go through `BalanceHooks.keep`, heals through
+  `Balance.regen`/`regenFlat`. Divine: Warlord's Fury, Shadow Veil, Arcane
   Overflow, Sanctuary, Overflowing Grace, Windwalker. Pounce, Phantom Blade and Windwalker listen to Combat Roll
   (`ArmoryEvents.RollHook`, only when the mod is there). Effects stay light: sparks, a ring, a sound.
 - **Divine weapon passives** (`DivinePassives`): each divine weapon has a passive of its own while its class holds
@@ -1399,7 +1406,7 @@ for the worn texture) and the ARMORY creative tab. Lang lives in `assets/beyonds
 
 ## Worn armor art
 
-Every armor set of the mod (the 39 armory sets and the nine first sets: hunter, knight, dusk, stonehide, mirefang,
+Every armor set of the mod (the 60 armory sets and the nine first sets: hunter, knight, dusk, stonehide, mirefang,
 rimeguard, gloomreaver, emberwrought, sovereign) is drawn by one pipeline from a design, and worn with its own 3D
 model.
 
@@ -1486,7 +1493,8 @@ Gates no longer hold the same creatures and the same boss every time.
   draws from `EnemyRoster.trial()` and the job-change trial's echoes are gate creatures too. A gate's mix comes from
   its seed (`GateInstance.mix()`): three to five kinds, always one that fights up close, plus an affinity.
 - **Kin**: the six originals (gloomfang, broodling, shardback, hollow acolyte, ashen sentinel, emberwisp) carry the
-  drops (crafting material, rune art, armour sets); every later kind names one of them as its `kin()` and shares those.
+  drops (crafting material, rune art, armour sets); every later kind names one of them as its `kin()` and shares those
+  (it also leaves an armour set of its own).
 - **Affinity** (flame, frost, venom, storm, shade, blood): texture, aura, what its hits leave, and an elemental
   strength and weakness (`Affinity.multiplier`, applied to skills in `SkillCombat.strike` through `EnemyHooks.skillMultiplier`).
 - **Variants** (`Variant`: normal, veteran, elite, champion) scale health, damage, size and rewards; elites and champions

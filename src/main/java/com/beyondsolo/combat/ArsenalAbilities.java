@@ -305,7 +305,7 @@ public final class ArsenalAbilities {
     }
 
     /** The point a straight line from a towards b stops at: the first wall, or b. */
-    static Vec3 reach(LivingEntity p, Vec3 a, Vec3 b) {
+    public static Vec3 reach(LivingEntity p, Vec3 a, Vec3 b) {
         net.minecraft.world.phys.BlockHitResult hit = p.level().clip(new net.minecraft.world.level.ClipContext(a, b,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
         return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? b : hit.getLocation();
