@@ -51,7 +51,7 @@ public final class SkillMatter {
     private static ClientLevel level;
 
     /** What a piece is made of: the pictures of the block it came out of and their colours. */
-    record Stuff(TextureAtlasSprite top, int topTint, TextureAtlasSprite side, int sideTint) {}
+    record Stuff(TextureAtlasSprite top, int topTint, TextureAtlasSprite side, int sideTint, TextureAtlasSprite bottom, int bottomTint) {}
 
     private enum Shape { CHUNK, SLAB, SPIKE }
 
@@ -104,7 +104,8 @@ public final class SkillMatter {
         BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
         Face top = face(level, pos, state, model, Direction.UP);
         Face side = face(level, pos, state, model, Direction.NORTH);
-        return new Stuff(top.sprite, top.tint, side.sprite, side.tint);
+        Face bottom = face(level, pos, state, model, Direction.DOWN);
+        return new Stuff(top.sprite, top.tint, side.sprite, side.tint, bottom.sprite, bottom.tint);
     }
 
     private record Face(TextureAtlasSprite sprite, int tint) {}
@@ -180,11 +181,14 @@ public final class SkillMatter {
         fling(level, at, chunks, 0.32f + reach * 0.04f, null, 0.2f + reach * 0.02f, stuff, r.nextLong(), 0);
     }
 
-    /** {@code n} lumps of the ground flung out of {@code at}, up and away (along {@code bias} more, if given). */
-    public static void debris(ClientLevel level, Vec3 at, int n, float speed, Vec3 bias, float size, long seed, int delay) {
+    /**
+     * {@code n} lumps flung out of {@code at}, up and away (along {@code bias} more, if given), {@code delay} ticks from
+     * now: of the ground there, or with a {@code look} of what the element makes of it (molten rock for fire...).
+     */
+    public static void debris(ClientLevel level, Vec3 at, int n, float speed, Vec3 bias, float size, long seed, int delay, Skins.Look look) {
         BlockPos g = ground(level, at);
         if (g == null) return;
-        fling(level, at, n, speed, bias, size, groundStuff(level, g), seed, delay);
+        fling(level, at, n, speed, bias, size, look != null ? rock(level, g, look) : groundStuff(level, g), seed, delay);
     }
 
     private static void fling(ClientLevel level, Vec3 at, int n, float speed, Vec3 bias, float size, Stuff stuff, long seed, int delay) {
@@ -213,7 +217,7 @@ public final class SkillMatter {
      * Spikes bursting out of the ground at {@code feet}, one after another ({@code gap} ticks apart), each up to
      * {@code tall} high (give or take) and leaning a little: rock, ice or crystal as {@link #rock} gives for the element.
      */
-    public static void spikes(ClientLevel level, List<Vec3> feet, float tall, float wide, int gap, int stand, Skins.Look look, long seed) {
+    public static void spikes(ClientLevel level, List<Vec3> feet, float tall, float wide, float gap, int stand, Skins.Look look, long seed) {
         RandomSource r = RandomSource.create(seed);
         for (int i = 0; i < feet.size(); i++) {
             Vec3 f = feet.get(i);
@@ -221,10 +225,11 @@ public final class SkillMatter {
             if (g == null) continue;
             Vec3 foot = new Vec3(f.x, g.getY() + 1, f.z);
             float h = tall * (0.7f + 0.55f * r.nextFloat());
-            Quaternionf lean = new Quaternionf().rotateAxis((8 + 16 * r.nextFloat()) * Mth.DEG_TO_RAD, r.nextFloat() - 0.5f, 0, r.nextFloat() - 0.5f);
-            rise(Shape.SPIKE, rock(level, g, look), r.nextLong(), foot, lean, wide * (0.75f + 0.5f * r.nextFloat()), h, 0, i * gap, 3, stand, 14, 0.25f);
+            Quaternionf lean = new Quaternionf().rotateAxis((8 + 16 * r.nextFloat()) * Mth.DEG_TO_RAD, r.nextFloat() - 0.49f, 0, r.nextFloat() - 0.5f);
+            int delay = Math.round(i * gap);
+            rise(Shape.SPIKE, rock(level, g, look), r.nextLong(), foot, lean, wide * (0.75f + 0.5f * r.nextFloat()), h, 0, delay, 3, stand, 14, 0.25f);
             // the ground it broke through
-            fling(level, foot, 2, 0.22f, null, 0.14f, groundStuff(level, g), r.nextLong(), i * gap);
+            fling(level, foot, 2, 0.22f, null, 0.14f, groundStuff(level, g), r.nextLong(), delay);
         }
     }
 
@@ -450,7 +455,7 @@ public final class SkillMatter {
         float u0 = r.nextFloat() * 0.4f, v0 = r.nextFloat() * 0.4f;
         // top, bottom, then the four sides
         face(out, pose, c[2], c[3], c[7], c[6], new Vec3(0, 1, 0), p.stuff.top, p.stuff.topTint, p.sx * 2, p.sz * 2, u0, v0, light);
-        face(out, pose, c[0], c[1], c[5], c[4], new Vec3(0, -1, 0), p.stuff.side, p.stuff.sideTint, p.sx * 2, p.sz * 2, u0, v0, light);
+        face(out, pose, c[0], c[1], c[5], c[4], new Vec3(0, -1, 0), p.stuff.bottom, p.stuff.bottomTint, p.sx * 2, p.sz * 2, u0, v0, light);
         face(out, pose, c[0], c[1], c[3], c[2], new Vec3(0, 0, -1), p.stuff.side, p.stuff.sideTint, p.sx * 2, p.sy * 2, u0, 0, light);
         face(out, pose, c[4], c[5], c[7], c[6], new Vec3(0, 0, 1), p.stuff.side, p.stuff.sideTint, p.sx * 2, p.sy * 2, v0, 0, light);
         face(out, pose, c[0], c[4], c[6], c[2], new Vec3(-1, 0, 0), p.stuff.side, p.stuff.sideTint, p.sz * 2, p.sy * 2, u0, 0, light);

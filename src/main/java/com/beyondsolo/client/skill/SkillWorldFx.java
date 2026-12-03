@@ -315,6 +315,8 @@ public final class SkillWorldFx {
             }
             case THUNDER -> {
                 Vec3 at = fx.target();
+                // the strike blows the ground open
+                SkillMatter.crater(level, at, Math.max(1.4f, p.size() * 0.7f), 6, 5, fx.seed);
                 FxParticles.flash(at.x, at.y + 0.6, at.z, 3f, c);
                 FxParticles.sparks(at.x, at.y + 0.2, at.z, 26, 0.6f, c, 0.05f);
                 FxParticles.shockwave(at.x, at.y, at.z, Math.max(2.5f, p.size() * 1.2f), 12, pale, 0.9f);
@@ -365,6 +367,9 @@ public final class SkillWorldFx {
                         }
                     }
                 }
+                // and tears lumps of the ground up with it
+                SkillMatter.debris(level, o, Mth.clamp(Math.round(4 + p.size() * 0.8f), 4, 12), 0.3f + p.size() * 0.03f, null,
+                        Math.min(0.3f, 0.14f + p.size() * 0.012f), fx.seed, 0, null);
                 SkillShake.hit(o, 0.2f, 14, SkillShake.BLAST);
             }
             case HEAL -> {
@@ -420,7 +425,23 @@ public final class SkillWorldFx {
                                 .alpha(0.55f).fade(0.08f, 0.3f).drag(0.9f).delay(wait);
                     }
                 }
-                if (p.duration() == 1) SkillShake.hit(o, 0.25f, 18, SkillShake.SLAM);
+                Vec3 side = new Vec3(-d.z, 0, d.x).normalize();
+                if (p.duration() == 1) {
+                    // spikes of the element bursting out of the ground one after another along the way
+                    RandomSource r = RandomSource.create(fx.seed);
+                    int m = Mth.clamp((int) (d.length() * 1.1), 4, 12);
+                    List<Vec3> feet = new ArrayList<>();
+                    for (int i = 0; i < m; i++) feet.add(o.add(d.scale((i + 1f) / m)).add(side.scale((r.nextDouble() - 0.5) * p.size() * 1.1)));
+                    SkillMatter.spikes(level, feet, 1.5f + p.size() * 0.15f, 0.5f + p.size() * 0.08f, 6f / m, 12, fx.look, fx.seed);
+                    SkillShake.hit(o, 0.25f, 18, SkillShake.SLAM);
+                } else if (p.duration() == 0) {
+                    // the wave tears the ground up as it passes: lumps of what the element makes of it, burning rock for fire
+                    Vec3 on = new Vec3(d.x, 0, d.z).normalize().scale(0.5).add(0, 0.7, 0);
+                    for (int i = 1; i <= 4; i++) SkillMatter.debris(level, o.add(d.scale(i / 4.0)), 2, 0.3f, on, 0.12f, fx.seed + i, Math.round(i * 1.5f), fx.look);
+                } else {
+                    // the cut splits the ground, which heaves up either side of it as it runs on
+                    SkillMatter.fault(level, o, to, 0.5f + p.size() * 0.25f, 6, fx.seed);
+                }
             }
             case FAN -> {
                 Vec3 d = fx.target().subtract(o).normalize();
@@ -436,10 +457,14 @@ public final class SkillWorldFx {
                     FxParticles.flash(at.x, at.y, at.z, 1.1f, c);
                     FxParticles.sparks(at.x, at.y, at.z, 12, 0.35f, c, 0.04f);
                     FxParticles.motesBurst(at.x, at.y, at.z, 8, 0.15f, c);
+                    // a heavy blow near the ground knocks lumps out of it
+                    BlockPos g = p.size() >= 2 ? SkillMatter.ground(level, at) : null;
+                    if (g != null && at.y - g.getY() - 1 < 1.6) SkillMatter.debris(level, at, 2 + Math.round(p.size() * 0.5f), 0.24f, null, 0.1f, fx.seed, 0, null);
                 }
             }
             case PILLAR -> {
                 if (p.duration() == 0) {
+                    SkillMatter.crater(level, fx.target(), 1.2f + p.size() * 0.4f, 6, 4, fx.seed);
                     FxParticles.flash(p.x(), p.y() + 1, p.z(), 3f, c);
                     FxParticles.sparks(p.x(), p.y() + 0.2, p.z(), 20, 0.5f, c, 0.05f);
                     FxParticles.shockwave(p.x(), p.y(), p.z(), p.size() * 1.6f, 12, pale, 0.9f);
@@ -466,10 +491,13 @@ public final class SkillWorldFx {
                 if (e != null) FxParticles.motes(e.getX(), e.getY() + e.getBbHeight() + 0.5, e.getZ(), 0.35, 8, c, -0.02f);
             }
             case CRACK -> {
+                // the ground breaks: slabs of it heave up round the blow and lumps of it are thrown out
+                SkillMatter.crater(level, fx.target(), p.size() * 0.8f, Mth.clamp(Math.round(3 + p.size() * 1.4f), 3, 14),
+                        Mth.clamp(Math.round(2 + p.size() * 0.8f), 2, 8), fx.seed);
                 BlockState ground = level.getBlockState(BlockPos.containing(p.x(), p.y() - 0.5, p.z()));
                 if (!ground.isAir()) {
                     ParticleOptions debris = new BlockParticleOption(ParticleTypes.BLOCK, ground);
-                    for (int i = 0; i < 24; i++) {
+                    for (int i = 0; i < 12; i++) {
                         double a = FxParticles.RANDOM.nextDouble() * Math.PI * 2;
                         double r = FxParticles.RANDOM.nextDouble() * p.size();
                         level.addParticle(debris, p.x() + Math.cos(a) * r, p.y() + 0.1, p.z() + Math.sin(a) * r, 0, 0.25 + FxParticles.RANDOM.nextDouble() * 0.3, 0);
@@ -569,10 +597,13 @@ public final class SkillWorldFx {
         FxParticles.groundGlow(at.x, at.y, at.z, size * 0.7f, 26, c, 0.3f);
         FxParticles.smokeRing(at.x, at.y, at.z, Math.round(16 * power), FxParticles.groundColor(level, at.x, at.y, at.z), 0.5f + size * 0.05f, 0.18f + size * 0.04f);
         FxParticles.sparks(at.x, at.y + 0.2, at.z, Math.round(12 * power), 0.45f, c, 0.05f);
+        // the ground itself: slabs of it heave up round the blow, lumps of it are thrown out
+        SkillMatter.crater(level, at, size * 0.85f, Mth.clamp(Math.round((4 + size * 1.5f) * Math.min(1, power)), 3, 16),
+                Mth.clamp(Math.round((3 + size) * power), 2, 10), RANDOM.nextLong());
         BlockState ground = level.getBlockState(BlockPos.containing(at.x, at.y - 0.5, at.z));
         if (!ground.isAir()) {
             ParticleOptions debris = new BlockParticleOption(ParticleTypes.BLOCK, ground);
-            for (int i = 0, n = Math.round(30 * power); i < n; i++) {
+            for (int i = 0, n = Math.round(14 * power); i < n; i++) {
                 double a = FxParticles.RANDOM.nextDouble() * Math.PI * 2;
                 double r = FxParticles.RANDOM.nextDouble() * size * 0.8;
                 level.addParticle(debris, at.x + Math.cos(a) * r, at.y + 0.1, at.z + Math.sin(a) * r, Math.cos(a) * 0.2, 0.35 + FxParticles.RANDOM.nextDouble() * 0.4, Math.sin(a) * 0.2);
@@ -584,12 +615,15 @@ public final class SkillWorldFx {
     private static void geyserBurst(ClientLevel level, SkillFxPayload p, int c, int pale) {
         double x = p.x(), y = p.y(), z = p.z();
         float h = p.size();
+        Skins.Look look = Skins.Look.of(p.element(), c);
         switch (p.duration()) {
             case 1 -> {
+                // a spire of the element breaking out of the ground
+                SkillMatter.spire(level, new Vec3(x, y, z), Math.max(1.5f, h * 0.75f), look, RANDOM.nextLong());
                 BlockState ground = level.getBlockState(BlockPos.containing(x, y - 0.5, z));
                 if (!ground.isAir()) {
                     ParticleOptions debris = new BlockParticleOption(ParticleTypes.BLOCK, ground);
-                    for (int i = 0; i < 30; i++) level.addParticle(debris, x + FxParticles.rnd(0.4), y + 0.2, z + FxParticles.rnd(0.4),
+                    for (int i = 0; i < 14; i++) level.addParticle(debris, x + FxParticles.rnd(0.4), y + 0.2, z + FxParticles.rnd(0.4),
                             FxParticles.rnd(0.12), 0.4 + FxParticles.RANDOM.nextDouble() * 0.4 * h / 3, FxParticles.rnd(0.12));
                 }
                 FxParticles.dust(level, x, y, z, 2f, 10, 0.4f);
@@ -618,6 +652,8 @@ public final class SkillWorldFx {
                 FxParticles.wisps(x, y + h * 0.4, z, 0.5, 10, c, 0.3f);
             }
             default -> {
+                // burning rock thrown up out of the ground with it
+                SkillMatter.debris(level, new Vec3(x, y, z), 3 + Math.round(h * 0.3f), 0.32f + h * 0.03f, new Vec3(0, 1.2, 0), 0.13f, RANDOM.nextLong(), 0, look);
                 for (int i = 0, n = FxParticles.count(16); i < n; i++) {
                     FxParticles.add(FxParticles.Tex.FLAME, x + FxParticles.rnd(0.35), y + 0.1, z + FxParticles.rnd(0.35), FxParticles.rnd(0.03), 0.15 + FxParticles.RANDOM.nextDouble() * 0.06 * h, FxParticles.rnd(0.03))
                             .life(FxParticles.rf(12, 20)).size(0.26f, 0.42f).color(0xFFD27A, mix(c, 0xB01800, 0.3f)).alpha(0.9f).fade(0.05f, 0.5f).drag(0.9f);
@@ -707,6 +743,7 @@ public final class SkillWorldFx {
                 case PILLAR -> {
                     float warn = p.duration() / 20f;
                     if (p.duration() > 0 && moment(age, warn)) {
+                        SkillMatter.crater(level, target, 1.2f + p.size() * 0.4f, 7, 4, fx.seed);
                         FxParticles.flash(target.x, target.y + 1, target.z, 2.6f, c);
                         FxParticles.rays(target.x, target.y + 1.2, target.z, 2.4f, c, 14);
                         FxParticles.sparks(target.x, target.y + 0.2, target.z, 16, 0.45f, c, 0.05f);
@@ -803,6 +840,11 @@ public final class SkillWorldFx {
                         FxParticles.dust(level, p.x() + Math.cos(a) * d, p.y(), p.z() + Math.sin(a) * d, 0.8f, 1, 0.35f);
                     }
                     SkillShake.hit(target, 0.05f, p.size() + 12, SkillShake.SLAM);
+                    // the ground keeps breaking up in new places while it shakes
+                    if (Math.floorMod((long) time, 7L) == Math.floorMod(fx.seed, 7L)) {
+                        double a = RANDOM.nextDouble() * Math.PI * 2, d = Math.sqrt(RANDOM.nextDouble()) * p.size() * 0.85;
+                        SkillMatter.crater(level, target.add(Math.cos(a) * d, 0, Math.sin(a) * d), 1.0f + p.size() * 0.06f, 4, 2, RANDOM.nextLong());
+                    }
                 }
                 case ELEMENT -> {
                     if (e != null && RANDOM.nextFloat() < 0.3f) {
@@ -1140,6 +1182,8 @@ public final class SkillWorldFx {
                     // over the ground, the ground scorched where it burned
                     SkinFx.blast(pose, buffers, camera, at, new Vec3(0, 1.0, 0), Vec3.ZERO, p.size() * 0.9f, age, life, 0.2f, fx.look, c, fx.seed,
                             self ? 0.6f : 1f);
+                    Solids.ringBurst(pose, buffers, Solids.crystal(fx.look, c), new Vec3(0, 0.3, 0), fx.seed, Mth.clamp(Math.round(8 + p.size() * 1.6f), 8, 24),
+                            p.size() * 0.85f, age, Math.min(life, 0.8f));
                 }
                 case METEOR -> {
                     Vec3 land = fx.target().subtract(at);
@@ -1162,9 +1206,9 @@ public final class SkillWorldFx {
                                 k2 -> k2, fx.look.light(c), 0, 0);
                         Skins.line(pose, buffers, camera, at, ModRenderTypes.energy(fx.look.skin()), tail, rock, 10, rr * 2.4f, k2 -> 0.15f + 0.85f * k2, 0.95f,
                                 k2 -> k2, fx.look.body(c), -time * 0.3f, 0.3f);
-                        Skins.sphere(pose, buffers, camera, at, ModRenderTypes.energy(fx.look.skin()), rock, rr, 8, 14, 1f, fx.look.body(c), time * 0.02f, 2,
-                                -time * 0.03f, 1, -0.3f);
-                        Skins.billboard(pose, buffers, camera, ModRenderTypes.energy(Skins.ORB), rock, rr * 1.3f, fx.look.light(c), 0.9f, time * 3);
+                        // a rock of the element, tumbling, its cracks burning
+                        Solids.boulder(pose, buffers, Solids.crystal(fx.look, c), rock, rr * 1.05f, fx.seed, time * 0.25f, 1);
+                        Skins.billboard(pose, buffers, camera, ModRenderTypes.energy(Skins.ORB), rock, rr * 1.5f, fx.look.light(c), 0.6f, time * 3);
                         Skins.billboard(pose, buffers, camera, ModRenderTypes.energy(Skins.FLARE), rock.add(dir.scale(rr * 0.5)), rr * 1.7f, 0xFFFFFF, 0.8f, time * 5);
                     } else {
                         float since = age - fall;
@@ -1179,7 +1223,9 @@ public final class SkillWorldFx {
                     boolean big = p.size() >= 3;
                     float a = hold * (self && !big ? 0.2f : 1f);
                     Vec3 centre = big ? cc : cc.add(0, 0.9, 0);
-                    SkinFx.barrier(pose, buffers, camera, at, centre, r, a, null, fx.look, c, time);
+                    // plates of the element's crystal lock together into it, the light between them a faint skin
+                    if (!(self && !big)) domePlates(pose, buffers, centre, p.size(), age, life, big, fx.look, c, fx.seed);
+                    SkinFx.barrier(pose, buffers, camera, at, centre, r, a * (self && !big ? 1f : 0.45f), null, fx.look, c, time);
                     // it goes up with a ripple of light over it
                     if (age < 0.3f) {
                         Skins.sphere(pose, buffers, camera, at, ModRenderTypes.energy(Skins.BEAM), centre, r * (1.0f + 0.08f * age / 0.3f), 10, 18,
@@ -1295,7 +1341,11 @@ public final class SkillWorldFx {
                             pose.translate(mid.x - fly.x * r * 0.7, mid.y, mid.z - fly.z * r * 0.7);
                             pose.mulPose(Axis.YP.rotationDegrees(yaw));
                             Skins.crescent(pose, buffers, ModRenderTypes.energy(Skins.WIND), r * 1.03f, r * 0.42f, -70, 70, glow, ga * 0.7f, 0, -time * 0.1f, 2);
-                            Skins.crescent(pose, buffers, ModRenderTypes.energy(Skins.BLADE), r, r * 0.26f, -64, 64, body, ga, 0, 0, 1);
+                            if (ghost == 0) {
+                                Solids.crescent(pose, buffers, Solids.blade(fx.look, c), r, r * 0.26f, 0.05f + r * 0.03f, -64, 64, kk -> seen);
+                            } else {
+                                Skins.crescent(pose, buffers, ModRenderTypes.energy(Skins.BLADE), r, r * 0.26f, -64, 64, body, ga, 0, 0, 1);
+                            }
                             pose.popPose();
                         }
                         break;
@@ -1311,26 +1361,10 @@ public final class SkillWorldFx {
                     float half = p.size() * 0.8f;
                     if (p.duration() == 1) {
                         // spikes (rock, thorns, ice) bursting out of the ground one after another along the way
-                        RandomSource r = RandomSource.create(fx.seed);
-                        int n = 11;
-                        float sink = SkinFx.fadeOut(age, life - 0.3f, 0.3f);
+                        // the spikes themselves are the ground's, torn out of it (SkillMatter): here the split they burst along
                         List<Vec3> line = new ArrayList<>();
                         for (int i = 0; i <= 8; i++) line.add(a.lerp(b, i / 8f).add(0, 0.04, 0));
                         SkinFx.fault(pose, buffers, line, k, 0.35f + half * 0.2f, fade, 0.25f, fx.look, c, time);
-                        for (int i = 0; i < n; i++) {
-                            float along = (i + 1f) / n;
-                            Vec3 foot = a.lerp(b, along).add(side.scale((r.nextDouble() - 0.5) * 2 * half * 0.7));
-                            float tall = 1.2f + r.nextFloat() * 1.2f;
-                            float thick = 0.26f + 0.14f * r.nextFloat();
-                            Vec3 lean = new Vec3((r.nextDouble() - 0.5) * 0.7, 1, (r.nextDouble() - 0.5) * 0.7).normalize();
-                            float rise = SkinFx.easeOut((age - along * 0.3f) / 0.09f);
-                            if (rise <= 0) continue;
-                            Vec3 tip = foot.add(lean.scale(tall * rise * sink));
-                            Skins.tube(pose, buffers, camera, at, ModRenderTypes.energy(Skins.PLASMA), foot.add(0, -0.25, 0), tip, 6, 3,
-                                    k2 -> thick * (1 - k2 * 0.92f), Skins.FLAT, Math.min(1, fade * 2), body, i * 0.17f, 1, 0.1f, i * 0.3f, 0.4f, -0.5f);
-                            Skins.line(pose, buffers, camera, at, ModRenderTypes.energy(Skins.BEAM), foot, tip, 3, thick * 0.6f, k2 -> 1 - k2 * 0.8f,
-                                    fade * 0.6f, Skins.FLAT, glow, 0, 0);
-                        }
                     } else if (p.duration() == 0) {
                         // a wall of the element rolling forward over the ground, the ground burning behind it
                         int m = 8;
@@ -1404,7 +1438,14 @@ public final class SkillWorldFx {
                         float head = spin + i * 120;
                         float r = p.size() * (0.8f + 0.1f * i);
                         Skins.crescent(pose, buffers, ModRenderTypes.lightTexture(ARC), r * 1.03f, r * 0.42f, head - 200, head, fx.look.light(c), a * 0.35f, 1.2f, 0, 1);
-                        Skins.crescent(pose, buffers, ModRenderTypes.energy(Skins.BLADE), r, r * 0.22f, head - 170, head, fx.look.body(c), a, 0.8f, 0, 1);
+                        if (self) {
+                            Skins.crescent(pose, buffers, ModRenderTypes.energy(Skins.BLADE), r, r * 0.22f, head - 170, head, fx.look.body(c), a, 0.8f, 0, 1);
+                        } else {
+                            // a solid edge, its tail breaking up behind it
+                            float whole = a;
+                            Solids.crescent(pose, buffers, Solids.blade(fx.look, c), r, r * 0.22f, 0.05f + r * 0.03f, head - 170, head,
+                                    kk -> whole * Math.min(1, 0.2f + kk * 1.6f));
+                        }
                         pose.popPose();
                     }
                 }
@@ -1438,8 +1479,10 @@ public final class SkillWorldFx {
                         }
                         since = age - flight;
                     }
-                    // where the blow lands: a burst of the element, no ring of light
+                    // where the blow lands: a burst of the element, no ring of light, and shards of it flying
                     SkinFx.blast(pose, buffers, camera, at, cc, null, p.size() * 0.75f, since, life, 0.6f, fx.look, c, fx.seed, 1f);
+                    Solids.burst(pose, buffers, Solids.crystal(fx.look, c), cc, null, fx.seed, Mth.clamp(Math.round(4 + p.size() * 2), 4, 12),
+                            0.25f + p.size() * 0.22f, since, Math.min(0.6f, life));
                 }
                 case VORTEX -> {
                     Vec3 cc = fx.target().subtract(at);
@@ -1464,6 +1507,13 @@ public final class SkillWorldFx {
                         // a thread of light already marks where it will come down
                         Skins.line(pose, buffers, camera, at, ModRenderTypes.energy(Skins.BEAM), cc, cc.add(0, 16, 0), 8, 0.12f + 0.18f * k, Skins.FLAT,
                                 0.5f * k, k2 -> 1 - k2 * 0.8f, glow, -time * 0.3f, 0.3f);
+                        // and the lance itself plunges out of the sky to land on the moment
+                        float drop = Math.min(0.16f, warn);
+                        if (age > warn - drop) {
+                            float d = (age - (warn - drop)) / drop;
+                            Vec3 tip = cc.add(0, 18 * (1 - d * d) - 0.6f * d, 0);
+                            Solids.spear(pose, buffers, Solids.blade(fx.look, c), tip.add(0, 2.6f + p.size() * 0.5f, 0), tip, 0.5f + p.size() * 0.12f, 0.6f, 1);
+                        }
                     } else {
                         float since = age - warn;
                         float k = Mth.clamp(since / 0.7f, 0, 1);
@@ -1480,6 +1530,14 @@ public final class SkillWorldFx {
                             pose.popPose();
                         }
                         SkinFx.blast(pose, buffers, camera, at, cc.add(0, 0.4, 0), cc, p.size() * 0.9f, since, life - warn, 0.6f, fx.look, c, fx.seed, 1f);
+                        Solids.burst(pose, buffers, Solids.crystal(fx.look, c), cc.add(0, 0.3, 0), new Vec3(0, 0.6, 0), fx.seed, 10, 0.4f + p.size() * 0.18f,
+                                since, 0.7f);
+                        if (p.duration() > 0) {
+                            // the lance stands where it struck, then burns away
+                            Vec3 tip = cc.add(0, -0.6, 0);
+                            Solids.spear(pose, buffers, Solids.blade(fx.look, c), tip.add(0, 2.6f + p.size() * 0.5f, 0), tip, 0.5f + p.size() * 0.12f, 0.6f,
+                                    1 - Mth.clamp((since - 0.3f) / 0.35f, 0, 1));
+                        }
                     }
                 }
                 case BLOSSOM -> {
@@ -1500,11 +1558,16 @@ public final class SkillWorldFx {
                     boolean small = p.size() < 3;
                     Vec3 cc = small && e != null ? Vec3.ZERO : fx.target().subtract(at);
                     float grow = SkinFx.easeOut(age / 0.25f);
-                    int body = fx.look.body(c), glow = fx.look.light(c);
+                    int glow = fx.look.light(c);
                     if (small) Skins.ring(pose, buffers, ModRenderTypes.energy(Skins.BEAM), cc.add(0, 0.05, 0), p.size() * 1.05f * grow, 0.16f, glow, hold * 0.8f,
                             time * 0.02f, 3);
                     RandomSource r = RandomSource.create(fx.seed);
                     int n = small ? 6 : 16;
+                    boolean vines = fx.look == Skins.Look.NATURE;
+                    // solid while it holds, burning away when it lets go
+                    float whole = Mth.clamp((life - age) / 0.5f, 0, 1);
+                    Solids.Mat mat = vines ? new Solids.Mat(Solids.BARK, false, mix(c, 0x3A2E14, 0.6f))
+                            : fx.look.dark() ? new Solids.Mat(Solids.METAL, false, mix(c, 0x0C0A14, 0.75f)) : Solids.metal(c);
                     for (int i = 0; i < n; i++) {
                         double ang = i * Math.PI * 2 / n + (small ? 0 : r.nextDouble());
                         double rad = small ? p.size() * 0.85 : p.size() * (0.25 + 0.7 * r.nextDouble());
@@ -1517,16 +1580,21 @@ public final class SkillWorldFx {
                         Vec3 bend = foot.lerp(tip, 0.5).add(out2.scale(small ? 0.35 : 0.12)).add(0, small ? 0.35 : 0.1, 0);
                         int m = 8;
                         Vec3[] pts = new Vec3[m + 1];
-                        float[] w = new float[m + 1], core = new float[m + 1], al = new float[m + 1];
+                        float[] w = new float[m + 1], al = new float[m + 1];
                         for (int j = 0; j <= m; j++) {
                             float k = j / (float) m;
                             pts[j] = StarBeasts.bezier(foot, bend, tip, k);
                             w[j] = (small ? 0.22f : 0.3f) * (1 - 0.7f * k);
-                            core[j] = w[j] * 0.35f;
                             al[j] = hold * (small ? 1f : 0.85f);
                         }
-                        Skins.ribbon(pose, buffers, camera, at, ModRenderTypes.energy(fx.look.skin()), pts, w, al, body, -time * 0.1f + i, 0.8f);
-                        Skins.ribbon(pose, buffers, camera, at, ModRenderTypes.energy(Skins.BEAM), pts, core, al, glow, -time * 0.2f, 0.8f);
+                        if (vines) bramble(pose, buffers, mat, pts, small ? 0.09f : 0.12f, out2, i, whole);
+                        else chain(pose, buffers, mat, pts, small ? 0.22f : 0.3f, whole);
+                        // the light it holds with, faint round the solid
+                        for (int j = 0; j <= m; j++) {
+                            w[j] *= 1.4f;
+                            al[j] *= 0.4f;
+                        }
+                        Skins.ribbon(pose, buffers, camera, at, ModRenderTypes.energy(Skins.BEAM), pts, w, al, glow, -time * 0.2f, 0.8f);
                     }
                 }
                 case RAIN -> {
@@ -1597,15 +1665,20 @@ public final class SkillWorldFx {
                         disc(pose, buffers, RING, 0.06f, p.size() * (1.6f - 0.8f * k), time * 6, c, 0.3f + 0.7f * k);
                         disc(pose, buffers, SIGIL, 0.05f, p.size() * 0.7f * k, -time * 4, light, 0.8f * k);
                         pose.popPose();
-                        // a sword of light coming down point first, a streak of its fall above it
-                        SkinFx.sword(pose, buffers, camera, at, cc.add(0, h, 0), len, wide, across, 0.5f + 0.5f * k, fx.look, c, time);
+                        // a sword of the element coming down point first, a streak of its fall above it
+                        Solids.sword(pose, buffers, Solids.blade(fx.look, c), Solids.metal(c), cc.add(0, h, 0), new Vec3(0, 1, 0), across, len, wide, 1);
+                        SkinFx.sword(pose, buffers, camera, at, cc.add(0, h, 0), len, wide, across, 0.3f + 0.2f * k, fx.look, c, time);
                         Skins.line(pose, buffers, camera, at, ModRenderTypes.energy(Skins.BEAM), cc.add(0, h + len, 0), cc.add(0, h + len + 7, 0), 6,
                                 wide * 0.8f, k2 -> 1 - k2, 0.6f * k, k2 -> 1 - k2, fx.look.light(c), -time * 0.4f, 0.3f);
                     } else {
                         float since = age - fall;
                         float k = Mth.clamp(since / 0.9f, 0, 1);
-                        // the blade stands in the ground and fades; the blow splits the ground round it
-                        SkinFx.sword(pose, buffers, camera, at, cc.add(0, -0.4, 0), len, wide * (1 - 0.3f * k), across, 1 - k, fx.look, c, time);
+                        // the blade stands in the ground and burns away; the blow splits the ground round it
+                        Solids.sword(pose, buffers, Solids.blade(fx.look, c), Solids.metal(c), cc.add(0, -0.4, 0), new Vec3(0, 1, 0), across, len, wide,
+                                1 - k * k);
+                        SkinFx.sword(pose, buffers, camera, at, cc.add(0, -0.4, 0), len, wide * (1 - 0.3f * k), across, 0.4f * (1 - k), fx.look, c, time);
+                        Solids.burst(pose, buffers, Solids.crystal(fx.look, c), cc.add(0, 0.4, 0), new Vec3(0, 0.7, 0), fx.seed, 12, 0.5f + p.size() * 0.15f,
+                                since, 0.8f);
                         SkinFx.blast(pose, buffers, camera, at, cc.add(0, 0.5, 0), cc, p.size() * 0.9f, since, life - fall, 0.5f, fx.look, c, fx.seed, 1f);
                         SkinFx.cracks(pose, buffers, camera, at, cc, fx.seed, p.size() * 1.3f, 8, SkinFx.easeOut(since / 0.15f), 1 - k, 0.4f * (1 - k),
                                 fx.look, c, time);
@@ -1726,6 +1799,7 @@ public final class SkillWorldFx {
                     Skins.lightning(pose, buffers, camera, at, sky, cc, fx.seed + (long) (time / 2), 0.5f + p.size() * 0.06f, c, flick * 1.1f, 0.16f, 0.35f);
                     SkinFx.blast(pose, buffers, camera, at, cc.add(0, 0.5, 0), cc, p.size() * 0.7f, age, life, 0.7f, fx.look, c, fx.seed, 1f);
                     SkinFx.cracks(pose, buffers, camera, at, cc, fx.seed, p.size() * 0.9f, 6, SkinFx.easeOut(age / 0.08f), fade, 0.2f, fx.look, c, time);
+                    Solids.burst(pose, buffers, Solids.crystal(fx.look, c), cc.add(0, 0.2, 0), new Vec3(0, 0.8, 0), fx.seed, 8, 0.5f + p.size() * 0.15f, age, 0.55f);
                 }
                 case SHIELD -> {
                     float yaw = e != null ? e.getViewYRot(partial) : fx.yaw;
@@ -1738,6 +1812,7 @@ public final class SkillWorldFx {
                     Vec3 fwd = Vec3.directionFromRotation(0, yaw);
                     Vec3 front = fwd.scale(bash ? 0.95 + 1.1 * out : 0.95).add(0, 1.0, 0);
                     int glow = fx.look.light(c);
+                    if (!self) shieldPlates(pose, buffers, front, fwd, p.size(), bash ? 0.35f + 0.4f * out : pop, up, bash, fx.look, c, fx.seed);
                     if (bash) {
                         // a bash is a blow, not a barrier: the air in front of the shield is shoved forward, no rings
                         Skins.cap(pose, buffers, camera, at, ModRenderTypes.energy(Skins.WIND), front, fwd, p.size() * (0.35f + 0.6f * out), 55, up * 0.8f, glow,
@@ -1895,6 +1970,7 @@ public final class SkillWorldFx {
                 case GEYSER -> {
                     Vec3 cc = fx.target().subtract(at);
                     SkinFx.geyser(pose, buffers, camera, at, cc, p.size(), 0.28f + p.size() * 0.07f, age, life, fx.look, c, fx.seed, time);
+                    geyserSolids(pose, buffers, cc, p.size(), age, life, p.duration(), fx.look, c, fx.seed, time);
                 }
                 case QUAKE -> {
                     Vec3 cc = fx.target().subtract(at);
@@ -2100,7 +2176,7 @@ public final class SkillWorldFx {
                         Skins.line(pose, buffers, camera, at, ModRenderTypes.energy(fx.look.skin()), from.add(dir.scale(Math.max(0, flown - 5 * scale))), head, 8,
                                 0.34f * scale, k2 -> 0.2f + 0.8f * k2, 0.8f, k2 -> k2, fx.look.body(c), -time * 0.3f, 0.5f);
                         streak(pose, buffers, camera, at, from.add(dir.scale(Math.max(0, flown - 3 * scale))), head, 0.1f * scale, fx.look.light(c), 0.6f);
-                        arrow(pose, buffers, camera, at, head, dir, scale, c, 1f);
+                        arrow(pose, buffers, camera, at, head, dir, scale, c, 1f, fx.look);
                         break;
                     }
                     float since = age - flight;
@@ -2115,7 +2191,7 @@ public final class SkillWorldFx {
                     float shake = since < 0.5f ? 0.1f * (1 - since / 0.5f) * Mth.sin(since * 70) : 0;
                     Vec3 d2 = lean.add(new Vec3(-lean.z, 0, lean.x).scale(shake)).normalize();
                     float a = Mth.clamp((stuck + 0.3f - since) / 0.3f, 0, 1);
-                    arrow(pose, buffers, camera, at, to.add(d2.scale(0.14 * scale)), d2, scale, c, a);
+                    arrow(pose, buffers, camera, at, to.add(d2.scale(0.14 * scale)), d2, scale, c, a, fx.look);
                     if (since < 0.4f) {
                         pose.pushPose();
                         pose.translate(to.x, to.y, to.z);
@@ -2148,14 +2224,14 @@ public final class SkillWorldFx {
                             Skins.tube(pose, buffers, camera, base, ModRenderTypes.energy(fx.look.skin()), head, tail, 10, 4, kk -> 0.3f * scale * (1 - 0.6f * kk),
                                     kk -> 1 - kk, 0.9f, fx.look.body(c), time * 0.02f, 1, 0, -time * 0.05f, 0.2f, 0.4f);
                             streak(pose, buffers, camera, base, tail, head, 0.18f * scale, 0xFFFFFF, 0.9f);
-                            arrow(pose, buffers, camera, base, head, dir, scale * 1.4f, c, 1f);
+                            arrow(pose, buffers, camera, base, head, dir, scale * 1.4f, c, 1f, fx.look);
                         }
                     } else {
                         float since = age - fall;
                         float k = Mth.clamp(since / 0.9f, 0, 1);
                         float a = 1 - k;
                         // the arrow stands in the ground in the light it came down in, and the ground goes up round it
-                        arrow(pose, buffers, camera, base, dir.scale(0.2 * scale), dir, scale * 1.4f, c, Mth.clamp(a * 1.6f, 0, 1));
+                        arrow(pose, buffers, camera, base, dir.scale(0.2 * scale), dir, scale * 1.4f, c, Mth.clamp(a * 1.6f, 0, 1), fx.look);
                         SkinFx.column(pose, buffers, camera, base, Vec3.ZERO, 30, 0.45f * scale * (1 - k), a * 0.8f, fx.look, c, time);
                         SkinFx.blast(pose, buffers, camera, base, new Vec3(0, 0.5, 0), Vec3.ZERO, scale * 1.5f, since, life - fall, 0.5f, fx.look, c, fx.seed, 1f);
                     }
@@ -2185,7 +2261,7 @@ public final class SkillWorldFx {
                             streak(pose, buffers, camera, at, next, last, 0.16f * p.size() * (1 - i / 7f), c, 0.6f * (1 - i / 7f));
                             last = next;
                         }
-                        arrow(pose, buffers, camera, at, head, dir, 0.75f * p.size(), c, 1f);
+                        arrow(pose, buffers, camera, at, head, dir, 0.75f * p.size(), c, 1f, fx.look);
                     } else {
                         float k = Mth.clamp((age - flight) / 0.25f, 0, 1);
                         dotTex(pose, buffers, camera, BURST, (float) to.x, (float) to.y, (float) to.z, (0.3f + 0.7f * k) * p.size(), light, (1 - k) * 1.1f, fx.seed % 360);
@@ -2223,7 +2299,7 @@ public final class SkillWorldFx {
                     if (age < flight + 0.1f) {
                         float a = age < flight ? 1 : 1 - (age - flight) / 0.1f;
                         streak(pose, buffers, camera, at, from.add(dir.scale(Math.max(0, dist * k - 6))), head, 0.3f, c, a * 0.8f);
-                        arrow(pose, buffers, camera, at, head, dir, 1.2f, c, a);
+                        arrow(pose, buffers, camera, at, head, dir, 1.2f, c, a, fx.look);
                     }
                     // the wind it drags along: rings that open one after another down the line, and a wake between them
                     streak(pose, buffers, camera, at, from, head, p.size() * 1.1f, c, fade * 0.2f);
@@ -2281,7 +2357,7 @@ public final class SkillWorldFx {
                         float ang = u * Math.min(1.25f, 0.2f * n);
                         Vec3 dir = side.scale(Mth.sin(ang)).add(0, Mth.cos(ang), 0).add(fwd.scale(-0.12)).normalize();
                         float bob = 0.05f * Mth.sin(time * 0.14f + i * 1.7f);
-                        arrow(pose, buffers, camera, at, hub.add(dir.scale(1.45 + bob)), dir, 0.8f, c, seen);
+                        arrow(pose, buffers, camera, at, hub.add(dir.scale(1.45 + bob)), dir, 0.8f, c, seen, fx.look);
                     }
                     dot(pose, buffers, camera, (float) hub.x, (float) hub.y + 0.5f, (float) hub.z, 0.9f, c, seen * 0.2f);
                 }
@@ -2819,7 +2895,10 @@ public final class SkillWorldFx {
         // a soft wake of light behind the blade, then the blade itself
         float band = Mth.clamp(0.2f + 0.45f / r, 0.24f, 0.36f);
         Skins.crescent(pose, buffers, ModRenderTypes.lightTexture(ARC), r * 1.03f, r * band * 1.5f, aTail, aHead, light, a * 0.3f, 1.3f, 0, 1);
-        Skins.crescent(pose, buffers, ModRenderTypes.energy(Skins.BLADE), r, r * band, aTail, aHead, body, a, 0.6f, 0, 1);
+        // the blade: the element hardened into an edge, burning away from its tail once the cut is made (thinner
+        // through the wielder's own eyes, so it does not hide what it cuts)
+        Solids.crescent(pose, buffers, Solids.blade(look, c), r, r * band * (strength < 1 ? 0.6f : 1f), 0.06f + r * 0.035f, aTail, aHead,
+                kk -> Mth.clamp(1 - gone * (1.6f - 0.6f * kk), 0, 1));
         switch (look) {
             case FIRE, WATER, AIR -> Skins.crescent(pose, buffers, ModRenderTypes.energy(look.skin()), r * 0.985f, r * band * 1.15f, aTail, aHead,
                     body, a * 0.55f, 1.2f, -time * 0.06f, 1.4f);
@@ -2846,6 +2925,138 @@ public final class SkillWorldFx {
             Vector3f tip = pose.last().pose().transformPosition(Mth.sin(rad) * r, 0, Mth.cos(rad) * r, new Vector3f());
             Skins.billboard(new PoseStack(), buffers, camera, ModRenderTypes.energy(Skins.FLARE), new Vec3(tip.x(), tip.y(), tip.z()),
                     0.3f + 0.1f * r, light, strength * (1 - k * 0.5f), 45 * k);
+        }
+    }
+
+    /**
+     * A barrier of hexagonal plates of the element's crystal round {@code centre}, {@code r} big: they fly in from further
+     * out and lock into place ring by ring from the ground up, hold, and burn away when it falls. A big one stands on
+     * the ground as a dome; a small one is a ball round the body. Plates let the light through.
+     */
+    private static void domePlates(PoseStack pose, MultiBufferSource buffers, Vec3 centre, float r, float age, float life, boolean big, Skins.Look look,
+                                   int c, long seed) {
+        float whole = Mth.clamp((life - age) / 0.5f, 0, 1);
+        if (whole <= 0.01f || r <= 0.3f) return;
+        Solids.Mat glass = new Solids.Mat(Solids.CRYSTAL, true, look.dark() ? mix(c, 0x0A0614, 0.7f) : mix(c, 0xFFFFFF, 0.3f));
+        float spacing = Mth.clamp(r * 0.32f, 0.55f, 1.25f);
+        float lo = big ? 4 : -60, hi = 90;
+        int rings = Math.max(2, Math.round((hi - lo) * Mth.DEG_TO_RAD * r / spacing));
+        RandomSource rnd = RandomSource.create(seed);
+        for (int i = 0; i <= rings; i++) {
+            float el = Mth.lerp(i / (float) rings, lo, hi) * Mth.DEG_TO_RAD;
+            int n = i == rings ? 1 : Math.max(1, Math.round(Mth.TWO_PI * r * Mth.cos(el) / spacing));
+            // the lower rings lock in first
+            float k = SkinFx.easeOut((age - 0.04f - 0.28f * i / rings) / 0.14f);
+            for (int j = 0; j < n; j++) {
+                float spin = rnd.nextFloat() * Mth.TWO_PI;
+                if (k <= 0) continue;
+                float az = Mth.TWO_PI * (j + (i % 2) * 0.5f) / n;
+                Vec3 normal = new Vec3(Mth.cos(el) * Mth.cos(az), Mth.sin(el), Mth.cos(el) * Mth.sin(az));
+                Vec3 at = centre.add(normal.scale(r * (1 + 0.5f * (1 - k))));
+                Solids.plate(pose, buffers, glass, at, normal, spacing * 0.56f * (0.5f + 0.5f * k), 0.05f + r * 0.008f, spin, whole);
+            }
+        }
+    }
+
+    /**
+     * A shield of hexagonal plates held out at {@code front}, facing {@code fwd}: a big plate and a ring of smaller ones
+     * curving back round it, of the element's crystal. A bash is one solid plate shoved forward.
+     */
+    private static void shieldPlates(PoseStack pose, MultiBufferSource buffers, Vec3 front, Vec3 fwd, float size, float grow, float up, boolean bash,
+                                     Skins.Look look, int c, long seed) {
+        if (up <= 0.01f || grow <= 0.01f) return;
+        float whole = Math.min(1, up * 1.5f);
+        if (bash) {
+            Solids.plate(pose, buffers, Solids.crystal(look, c), front.add(fwd.scale(0.05)), fwd, size * grow * 0.75f, 0.12f, seed % 6, whole);
+            return;
+        }
+        Solids.Mat glass = new Solids.Mat(Solids.CRYSTAL, true, look.dark() ? mix(c, 0x0A0614, 0.7f) : mix(c, 0xFFFFFF, 0.3f));
+        float r = size * grow;
+        Vec3 sx = fwd.cross(new Vec3(0, 1, 0));
+        sx = sx.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : sx.normalize();
+        Vec3 sy = sx.cross(fwd).normalize();
+        Solids.plate(pose, buffers, glass, front, fwd, r * 0.42f, 0.07f, 0, whole);
+        for (int i = 0; i < 6; i++) {
+            double th = Math.PI / 6 + i * Math.PI / 3;
+            Vec3 off = sx.scale(Math.cos(th)).add(sy.scale(Math.sin(th)));
+            // the outer plates curve back, so the shield is a shallow bowl
+            Vec3 at = front.add(off.scale(r * 0.66f)).subtract(fwd.scale(r * 0.12f));
+            Solids.plate(pose, buffers, glass, at, fwd.add(off.scale(0.35)).normalize(), r * 0.3f, 0.06f, 0, whole);
+        }
+    }
+
+    /**
+     * What a fountain throws up, solid: molten rock or black crystal flung out of a fire or soul geyser (duration 0, 4),
+     * spikes of crystal light (2), a column of water (3). The ground's own (1) is torn out of it ({@link SkillMatter}).
+     */
+    private static void geyserSolids(PoseStack pose, MultiBufferSource buffers, Vec3 base, float h, float age, float life, int kind, Skins.Look look,
+                                     int c, long seed, float time) {
+        switch (kind) {
+            case 0, 4 -> Solids.burst(pose, buffers, Solids.crystal(look, c), base.add(0, 0.3, 0), new Vec3(0, 2.2, 0), seed, 6 + Math.round(h),
+                    0.35f + h * 0.12f, age, life * 0.9f);
+            case 2 -> {
+                RandomSource r = RandomSource.create(seed);
+                float up = SkinFx.easeOut(age / 0.12f) * (1 - 0.6f * Mth.clamp((age - life * 0.6f) / (life * 0.4f), 0, 1));
+                float whole = SkinFx.fadeOut(age, life * 0.5f, life * 0.5f);
+                Solids.Mat mat = Solids.crystal(look, c);
+                for (int i = 0; i < 6; i++) {
+                    double ang = r.nextDouble() * Math.PI * 2;
+                    float off = i == 0 ? 0 : 0.25f + 0.35f * r.nextFloat();
+                    Vec3 foot = base.add(Math.cos(ang) * off, -0.2, Math.sin(ang) * off);
+                    Vec3 lean = new Vec3(Math.cos(ang) * (i == 0 ? 0 : 0.45), 1, Math.sin(ang) * (i == 0 ? 0 : 0.45)).normalize();
+                    float tall = h * (i == 0 ? 0.8f : 0.35f + 0.3f * r.nextFloat());
+                    Solids.spike(pose, buffers, mat, foot, foot.add(lean.scale(Math.max(0.05f, tall * up))), (i == 0 ? 0.5f : 0.3f) + h * 0.04f, 5, i,
+                            whole);
+                }
+            }
+            case 3 -> {
+                float up = SkinFx.easeOut(age / 0.18f) * (1 - 0.6f * Mth.clamp((age - life * 0.45f) / (life * 0.55f), 0, 1));
+                float top = Math.max(0.1f, h * up);
+                float w = 0.3f + h * 0.06f;
+                float whole = SkinFx.fadeOut(age, life * 0.6f, life * 0.4f);
+                Solids.Mat water = Solids.crystal(Skins.Look.WATER, c);
+                Solids.sweep(pose, buffers, water, new Vec3[]{base.add(0, -0.2, 0), base.add(0, top * 0.5f, 0), base.add(0, top, 0)},
+                        new float[]{w * 1.1f, w * 0.8f, w}, 10, 0.5f, time * 0.03f, 2, 0.5f, new float[]{whole, whole, whole});
+                Solids.burst(pose, buffers, water, base.add(0, top, 0), new Vec3(0, 1.4, 0), seed, 8, 0.4f + h * 0.1f, age, life);
+            }
+            default -> {}
+        }
+    }
+
+    /** A chain of links through {@code pts}, each {@code pitch} on from the last and turned a quarter from it. */
+    private static void chain(PoseStack pose, MultiBufferSource buffers, Solids.Mat mat, Vec3[] pts, float pitch, float whole) {
+        double run = 0, next = 0;
+        for (int i = 0; i < pts.length - 1; i++) {
+            Vec3 a = pts[i], b = pts[i + 1];
+            double seg = a.distanceTo(b);
+            if (seg < 1.0e-6) continue;
+            Vec3 along = b.subtract(a).scale(1 / seg);
+            while (next <= run + seg) {
+                int link = (int) Math.round(next / pitch);
+                Vec3 at = a.add(along.scale(next - run));
+                Solids.link(pose, buffers, mat, at, along, pitch * 1.55f, pitch * 0.8f, pitch * 0.24f, (link & 1) == 0 ? 0 : Mth.HALF_PI, whole);
+                next += pitch;
+            }
+            run += seg;
+        }
+    }
+
+    /** A bramble along {@code pts}: a woody stem thinning to its tip, thorns standing off it. */
+    private static void bramble(PoseStack pose, MultiBufferSource buffers, Solids.Mat mat, Vec3[] pts, float thick, Vec3 outward, int seed, float whole) {
+        int m = pts.length;
+        float[] w = new float[m], a = new float[m];
+        for (int j = 0; j < m; j++) {
+            w[j] = thick * (1 - 0.8f * j / (m - 1f));
+            a[j] = whole;
+        }
+        Solids.sweep(pose, buffers, mat, pts, w, 6, 0.1f, seed, 1, 1.5f, a);
+        RandomSource r = RandomSource.create(seed * 17L + 3);
+        for (int j = 1; j < m - 1; j += 2) {
+            Vec3 along = pts[j + 1].subtract(pts[j - 1]);
+            Vec3 off = along.cross(new Vec3(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5)).add(outward.scale(0.3));
+            if (off.lengthSqr() < 1.0e-6) continue;
+            off = off.normalize();
+            Solids.spike(pose, buffers, mat, pts[j], pts[j].add(off.scale(thick * 1.9f)).add(along.normalize().scale(thick * 0.6f)), thick * 0.9f, 4, j, whole);
         }
     }
 
@@ -2903,6 +3114,11 @@ public final class SkillWorldFx {
         Skins.billboard(pose, buffers, camera, ModRenderTypes.energy(Skins.FLARE), from, size * 1.6f * pulse, light, hold, time * 6);
         dot(pose, buffers, camera, (float) from.x, (float) from.y, (float) from.z, size * 1.4f, c, hold * 0.7f);
         if (grow >= 1) {
+            if (hold > 0.5f) {
+                // what it burns through flies off in shards, a fresh burst every few ticks
+                long wave = (long) (age / 0.3f);
+                Solids.burst(pose, buffers, Solids.crystal(look, c), end, null, fx.seed * 31 + wave, 4, 0.35f + size, age - wave * 0.3f, 0.3f);
+            }
             Skins.spikes(pose, buffers, camera, end, fx.seed + (long) (time / 2), 9, 0.9f + size * 2.4f, 0.2f + size * 0.3f, light, hold);
             Skins.billboard(pose, buffers, camera, ModRenderTypes.energy(Skins.FLARE), end, 0.6f + size * 1.6f * pulse, light, hold, -time * 9);
             dot(pose, buffers, camera, (float) end.x, (float) end.y, (float) end.z, 0.8f + size * 2.2f, c, hold * 0.6f);
@@ -2917,6 +3133,8 @@ public final class SkillWorldFx {
         if (radius <= 0.01f || alpha <= 0.01f) return;
         Skins.Look look = fx.look;
         dot(pose, buffers, camera, (float) at.x, (float) at.y, (float) at.z, radius * 2.6f, c, alpha * 0.45f);
+        // a heart of the element made solid, turning, in its churning shell
+        Solids.ball(pose, buffers, Solids.crystal(look, c), at, radius * 0.72f, time * 0.02f, alpha);
         Skins.sphere(pose, buffers, camera, origin, ModRenderTypes.energy(look.skin()), at, radius, 10, 16, alpha, look.body(c),
                 time * 0.006f, 2, -time * 0.009f, 1, 0.7f);
         Skins.billboard(pose, buffers, camera, ModRenderTypes.energy(Skins.ORB), at, radius * 1.02f, look.light(c), alpha * (look.dark() ? 0.6f : 0.9f), time * 2.5f);
@@ -2948,6 +3166,8 @@ public final class SkillWorldFx {
         if (k < 1) {
             dot(pose, buffers, camera, (float) at.x, (float) at.y, (float) at.z, size * (1.2f + 1.4f * o) * shell, c, alpha * (1 - k) * 0.7f);
         }
+        // shards of it knocked off by the blow
+        Solids.burst(pose, buffers, Solids.crystal(look, c), at, null, fx.seed, 5, size * 0.55f, since, 0.5f);
     }
 
     /**
@@ -3071,9 +3291,16 @@ public final class SkillWorldFx {
         return fx.origin.add(-look.z * 0.3, e.getEyeHeight() - 0.25, look.x * 0.3);
     }
 
-    /** An arrow of light with its head at {@code head}, flying along {@code dir}: shaft, barbs and feathers. */
-    private static void arrow(PoseStack pose, MultiBufferSource buffers, Camera camera, Vec3 origin, Vec3 head, Vec3 dir, float scale, int rgb, float alpha) {
+    /**
+     * An arrow of the element with its head at {@code head}, flying along {@code dir}: a solid shaft, head and vanes in a
+     * glow of its light. A faint one (fading, or seen faintly) is light alone: shaft, barbs and feathers of it.
+     */
+    private static void arrow(PoseStack pose, MultiBufferSource buffers, Camera camera, Vec3 origin, Vec3 head, Vec3 dir, float scale, int rgb, float alpha,
+                              Skins.Look look) {
         if (alpha <= 0.01f) return;
+        float solid = Mth.clamp((alpha - 0.3f) / 0.5f, 0, 1);
+        Solids.arrow(pose, buffers, Solids.crystal(look, rgb), Solids.blade(look, rgb), Solids.crystal(look, rgb), head, dir, scale, 0, solid);
+        float ghost = alpha * (1 - solid);
         Vec3 tail = head.subtract(dir.scale(1.15 * scale));
         // the barbs and the feathers lie in the plane that faces the camera
         Vec3 flat = dir.cross(camera.getPosition().subtract(origin.add(head)));
@@ -3084,15 +3311,18 @@ public final class SkillWorldFx {
         // a shaft of light with a white-hot core, a leaf-shaped head, swept vanes and a glint on its point
         Skins.line(pose, buffers, camera, origin, ModRenderTypes.lightTexture(STREAK), tail, head, 4, 0.55f * scale, k -> 0.4f + 0.6f * k, alpha * 0.45f,
                 Skins.FLAT, rgb, 0, 0);
-        streak(pose, buffers, camera, origin, tail, head, 0.2f * scale, rgb, alpha * 0.9f);
-        streak(pose, buffers, camera, origin, tail, head, 0.07f * scale, 0xFFFFFF, alpha);
-        Skins.line(pose, buffers, camera, origin, ModRenderTypes.energy(Skins.BEAM), head.subtract(dir.scale(0.4 * scale)), head, 4, 0.36f * scale,
-                k -> k < 0.4f ? 0.35f + 0.65f * k / 0.4f : (1 - k) / 0.6f, alpha, Skins.FLAT, pale, 0, 0);
-        for (int s = -1; s <= 1; s += 2) {
-            streak(pose, buffers, camera, origin, head.subtract(dir.scale(0.3 * scale)).add(flat.scale(0.13 * scale * s)), head, 0.09f * scale, pale, alpha);
-            for (int i = 0; i < 2; i++) {
-                Vec3 root = tail.add(dir.scale((0.08 + 0.13 * i) * scale));
-                streak(pose, buffers, camera, origin, root.subtract(dir.scale(0.16 * scale)).add(flat.scale(0.12 * scale * s)), root, 0.07f * scale, pale, alpha * 0.9f);
+        if (ghost > 0.01f) {
+            streak(pose, buffers, camera, origin, tail, head, 0.2f * scale, rgb, ghost * 0.9f);
+            streak(pose, buffers, camera, origin, tail, head, 0.07f * scale, 0xFFFFFF, ghost);
+            Skins.line(pose, buffers, camera, origin, ModRenderTypes.energy(Skins.BEAM), head.subtract(dir.scale(0.4 * scale)), head, 4, 0.36f * scale,
+                    k -> k < 0.4f ? 0.35f + 0.65f * k / 0.4f : (1 - k) / 0.6f, ghost, Skins.FLAT, pale, 0, 0);
+            for (int s = -1; s <= 1; s += 2) {
+                streak(pose, buffers, camera, origin, head.subtract(dir.scale(0.3 * scale)).add(flat.scale(0.13 * scale * s)), head, 0.09f * scale, pale, ghost);
+                for (int i = 0; i < 2; i++) {
+                    Vec3 root = tail.add(dir.scale((0.08 + 0.13 * i) * scale));
+                    streak(pose, buffers, camera, origin, root.subtract(dir.scale(0.16 * scale)).add(flat.scale(0.12 * scale * s)), root, 0.07f * scale, pale,
+                            ghost * 0.9f);
+                }
             }
         }
         dot(pose, buffers, camera, (float) head.x, (float) head.y, (float) head.z, 0.22f * scale, pale, alpha * 0.8f);

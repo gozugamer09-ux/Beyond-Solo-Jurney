@@ -164,11 +164,6 @@ final class Solids {
             }
         }
 
-        /** A three-cornered face (written as a quad with its last corner twice). */
-        void tri(Vec3 p0, Vec3 p1, Vec3 p2, float[] uv, Vec3 outward) {
-            quad(p0, p1, p2, p2, new float[]{uv[0], uv[1], uv[2], uv[3], uv[4], uv[5], uv[4], uv[5]}, outward, null);
-        }
-
         private void vertex(Vec3 p, float u, float v, float a, float nx, float ny, float nz) {
             out.addVertex(m, (float) p.x, (float) p.y, (float) p.z).setUv(u, v)
                     .setColor(r, g, b, Mth.clamp(Math.round(a * 255), 0, 255)).setNormal(pose, nx, ny, nz);
@@ -229,6 +224,15 @@ final class Solids {
      */
     static void sweep(PoseStack pose, MultiBufferSource buffers, Mat mat, Vec3[] path, float[] radius, int sides, float twist, float roll,
                       float uTurns, float vPerBlock, float[] presence) {
+        sweep(pose, buffers, mat, path, radius, sides, twist, roll, uTurns, vPerBlock, presence, false);
+    }
+
+    /**
+     * {@link #sweep}, the picture turned a quarter when {@code along}: u then runs along the body and v round it, so
+     * the edge picture's hot lines run down its corners (a spear's edges) instead of round it.
+     */
+    static void sweep(PoseStack pose, MultiBufferSource buffers, Mat mat, Vec3[] path, float[] radius, int sides, float twist, float roll,
+                      float uTurns, float vPerBlock, float[] presence, boolean along) {
         int n = path.length;
         if (n < 2 || sides < 3) return;
         Vec3 axis = path[n - 1].subtract(path[0]);
@@ -263,8 +267,9 @@ final class Solids {
                 int j1 = (j + 1) % sides;
                 float ua = uTurns * j / sides, ub = uTurns * (j + 1) / sides;
                 Vec3 out = ring[i][j].add(ring[i][j1]).add(ring[i + 1][j]).add(ring[i + 1][j1]).scale(0.25).subtract(mid);
-                mesh.quad(ring[i][j], ring[i][j1], ring[i + 1][j1], ring[i + 1][j], new float[]{ua, v[i], ub, v[i], ub, v[i + 1], ua, v[i + 1]},
-                        out, new float[]{a0, a0, a1, a1});
+                float[] uv = along ? new float[]{v[i], ua, v[i], ub, v[i + 1], ub, v[i + 1], ua}
+                        : new float[]{ua, v[i], ub, v[i], ub, v[i + 1], ua, v[i + 1]};
+                mesh.quad(ring[i][j], ring[i][j1], ring[i + 1][j1], ring[i + 1][j], uv, out, new float[]{a0, a0, a1, a1});
             }
         }
         // caps where an end is open
@@ -306,6 +311,69 @@ final class Solids {
         Vec3 knee = foot.lerp(tip, 0.3);
         sweep(pose, buffers, mat, new Vec3[]{foot, knee, tip}, new float[]{wide * 0.5f, wide * 0.43f, 0}, sides, 0.08f, roll, 1,
                 0.6f, new float[]{presence, presence, presence});
+    }
+
+    /**
+     * A spear of the element from {@code tail} to {@code head}: a four-sided shaft swelling into a broad head that comes
+     * to a point, {@code wide} across the head. Its two cutting edges burn along their length (the edge picture); it
+     * lies flat, its edges level, unless {@code roll} turns it.
+     */
+    static void spear(PoseStack pose, MultiBufferSource buffers, Mat mat, Vec3 tail, Vec3 head, float wide, float roll, float presence) {
+        if (presence <= 0.01f || tail.distanceToSqr(head) < 1.0e-6) return;
+        Vec3 d = head.subtract(tail);
+        float len = (float) d.length();
+        Vec3[] path = {tail, tail.add(d.scale(0.08)), tail.add(d.scale(0.6)), tail.add(d.scale(0.74)), head};
+        float[] r = {0, wide * 0.16f, wide * 0.18f, wide * 0.5f, 0};
+        float[] a = {presence, presence, presence, presence, presence};
+        sweep(pose, buffers, mat, path, r, 4, 0, roll, 2, 1f / len, a, true);
+    }
+
+    /**
+     * An arrow flying point first along {@code dir}, its point at {@code tip}, {@code scale} long about a block: a
+     * shaft, a two-edged head and three vanes round its end.
+     */
+    static void arrow(PoseStack pose, MultiBufferSource buffers, Mat shaft, Mat head, Mat vanes, Vec3 tip, Vec3 dir, float scale, float roll,
+                      float presence) {
+        if (presence <= 0.01f || dir.lengthSqr() < 1.0e-8) return;
+        Vec3 d = dir.normalize();
+        Vec3 tail = tip.subtract(d.scale(1.15f * scale)), neck = tip.subtract(d.scale(0.32f * scale));
+        sweep(pose, buffers, shaft, new Vec3[]{tail, neck}, new float[]{0.028f * scale, 0.028f * scale}, 5, 0, roll, 1, 2,
+                new float[]{presence, presence});
+        sweep(pose, buffers, head, new Vec3[]{neck.subtract(d.scale(0.03f * scale)), neck.add(d.scale(0.12f * scale)), tip},
+                new float[]{0.04f * scale, 0.13f * scale, 0}, 4, 0, roll, 2, 1f / (0.35f * scale), new float[]{presence, presence, presence}, true);
+        Vec3 s = d.cross(Math.abs(d.y) < 0.95 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).normalize(), t = d.cross(s);
+        for (int i = 0; i < 3; i++) {
+            double th = roll + Mth.TWO_PI * i / 3;
+            Vec3 out = s.scale(Math.cos(th)).add(t.scale(Math.sin(th)));
+            Vec3 thin = d.cross(out).scale(0.006f * scale);
+            box(pose, buffers, vanes, tail.add(d.scale(0.15f * scale)).add(out.scale(0.07f * scale)), d.scale(0.13f * scale), out.scale(0.045f * scale),
+                    thin, presence);
+        }
+    }
+
+    /**
+     * A ball of the element round {@code centre}: a smooth body cut in small flat faces, like a polished stone, turned
+     * by {@code spin} about its upright.
+     */
+    static void ball(PoseStack pose, MultiBufferSource buffers, Mat mat, Vec3 centre, float radius, float spin, float presence) {
+        if (presence <= 0.01f || radius <= 0.01f) return;
+        int lat = 8, lon = 14;
+        Vec3[][] p = new Vec3[lat + 1][lon + 1];
+        for (int i = 0; i <= lat; i++) {
+            double phi = Math.PI * i / lat;
+            for (int j = 0; j <= lon; j++) {
+                double th = Mth.TWO_PI * j / lon + spin;
+                p[i][j] = centre.add(Math.sin(phi) * Math.cos(th) * radius, Math.cos(phi) * radius, Math.sin(phi) * Math.sin(th) * radius);
+            }
+        }
+        Mesh mesh = new Mesh(pose, buffers, mat, presence);
+        for (int i = 0; i < lat; i++) {
+            for (int j = 0; j < lon; j++) {
+                Vec3 a = p[i][j], b = p[i][j + 1], c = p[i + 1][j + 1], d = p[i + 1][j];
+                float u0 = 2f * j / lon, u1 = 2f * (j + 1) / lon, v0 = i / (float) lat, v1 = (i + 1) / (float) lat;
+                mesh.quad(a, b, c, d, new float[]{u0, v0, u1, v0, u1, v1, u0, v1}, a.add(b).add(c).add(d).scale(0.25).subtract(centre), null);
+            }
+        }
     }
 
     /**

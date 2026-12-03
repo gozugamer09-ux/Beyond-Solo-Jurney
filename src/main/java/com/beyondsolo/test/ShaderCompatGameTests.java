@@ -53,5 +53,27 @@ public final class ShaderCompatGameTests {
         helper.succeed();
     }
 
+    /**
+     * What skills tear out of the ground is drawn as an entity so that shader packs light and shadow it, from an anchor
+     * that only ever lives in a client's own level: it must never be summoned, saved, hit or counted as a creature.
+     */
+    @GameTest(template = ARENA)
+    public static void theGroundPiecesAnchorIsNeverAThingOfTheWorld(GameTestHelper helper) {
+        net.minecraft.world.entity.EntityType<com.beyondsolo.skill.SkillMatterEntity> type = com.beyondsolo.registry.ModEntities.SKILL_MATTER.get();
+        helper.assertFalse(type.canSummon(), "the anchor can be summoned");
+        helper.assertFalse(type.canSerialize(), "the anchor's kind is saved");
+        com.beyondsolo.skill.SkillMatterEntity e = type.create(helper.getLevel());
+        helper.assertTrue(e != null, "the anchor could not be made");
+        helper.assertFalse(e.shouldBeSaved(), "the anchor is saved with its chunk");
+        helper.assertFalse(e.isPickable() || e.isAttackable(), "the anchor can be hit");
+        helper.assertFalse(e instanceof net.minecraft.world.entity.LivingEntity, "the anchor is a creature");
+        e.discard();
+        Path textures = ModList.get().getModFileById(BeyondSolo.MOD_ID).getFile().findResource("assets", BeyondSolo.MOD_ID, "textures", "effect", "solid");
+        for (String skin : new String[]{"edge", "crystal", "magma", "metal", "bark", "water", "hot"}) {
+            helper.assertTrue(Files.exists(textures.resolve(skin + ".png")), "the solid skin " + skin + " is missing");
+        }
+        helper.succeed();
+    }
+
     private ShaderCompatGameTests() {}
 }
