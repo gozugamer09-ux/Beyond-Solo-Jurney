@@ -63,6 +63,9 @@ public final class GearModule {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<SkillElement>> INFUSION = COMPONENTS.registerComponentType("infusion",
             b -> b.persistent(Codec.STRING.xmap(SkillElement::valueOf, SkillElement::name))
                     .networkSynchronized(ByteBufCodecs.idMapper(i -> SkillElement.values()[i], Enum::ordinal)));
+    /** A coat of an element on a weapon, from an affinity core crushed on it ({@link Infusions#coat}). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Infusions.Coating>> COATING = COMPONENTS.registerComponentType("coating",
+            b -> b.persistent(Infusions.Coating.CODEC).networkSynchronized(Infusions.Coating.STREAM_CODEC));
 
     // ------------------------------------------------------------------ forge materials
 

@@ -65,15 +65,20 @@ public class SystemArmorItem extends ArmorItem {
     }
 
     /**
-     * System stat points a worn piece adds by its grade, common..monarch. A full set adds about half what the GEAR page's
-     * six accessories of the same grade can: a little help, never a rank's worth.
+     * System stat points a worn piece adds by its grade, common..monarch: a little help (+4 for a full epic set, +12 for
+     * a divine one). With six accessories of the same grade, a whole kit stays under 3/10 of the points a hunter has at
+     * the home level of the rank whose gates drop that grade, and under what climbing one rank gives (EquipGameTests).
      */
-    static final int[] POINTS = {1, 1, 2, 2, 3, 4, 4};
+    private static final int[] POINTS = {1, 1, 1, 2, 2, 3, 3};
+
+    /** The System stat points a worn piece of this grade adds. */
+    public static int points(ItemGrade grade) {
+        return POINTS[Math.min(grade.tier(), POINTS.length - 1)];
+    }
 
     /** The System stat points this piece adds while worn (by the stack's grade: a dropped piece can be higher). */
     public int points(ItemStack stack) {
-        ItemGrade g = com.beyondsolo.item.arsenal.ArsenalTooltip.gradeOf(stack, grade());
-        return POINTS[Math.min(g.tier(), POINTS.length - 1)];
+        return points(com.beyondsolo.item.arsenal.ArsenalTooltip.gradeOf(stack, grade()));
     }
 
     /** The stat its points go to: the one its set's class leans on most, VIT for a set made for anyone. */

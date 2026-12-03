@@ -1,5 +1,7 @@
 package com.beyondsolo.gate;
 
+import com.beyondsolo.network.CacheActionPayload;
+import com.beyondsolo.network.CacheLootPayload;
 import com.beyondsolo.notify.Notifications;
 import com.beyondsolo.notify.SystemNotification;
 import com.beyondsolo.registry.ModBlockEntities;
@@ -23,6 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -35,13 +38,18 @@ import java.util.List;
 
 /**
  * The boss's reward: comes down out of a beam of light (the renderer plays the fall from {@link #droppedAt}), lands
- * with a ring of light, and waits. Opening it plays the lid animation, then bursts the loot out in a fountain and
- * lists it in a pop-up. It fades away a little while later.
+ * with a ring of light, and waits. Opening it plays the lid animation, then its light bursts, the loot is listed in a
+ * pop-up and its window opens ({@code client.gate.CacheScreen}): the loot stays inside, to be taken or sold to the
+ * System a pick at a time, or taken all at once, by anyone who opens it. It used to throw the loot out in a ring, and
+ * whatever fell in lava was lost (Yordan, 2026-12-03). It fades away once it is empty. The Arbiter's cache still
+ * throws its one legendary weapon up out of the light, and fades a little while later.
  */
 public class RewardCacheBlockEntity extends BlockEntity implements GeoBlockEntity {
     public static final int DROP_TICKS = 34;
     public static final int BURST_DELAY = 16;
     public static final int LINGER_TICKS = 20 * 12;
+    /** How far from the cache its window works. */
+    public static final double REACH = 8;
 
     public static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.beyondsolo.reward_cache.idle");
     public static final RawAnimation OPEN = RawAnimation.begin().thenPlayAndHold("animation.beyondsolo.reward_cache.open");
@@ -60,6 +68,12 @@ public class RewardCacheBlockEntity extends BlockEntity implements GeoBlockEntit
     @Nullable private java.util.UUID legendaryFor;
     /** A red gate's cache ({@code redgate.RedGates}): blood-red light, its rank's loot twice over, and often a key. */
     private boolean red;
+    /** What it holds, once rolled (at the burst), until it is all taken or sold. */
+    private final List<ItemStack> loot = new java.util.ArrayList<>();
+    /** How many times the loot has changed: a pick made on an older list is refused (someone else took something). */
+    private int version;
+    /** Who has opened its window, to be shown what is left. */
+    private final java.util.Set<java.util.UUID> viewers = new java.util.HashSet<>();
 
     public RewardCacheBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.REWARD_CACHE.get(), pos, state);
@@ -115,9 +129,20 @@ public class RewardCacheBlockEntity extends BlockEntity implements GeoBlockEntit
         return Mth.clamp((level.getGameTime() + partialTick - droppedAt) / DROP_TICKS, 0f, 1f);
     }
 
+    /** What it still holds (a copy). */
+    public List<ItemStack> loot() {
+        return loot.stream().map(ItemStack::copy).toList();
+    }
+
+    /** Opens it (its window comes once the light has burst), or opens its window again for whoever opens it after. */
     public void open(@Nullable ServerPlayer player) {
-        if (openedAt >= 0 || level == null || landed(0) < 1f) return;
+        if (level == null || landed(0) < 1f) return;
+        if (openedAt >= 0) {
+            if (player != null && burst && !legendary && !loot.isEmpty()) show(player, CacheLootPayload.OPEN);
+            return;
+        }
         openedAt = level.getGameTime();
+        if (player != null) viewers.add(player.getUUID());
         changed();
         level.playSound(null, worldPosition, SoundEvents.VAULT_OPEN_SHUTTER, SoundSource.BLOCKS, 1.2f, 0.8f);
         level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.5f, 1.2f);
@@ -141,10 +166,93 @@ public class RewardCacheBlockEntity extends BlockEntity implements GeoBlockEntit
             cache.burst = true;
             cache.burst(server);
         }
-        if (now - cache.openedAt >= LINGER_TICKS) {
+        // the Arbiter's cache fades a while after its weapon is out; a gate's once it is empty
+        if (cache.legendary ? now - cache.openedAt >= LINGER_TICKS : cache.burst && cache.loot.isEmpty()) {
             server.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 25, 0.4, 0.4, 0.4, 0.06);
             level.removeBlock(pos, false);
         }
+    }
+
+    // ------------------------------------------------------------------ its window
+
+    private CacheLootPayload payload(int mode) {
+        return new CacheLootPayload(worldPosition, version, mode, rank.tier(), hidden ? 1 : red ? 2 : 0, loot());
+    }
+
+    /** Shows this hunter its window ({@link CacheLootPayload#OPEN}) or what is left in it. */
+    private void show(ServerPlayer player, int mode) {
+        viewers.add(player.getUUID());
+        PacketDistributor.sendToPlayer(player, payload(mode));
+    }
+
+    /** Everyone with its window open (near it, in its level) sees what is left; an empty cache closes them. */
+    private void broadcast() {
+        if (!(level instanceof ServerLevel server)) return;
+        CacheLootPayload update = payload(loot.isEmpty() ? CacheLootPayload.CLOSE : CacheLootPayload.UPDATE);
+        viewers.removeIf(id -> {
+            ServerPlayer p = server.getServer().getPlayerList().getPlayer(id);
+            if (p == null || p.level() != level || p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition)) > 16 * 16) return true;
+            PacketDistributor.sendToPlayer(p, update);
+            return false;
+        });
+    }
+
+    /**
+     * Takes or sells stacks from its window ({@link CacheActionPayload}): the picked ones (by their place in the loot the
+     * hunter saw) or all of them. Taking puts in the inventory what fits and leaves the rest; selling pays what the System
+     * shop would ({@code economy.SellPrices}) and needs the System. A pick made on a list that has changed since is
+     * refused and the hunter shown the list as it is now. Returns whether anything was taken or sold.
+     */
+    public boolean act(ServerPlayer player, int seen, int action, List<Integer> picks) {
+        if (!burst || legendary || level == null || player.level() != level
+                || player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition)) > REACH * REACH) return false;
+        if (seen != version) {
+            show(player, loot.isEmpty() ? CacheLootPayload.CLOSE : CacheLootPayload.UPDATE);
+            return false;
+        }
+        // the picked places, each once, from the last down so that taking one does not move the rest
+        java.util.TreeSet<Integer> which = new java.util.TreeSet<>(java.util.Comparator.reverseOrder());
+        if (action == CacheActionPayload.TAKE_ALL) {
+            for (int i = 0; i < loot.size(); i++) which.add(i);
+        } else {
+            for (int i : picks) if (i >= 0 && i < loot.size()) which.add(i);
+        }
+        if (which.isEmpty()) return false;
+        if (action == CacheActionPayload.SELL) {
+            if (!com.beyondsolo.system.SystemAPI.hasSystem(player)) {
+                player.displayClientMessage(Component.translatable("shop.beyondsolo.refused.no_system"), true);
+                return false;
+            }
+            long total = 0;
+            for (int i : which) {
+                long worth = com.beyondsolo.economy.SellPrices.of(loot.get(i));
+                if (worth <= 0) continue;
+                total += worth;
+                loot.remove((int) i);
+            }
+            if (total <= 0) return false;
+            com.beyondsolo.economy.Economy.add(player, total, com.beyondsolo.economy.Economy.Reason.SALE);
+            level.playSound(null, player.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 0.6f, 1.8f);
+        } else {
+            boolean took = false;
+            for (int i : which) {
+                ItemStack s = loot.get(i);
+                int before = s.getCount();
+                player.getInventory().add(s);
+                if (s.getCount() != before) took = true;
+                if (s.isEmpty()) loot.remove((int) i);
+            }
+            if (!took) {
+                player.displayClientMessage(Component.translatable("gate.beyondsolo.cache.full"), true);
+                return false;
+            }
+            level.playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.5f, 1.2f);
+            player.containerMenu.broadcastChanges();
+        }
+        version++;
+        setChanged();
+        broadcast();
+        return true;
     }
 
     private void burst(ServerLevel server) {
@@ -179,16 +287,16 @@ public class RewardCacheBlockEntity extends BlockEntity implements GeoBlockEntit
         }
         // a high gate's hidden chamber keeps Elder Root Dew for the hunter looking for a cure
         if (hidden) loot.addAll(com.beyondsolo.story.LongSleep.dew(server, worldPosition, rank));
-        for (int i = 0; i < loot.size(); i++) {
-            double a = i * Math.PI * 2 / loot.size() + server.random.nextDouble() * 0.4;
-            ItemEntity item = new ItemEntity(server, x, y, z, loot.get(i).copy());
-            item.setDeltaMovement(Math.cos(a) * 0.17, 0.42 + server.random.nextDouble() * 0.12, Math.sin(a) * 0.17);
-            item.setPickUpDelay(18);
-            item.setGlowingTag(true);
-            server.addFreshEntity(item);
-        }
+        // it keeps them, for its window: nothing is thrown out to be lost in lava or a pit
+        for (ItemStack s : loot) if (!s.isEmpty()) this.loot.add(s.copy());
+        version++;
+        setChanged();
         server.sendParticles(ParticleTypes.FIREWORK, x, y, z, 40, 0.3, 0.3, 0.3, 0.25);
         server.playSound(null, worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1f, 1.5f);
+        for (java.util.UUID id : java.util.List.copyOf(viewers)) {
+            ServerPlayer p = server.getServer().getPlayerList().getPlayer(id);
+            if (p != null && p.level() == server) show(p, CacheLootPayload.OPEN);
+        }
 
         MutableComponent list = Component.empty();
         for (int i = 0; i < loot.size(); i++) {
@@ -230,6 +338,9 @@ public class RewardCacheBlockEntity extends BlockEntity implements GeoBlockEntit
         if (boss != null) tag.putString("boss", boss.id);
         tag.putBoolean("ascended", ascended);
         if (legendaryFor != null) tag.putUUID("legendaryFor", legendaryFor);
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (ItemStack s : loot) if (!s.isEmpty()) list.add(s.save(registries));
+        tag.put("loot", list);
     }
 
     @Override
@@ -246,11 +357,16 @@ public class RewardCacheBlockEntity extends BlockEntity implements GeoBlockEntit
         boss = tag.contains("boss") ? BossKind.byId(tag.getString("boss")) : null;
         ascended = tag.getBoolean("ascended");
         legendaryFor = tag.hasUUID("legendaryFor") ? tag.getUUID("legendaryFor") : null;
+        loot.clear();
+        for (net.minecraft.nbt.Tag t : tag.getList("loot", net.minecraft.nbt.Tag.TAG_COMPOUND)) ItemStack.parse(registries, t).ifPresent(loot::add);
     }
 
+    /** What the clients need to draw it: not its loot, which only its window shows. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+        CompoundTag tag = saveWithoutMetadata(registries);
+        tag.remove("loot");
+        return tag;
     }
 
     @Nullable

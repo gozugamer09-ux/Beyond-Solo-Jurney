@@ -12,8 +12,11 @@ import com.beyondsolo.equip.GearMenu;
 import com.beyondsolo.equip.Worn;
 import com.beyondsolo.gate.GateLoot;
 import com.beyondsolo.gear.BonusStats;
+import com.beyondsolo.item.ArmorSets;
 import com.beyondsolo.item.ItemGrade;
+import com.beyondsolo.item.SystemArmorItem;
 import com.beyondsolo.registry.ModComponents;
+import com.beyondsolo.registry.ModItems;
 import com.beyondsolo.quest.QuestEngine;
 import com.beyondsolo.quest.QuestTestAccess;
 import com.beyondsolo.system.Balance;
@@ -226,7 +229,44 @@ public final class EquipGameTests {
             int earned = Stat.values().length * Stat.BASE + (Balance.homeLevel(rank) - 1) * perLevel;
             int set = 6 * AccessoryRolls.maxPoints(g);
             helper.assertTrue(set * 4 <= earned, g + ": a full set adds " + set + " points next to " + earned);
+            // with four armor pieces of that grade on too, the whole kit stays under 3/10 of them, and under one rank's climb
+            int kit = set + 4 * SystemArmorItem.points(g);
+            helper.assertTrue(kit * 10 <= earned * 3, g + ": accessories and armor add " + kit + " points next to " + earned);
+            if (rank.ordinal() + 1 < PlayerRank.values().length) {
+                int climb = (Balance.homeLevel(PlayerRank.values()[rank.ordinal() + 1]) - Balance.homeLevel(rank)) * perLevel;
+                helper.assertTrue(kit < climb, g + ": a whole kit (" + kit + ") is worth less than a rank's climb (" + climb + ")");
+            }
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = ARENA)
+    public static void armorAddsStatPoints(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerRank.E);
+        SystemData d = SystemAPI.get(p);
+        // hunter's leathers are made for anyone: a common piece's point goes to VIT
+        for (int i = 0; i < 4; i++) {
+            SystemArmorItem piece = ModItems.ARMOR.get(i).get();
+            p.setItemSlot(piece.getEquipmentSlot(), new ItemStack(piece));
+        }
+        AccessoryStatsSync.update(p);
+        int full = 4 * SystemArmorItem.points(ItemGrade.COMMON);
+        helper.assertTrue(d.gear(Stat.VIT) == full, "a full common set adds " + full + " VIT, got " + d.gear(Stat.VIT));
+        // a piece made for another class adds nothing to a warrior
+        ArmorSets.Set other = ArmorSets.ALL.stream().filter(s -> s.playerClass != null && s.playerClass != PlayerClass.WARRIOR && !s.divine())
+                .findFirst().orElseThrow();
+        SystemArmorItem helm = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
+                .filter(i -> i instanceof SystemArmorItem a && a.set() == other && a.getEquipmentSlot() == net.minecraft.world.entity.EquipmentSlot.HEAD)
+                .map(i -> (SystemArmorItem) i).findFirst().orElseThrow();
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(helm));
+        AccessoryStatsSync.update(p);
+        int gear = 0;
+        for (Stat s : Stat.values()) gear += d.gear(s);
+        helper.assertTrue(gear == full - SystemArmorItem.points(ItemGrade.COMMON), other.name + " helm adds nothing to a warrior, gear " + gear);
+        // and taken off, the points go
+        for (net.minecraft.world.entity.EquipmentSlot slot : ArmorSets.ARMOR) p.setItemSlot(slot, ItemStack.EMPTY);
+        AccessoryStatsSync.update(p);
+        helper.assertTrue(d.gear(Stat.VIT) == 0, "armor off, its points gone, got " + d.gear(Stat.VIT));
         helper.succeed();
     }
 

@@ -513,7 +513,7 @@ public class ShopTab implements SystemTab {
         return ClientSystemData.get().rank().tier() < e.minRank().tier();
     }
 
-    private static int gradeColor(ItemStack stack) {
+    public static int gradeColor(ItemStack stack) {
         ItemGrade grade = stack.get(ModComponents.GRADE.get());
         if (grade != null) return Gfx.opaque(grade.color());
         return switch (stack.getRarity()) {
