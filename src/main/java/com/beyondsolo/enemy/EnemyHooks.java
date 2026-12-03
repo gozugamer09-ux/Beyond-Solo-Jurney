@@ -214,7 +214,7 @@ public final class EnemyHooks {
         event.setDroppedExperience(Math.round(event.getDroppedExperience() * EnemyTraits.of(e).variant().reward));
     }
 
-    /** Elites and champions drop a little more: emeralds, now and then a remedy or a graded weapon. */
+    /** Elites and champions drop a little more: emeralds, now and then a healing draught or a graded weapon. */
     @SubscribeEvent
     static void drops(LivingDropsEvent event) {
         LivingEntity e = event.getEntity();
@@ -225,7 +225,7 @@ public final class EnemyHooks {
         int tier = rank == null ? 0 : rank.tier();
         var r = level.random;
         add(event, e, new ItemStack(Items.EMERALD, 1 + r.nextInt(2) + (v == Variant.CHAMPION ? 2 + tier : 0)));
-        if (r.nextFloat() < (v == Variant.CHAMPION ? 0.35f : 0.12f)) add(event, e, new ItemStack(com.beyondsolo.registry.ModItems.CLOTTING_TONIC.get()));
+        if (r.nextFloat() < (v == Variant.CHAMPION ? 0.35f : 0.12f)) add(event, e, new ItemStack(com.beyondsolo.crafting.CraftingModule.HEALING_DRAUGHT.get()));
         // never a mythic or a divine: those come from caches, bosses and the great threats
         if (r.nextFloat() < (v == Variant.CHAMPION ? 0.25f : 0.06f)) {
             add(event, e, com.beyondsolo.gate.GateLoot.weapon(tier, com.beyondsolo.item.ItemGrade.LEGENDARY, r));

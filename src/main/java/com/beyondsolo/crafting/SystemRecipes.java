@@ -69,6 +69,34 @@ public final class SystemRecipes {
         return out;
     }
 
+    /** What the CRAFT tab makes with this stack, in book order, for its tooltip: so a core or a fang shows what it is for. */
+    public static List<Component> uses(ItemStack stack) {
+        List<Component> out = new ArrayList<>();
+        for (Recipe r : all().values()) {
+            for (Need n : r.needs()) {
+                if (n.match().test(stack)) {
+                    out.add(r.display().getHoverName());
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The "Crafts: ..." tooltip line (the first few, then how many more), or null if the CRAFT tab has no use for it. */
+    public static @Nullable Component usesLine(ItemStack stack) {
+        List<Component> uses = uses(stack);
+        if (uses.isEmpty()) return null;
+        int shown = Math.min(3, uses.size());
+        net.minecraft.network.chat.MutableComponent names = Component.empty();
+        for (int i = 0; i < shown; i++) {
+            if (i > 0) names.append(", ");
+            names.append(uses.get(i));
+        }
+        Component list = uses.size() > shown ? Component.translatable("craft.beyondsolo.uses.more", names, uses.size() - shown) : names;
+        return Component.translatable("craft.beyondsolo.uses", list).withStyle(net.minecraft.ChatFormatting.DARK_AQUA);
+    }
+
     // ------------------------------------------------------------------ ingredients
 
     static Need item(Item item, int count) {

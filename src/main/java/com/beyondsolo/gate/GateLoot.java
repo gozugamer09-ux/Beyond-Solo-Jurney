@@ -28,9 +28,11 @@ public final class GateLoot {
         if (t >= 3) out.add(new ItemStack(Items.GOLDEN_APPLE, 1 + r.nextInt(2)));
         if (t >= 5 && r.nextBoolean()) out.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE));
 
-        // remedies for the gate's own element, and a little more
+        // healing for the way out, remedies for the gate's own element, and a little more. Healing draughts and clotting
+        // tonics swapped places (Yordan, 2026-12-03): tonics came in every cache and healing almost never.
+        out.add(new ItemStack(com.beyondsolo.crafting.CraftingModule.HEALING_DRAUGHT.get(), 1 + r.nextInt(2)));
         out.add(new ItemStack(t >= 2 ? ModItems.GREATER_ANTIDOTE.get() : ModItems.ANTIDOTE.get(), 1 + r.nextInt(2)));
-        out.add(new ItemStack(ModItems.CLOTTING_TONIC.get(), 1 + r.nextInt(2)));
+        if (r.nextFloat() < 0.25f) out.add(new ItemStack(ModItems.CLOTTING_TONIC.get()));
         if (t >= 2) out.add(new ItemStack(ModItems.QUENCHING_ELIXIR.get()));
 
         // gear

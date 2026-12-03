@@ -14,7 +14,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 import net.neoforged.neoforge.common.util.TriState;
 
-/** Client wiring of the enemy roster: renderers, world effects, names over heads. */
+/** Client wiring of the enemy roster (and the hound-built pack wolves): renderers, world effects, names over heads. */
 public final class EnemyClientEvents {
     @EventBusSubscriber(modid = BeyondSolo.MOD_ID, value = Dist.CLIENT)
     public static final class ModBus {
@@ -22,6 +22,7 @@ public final class EnemyClientEvents {
         static void renderers(EntityRenderersEvent.RegisterRenderers event) {
             for (MonsterKind kind : MonsterKind.values()) event.registerEntityRenderer(EnemyModule.type(kind), ctx -> new MonsterRenderer(ctx, kind));
             event.registerEntityRenderer(EnemyModule.ORB.get(), OrbRenderer::new);
+            event.registerEntityRenderer(com.beyondsolo.registry.ModEntities.PACK_WOLF.get(), PackWolfRenderer::new);
         }
 
         /** Names belong to the world, like Minecraft's own name tags: under the HUD and the System's pop-ups. */

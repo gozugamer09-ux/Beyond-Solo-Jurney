@@ -100,8 +100,8 @@ public final class SetEffects {
             Statuses.apply(target, DamageElement.CRIMSON, 18f * ElementalHits.power(attacker), attacker);
             com.beyondsolo.system.Balance.healRaw(attacker, dealt * DOMINION_HEAL);
         }
-        // sets that carry an element strike with it, unless the weapon has its own infusion
-        if (meleeHit && attacker instanceof ServerPlayer p && Infusions.of(p.getMainHandItem()) == null) {
+        // sets that carry an element strike with it, unless the weapon has its own infusion or coat
+        if (meleeHit && attacker instanceof ServerPlayer p && Infusions.striking(p.getMainHandItem()) == null) {
             SkillElement innate = innateElement(p);
             if (innate != null) Infusions.strike(p, target, innate, dealt);
         }
