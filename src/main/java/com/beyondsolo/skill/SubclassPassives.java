@@ -33,6 +33,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -179,8 +180,8 @@ public final class SubclassPassives {
         float amount = event.getAmount();
         long now = target.level().getGameTime();
 
-        // ---- the player strikes
-        if (attacker instanceof ServerPlayer p && target != p) {
+        // ---- the player strikes (a share of a blow passed down a chain is no new blow: nothing adds to it)
+        if (attacker instanceof ServerPlayer p && target != p && !AssassinPath.sharing()) {
             SkillData data = SkillAPI.get(p);
             boolean melee = direct == p;
             // an arrow loosed by a ranger's skill is as much a projectile as one from the bow
@@ -323,6 +324,12 @@ public final class SubclassPassives {
         int block = level.getBrightness(LightLayer.BLOCK, p.blockPosition());
         int sky = level.getBrightness(LightLayer.SKY, p.blockPosition()) - level.getSkyDarken();
         return Math.max(block, sky) < 8;
+    }
+
+    /** A blow landed: a creature in irons passes a share of it down its chain (Chain Gang). */
+    @SubscribeEvent
+    static void onDamaged(LivingDamageEvent.Post event) {
+        if (!event.getEntity().level().isClientSide) AssassinPath.shackleBlow(event.getEntity(), event.getSource(), event.getNewDamage());
     }
 
     // ================================================================ deaths

@@ -725,7 +725,7 @@
   "skill.beyondsolo.sunlance.desc": "Invocas una lanza de luz solar sobre el lugar que miras. Un instante después cae: %s de daño (+VIT) en 3 bloques, más a los no muertos, y cura a los aliados que estén dentro.",
   "skill.beyondsolo.radiant_lance": "Lanza Radiante",
   "skill.beyondsolo.radiant_lance.flavour": "Los sanadores no están indefensos.",
-  "skill.beyondsolo.radiant_lance.desc": "Un haz de luz que atraviesa todo a su paso en 24 bloques: %s de daño (+INT), un 50% más contra los no muertos.",
+  "skill.beyondsolo.radiant_lance.desc": "Un haz de luz que atraviesa todo a su paso en 24 bloques: %s de daño (+INT), un 50%% más contra los no muertos.",
   "skill.beyondsolo.tidewell": "Manantial de Marea",
   "skill.beyondsolo.tidewell.flavour": "El agua recuerda cómo te formaste.",
   "skill.beyondsolo.tidewell.desc": "Una ola de agua curativa a 7 bloques a tu alrededor: los aliados se curan y regeneran durante %s segundos; los enemigos reciben %s de daño y quedan empapados y ralentizados.",

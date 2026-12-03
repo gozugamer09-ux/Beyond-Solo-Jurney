@@ -17,6 +17,7 @@ gore_rush DASH 10
 blood_geyser PILLAR 8
 hemorrhage SLASH 1
 reckless_slam SLAM 0
+blood_mail MAIL 160
 blood_nova NOVA 0
 last_stand ROAR 0
 banner_of_conquest ZONE 210
@@ -25,6 +26,7 @@ spear_of_command SHOT 0
 vanguard_charge ROAR 0
 banner_of_ruin CLEAVE 3
 shield_wall DOME 130
+javelin_volley JAVELIN 18
 execution_order MARK 240
 conquerors_verdict CLEAVE 16
 thousand_cuts SLASH 0 1
@@ -33,6 +35,7 @@ crescent_wave SLASH 0
 rising_moon SLASH 1
 blade_ward BLADES 110
 falling_petal - 0
+circle_of_swords SWORDS 114
 sword_rain ZONE 32
 severing_line SLASH 0 11
 unstoppable_charge DASH 12
@@ -41,6 +44,7 @@ boulder_toss SLAM 0
 stone_skin DOME 130
 grapple_slam BOLT 0
 living_avalanche SPIN 60
+giant_swing SWING 26
 bulwark_taunt ROAR 0
 mountainfall SLAM 0
 cataclysm_fist AURA 30
@@ -50,6 +54,7 @@ meteor_hurl SLAM 0
 gravity_well VORTEX 14
 titan_stride ROAR 0
 continental_split SLAM 0
+upheaval HEAVE 16
 worldshaker_roar ROAR 0
 end_of_ages ZONE 52
 shadowstep BLINK 0
@@ -69,6 +74,7 @@ dusk_shroud VEIL 90
 throat_slit SLASH 1
 umbral_decoy VEIL 40
 black_lotus BLOSSOM 0
+garrote GARROTE 40
 night_terror ROAR 0
 endless_night ZONE 40
 miasma_cloud ZONE 130
@@ -77,6 +83,7 @@ caustic_slash SLASH 0
 spore_burst BLOSSOM 0
 paralytic_dart SHOT 0
 plague_trail AURA 100
+scorpion_sting STING 14
 neurotoxin SHOT 0
 pandemic ZONE 130
 mirage_flurry DASH 8 1
@@ -85,6 +92,7 @@ gale_kick FAN 0
 mirror_image BLADES 110
 cyclone_dance SPIN 30
 updraft GEYSER 0
+twin_fans TESSEN 24
 afterimage_barrage BOLT 0 2
 tempest_waltz VORTEX 50
 death_sentence MARK 200
@@ -93,6 +101,7 @@ reaping_arc SLASH 0 1
 crippling_shot SHOT 0
 pursuit DASH 8
 bola_snare SHOT 0
+chain_gang SHACKLE 126
 collect_dues PULSE 0
 final_contract MARK 300
 total_eclipse ZONE 160
@@ -102,6 +111,7 @@ nightfall BLINK 0
 black_sun VORTEX 80
 moonless_veil VEIL 110
 crescent_reaver SLASH 0 1
+shadow_impale IMPALE 20
 starless_prison BIND 60
 world_without_light ZONE 62
 arc_bolt BOLT 0

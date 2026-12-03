@@ -114,6 +114,12 @@ SKILLS.update({
     "worldshaker_roar": "speaker-high",
     "unbroken": "shield-plus",
     "end_of_ages": "hourglass",
+    # one more each, at level 40
+    "blood_mail": "hexagon",
+    "javelin_volley": "arrow-down-right",
+    "circle_of_swords": "swords",
+    "giant_swing": "arrows-clockwise",
+    "upheaval": "shovel",
 })
 
 # the Assassin subclasses' own skill sets (keep in sync with AssassinPath.java)
@@ -168,6 +174,12 @@ SKILLS.update({
     "starless_prison": "lock",
     "lord_of_night": "crown",
     "world_without_light": "globe-hemisphere-west",
+    # one more each, at level 40
+    "garrote": "lasso",
+    "scorpion_sting": "bug-beetle",
+    "twin_fans": "fan",
+    "chain_gang": "link-simple-horizontal",
+    "shadow_impale": "needle",
 })
 
 SKILLS.update({

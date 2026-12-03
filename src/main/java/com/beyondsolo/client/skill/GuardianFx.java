@@ -68,23 +68,23 @@ final class GuardianFx {
         return new Vec3(p.x(), p.y(), p.z());
     }
 
-    private static boolean moment(float age, float at) {
+    static boolean moment(float age, float at) {
         return age >= at && age < at + 0.051f;
     }
 
     /** The second body an effect names by its id: the creature a gauntlet flies at, the hunter at a chain's end. */
-    private static @Nullable Entity other(SkillFxPayload p) {
+    static @Nullable Entity other(SkillFxPayload p) {
         ClientLevel level = Minecraft.getInstance().level;
         return level == null ? null : level.getEntity(SkillWorldFx.holderId(p));
     }
 
-    private static boolean firstPerson(@Nullable Entity e) {
+    static boolean firstPerson(@Nullable Entity e) {
         Minecraft mc = Minecraft.getInstance();
         return e != null && e == mc.player && mc.options.getCameraType().isFirstPerson();
     }
 
     /** A point before the eyes of whoever looks through the camera, from {@code at}: ahead, to the right and down. */
-    private static Vec3 view(Camera camera, Vec3 at, double ahead, double right, double down) {
+    static Vec3 view(Camera camera, Vec3 at, double ahead, double right, double down) {
         Vector3f look = camera.getLookVector(), left = camera.getLeftVector(), up = camera.getUpVector();
         return camera.getPosition().subtract(at).add(look.x() * ahead - left.x() * right - up.x() * down,
                 look.y() * ahead - left.y() * right - up.y() * down, look.z() * ahead - left.z() * right - up.z() * down);
@@ -373,7 +373,7 @@ final class GuardianFx {
     }
 
     /** A point {@code k} of the way along a chain hanging from {@code a} to {@code b}. */
-    private static Vec3 hang(Vec3 a, Vec3 b, double k, double sag, Vec3 sway) {
+    static Vec3 hang(Vec3 a, Vec3 b, double k, double sag, Vec3 sway) {
         double bow = Math.sin(k * Math.PI);
         return a.lerp(b, k).add(sway.scale(bow)).add(0, -bow * sag, 0);
     }
@@ -668,7 +668,7 @@ final class GuardianFx {
     // ================================================================ helpers
 
     /** A hoop of {@code mat} round {@code centre}, square to {@code axis}, {@code radius} out and {@code thick} through. */
-    private static void hoop(PoseStack pose, MultiBufferSource buffers, Solids.Mat mat, Vec3 centre, Vec3 axis, float radius, float thick, float presence) {
+    static void hoop(PoseStack pose, MultiBufferSource buffers, Solids.Mat mat, Vec3 centre, Vec3 axis, float radius, float thick, float presence) {
         if (presence <= 0.01f) return;
         Vec3 a = axis.normalize();
         Vec3 e1 = a.cross(Math.abs(a.y) < 0.95 ? UP : new Vec3(1, 0, 0)).normalize(), e2 = a.cross(e1);

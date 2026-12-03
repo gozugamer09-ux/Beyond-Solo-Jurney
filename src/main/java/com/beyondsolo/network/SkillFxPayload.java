@@ -325,7 +325,44 @@ public record SkillFxPayload(int entityId, Kind kind, int color, float x, float 
          * there {@code size} ticks more. Size -1: the chain from the anchor standing at (x,y,z) to the entity moored to it,
          * for {@code duration} ticks.
          */
-        ANCHOR
+        ANCHOR,
+        /** Size 1: crimson plates over the entity for {@code duration} ticks. Size -1: they burst off it at (x,y,z); -2: broken, harder. */
+        MAIL,
+        /** A javelin thrown from the ranks behind the entity, coming down on (x,y,z) in {@code duration} ticks and standing there. */
+        JAVELIN,
+        /**
+         * Swords coming down in a ring {@code size} out round (x,y,z) about the entity, standing until {@code duration} ticks
+         * have gone, then tearing out of the ground and flying into it one after another.
+         */
+        SWORDS,
+        /**
+         * Duration more than 0: the entity seized by the juggernaut whose id x and y carry, swung round them for
+         * {@code duration} ticks from {@code size} radians round them, let go at z radians. Duration 0: it crashes down at
+         * (x,y,z).
+         */
+        SWING,
+        /** A slab of ground torn up {@code size} before the entity, turned over and brought down on (x,y,z) in {@code duration} ticks. */
+        HEAVE,
+        /**
+         * Size 0 or more: a wire round the entity's throat from the hands of the one whose id x and y carry, for
+         * {@code duration} ticks. Size -1: it slips off.
+         */
+        GARROTE,
+        /** A scorpion's tail breaking up out of the ground at (x,y,z) and striking the entity ({@code size} tall) in {@code duration} ticks. */
+        STING,
+        /** Two war fans thrown from the entity's hands, meeting at (x,y,z) and back in their hands in {@code duration} ticks. */
+        TESSEN,
+        /**
+         * Size 1: irons on the entity, chained to the creature whose id x and y carry, for {@code duration} ticks; size 2:
+         * chained to an iron ball at (x,y,z). Size -1: a blow on it jolts down its chain to the one whose id x and y carry.
+         * Size 0: its irons come off.
+         */
+        SHACKLE,
+        /**
+         * The entity's shadow darkening under it, and in |size| ticks a spike of black glass shooting up out of it to stand
+         * for {@code duration} ticks; size more than 0: it lifts the entity on its point.
+         */
+        IMPALE
     }
 
     /** The species a {@link Kind#BEAST} can be. */

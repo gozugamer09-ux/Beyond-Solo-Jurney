@@ -18,6 +18,8 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -58,6 +60,11 @@ public final class AssassinPath {
 
     static float shroudSeconds(int l) { return 4 + l / 2f; }
     static float shroudBonus(int l) { return 40 + 6 * l; }
+    /** Garrote: how long the wire holds (bosses and elites tear free sooner), how often it bites, how far the nightblade may stray. */
+    public static final int GARROTE_TICKS = 40, GARROTE_TOUGH = 12, GARROTE_PULSE = 10;
+    static final double GARROTE_RANGE = 6, GARROTE_SLIP = 4;
+    static float garrotePulse(int l, int t) { return 2 * m(l, t); }
+    static float garroteFinish(int l, int t) { return 9 * m(l, t); }
 
     public static final Skill SHADOW_FANG = active("shadow_fang", NB, A, 22, 0x8060E0, 14, 160, 90,
             AssassinPath::shadowFang, (l, t) -> a(f(9 * m(l, t))));
@@ -71,6 +78,8 @@ public final class AssassinPath {
     public static final Skill NIGHTFALL_STEP = passive("nightfall_step", NB, A, 35, 0x9080E0, (l, t) -> a(f(1.5f * l), f(2 * l)));
     public static final Skill BLACK_LOTUS = active("black_lotus", NB, A, 38, 0x6030B0, 22, 300, 180,
             AssassinPath::blackLotus, (l, t) -> a(f(5 * m(l, t))));
+    public static final Skill GARROTE = active("garrote", NB, A, 40, 0x9070D0, 20, 280, 170,
+            AssassinPath::garrote, (l, t) -> a(f(garrotePulse(l, t)), f(garroteFinish(l, t))));
     public static final Skill NIGHT_TERROR = active("night_terror", NB, A, 42, 0x402080, 22, 480, 300,
             AssassinPath::nightTerror, (l, t) -> a(f(8 * m(l, t))));
     public static final Skill FINISHER = passive("finisher", NB, A, 46, 0xD05080, (l, t) -> a(f(3 * l)));
@@ -159,6 +168,57 @@ public final class AssassinPath {
         return true;
     }
 
+    /**
+     * Garrote: the nightblade is behind the foe in their sights at once, a wire round its throat. It is held where it
+     * stands and chokes, then a last pull, twice as hard on one that never saw them coming. If they stray too far from it
+     * the wire slips.
+     */
+    static boolean garrote(ServerPlayer p, Skill s, int l) {
+        LivingEntity target = aim(p, GARROTE_RANGE, x -> canHit(p, x));
+        if (target == null) return false;
+        boolean unseen = unaware(p, target);
+        boolean tough = Statuses.tough(target);
+        int hold = tough ? GARROTE_TOUGH : GARROTE_TICKS;
+        blinkTo(p, target, true);
+        fx(target, Kind.GARROTE, s.color(), idOf(p, 0), hold, hold);
+        sound(p, SoundEvents.TRIPWIRE_ATTACH, 1.2f, 0.6f);
+        sound(target, SoundEvents.PLAYER_ATTACK_NODAMAGE, 1f, 0.6f);
+        stun(target, hold + 10);
+        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, hold, 2, false, false, true));
+        float pulse = garrotePulse(l, tier(p)) + stat(p, Stat.AGI, 0.05f);
+        float finish = (garroteFinish(l, tier(p)) + stat(p, Stat.AGI, 0.2f)) * (unseen ? 2 : 1);
+        boolean[] slipped = {false};
+        for (int k = 1; k <= hold; k++) {
+            final int tick = k;
+            later(p, k, () -> {
+                if (slipped[0] || !target.isAlive()) return;
+                if (p.level() != target.level() || p.distanceTo(target) > GARROTE_SLIP) {
+                    slipped[0] = true;
+                    SkillFx.play(target, Kind.GARROTE, s.color(), idOf(p, 0), -1, 0, s.element());
+                    sound(target, SoundEvents.TRIPWIRE_DETACH, 1f, 1.2f);
+                    return;
+                }
+                // it cannot pull away: held where it stands
+                if (!tough) {
+                    target.setDeltaMovement(0, Math.min(0, target.getDeltaMovement().y), 0);
+                    target.hurtMarked = true;
+                }
+                if (tick < hold && tick % GARROTE_PULSE == 0) {
+                    RangerPath.unmoved(target, () -> hit(p, s, target, pulse));
+                    sound(target, SoundEvents.TRIPWIRE_CLICK_ON, 1f, 0.5f);
+                }
+                if (tick == hold) {
+                    RangerPath.unmoved(target, () -> hit(p, s, target, finish));
+                    target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
+                    target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+                    sound(target, SoundEvents.PLAYER_ATTACK_CRIT, 1f, 0.6f);
+                    sound(target, SoundEvents.TRIPWIRE_DETACH, 1f, 0.7f);
+                }
+            });
+        }
+        return true;
+    }
+
     static boolean nightTerror(ServerPlayer p, Skill s, int l) {
         Vec3 at = p.position();
         for (LivingEntity e : foes(p, at, 8)) {
@@ -224,6 +284,10 @@ public final class AssassinPath {
     static float dartSeconds(int l) { return 2 + l / 5f; }
     static float thornPoison(int l) { return 5 + 2 * l; }
     static float pandemicSeconds(int l) { return 6 + l / 2f; }
+    /** Scorpion Sting: ticks the tail takes to come up out of the ground and arch, then to strike. */
+    public static final int STING_RISE = 10, STING_STRIKE = 4;
+    static float stingDamage(int l, int t) { return 11 * m(l, t); }
+    static float stingBurn(int l, int t) { return 1.5f * m(l, t); }
 
     public static final Skill VENOM_SPIT = active("venom_spit", TW, A, 22, 0x8FE04A, 12, 100, 60,
             AssassinPath::venomSpit, (l, t) -> a(f(7 * m(l, t))));
@@ -237,6 +301,8 @@ public final class AssassinPath {
     public static final Skill POTENCY = passive("potency", TW, A, 35, 0xA0FF60, (l, t) -> a(f(2 * l)));
     public static final Skill PLAGUE_TRAIL = active("plague_trail", TW, A, 38, 0x60B030, 22, 400, 260,
             AssassinPath::plagueTrail, (l, t) -> a(f(2.5f * m(l, t))));
+    public static final Skill SCORPION_STING = active("scorpion_sting", TW, A, 40, 0x9AD040, 20, 260, 160,
+            AssassinPath::scorpionSting, (l, t) -> a(f(stingDamage(l, t)), f(stingBurn(l, t))));
     public static final Skill NEUROTOXIN = active("neurotoxin", TW, A, 42, 0xD0FF40, 22, 360, 220,
             AssassinPath::neurotoxin, (l, t) -> a(f(14 * m(l, t))));
     public static final Skill ANTIBODIES = passive("antibodies", TW, A, 46, 0x90D0A0, (l, t) -> a(f(3 * l)));
@@ -321,6 +387,42 @@ public final class AssassinPath {
         return true;
     }
 
+    /**
+     * Scorpion Sting: a scorpion's tail breaks up out of the ground beside the foe in the weaver's sights, arches over it
+     * and strikes: heavy venom, and in what was already poisoned the venom burns on.
+     */
+    static boolean scorpionSting(ServerPlayer p, Skill s, int l) {
+        LivingEntity target = aim(p, 14, x -> canHit(p, x));
+        if (target == null) return false;
+        ServerLevel level = p.serverLevel();
+        Vec3 dir = flat(target.position().subtract(p.position()), p);
+        // up out of the ground on the weaver's right of it, a little back towards them
+        Vec3 right = new Vec3(-dir.z, 0, dir.x);
+        Vec3 base = ground(level, target.position().add(right.scale(1.3 + target.getBbWidth() / 2)).subtract(dir.scale(0.4)));
+        fx(target, Kind.STING, s.color(), base, target.getBbHeight(), STING_RISE + STING_STRIKE);
+        sound(level, base, SoundEvents.ROOTED_DIRT_BREAK, 1.5f, 0.6f);
+        sound(level, base, SoundEvents.SILVERFISH_AMBIENT, 1.2f, 0.5f);
+        later(p, STING_RISE + STING_STRIKE, () -> {
+            if (!target.isAlive() || !canHit(p, target)) return;
+            boolean venomous = poisoned(target);
+            RangerPath.unmoved(target, () -> hit(p, s, target, stingDamage(l, tier(p)) + stat(p, Stat.AGI, 0.2f)));
+            Statuses.apply(target, DamageElement.POISON, 30 + 3 * l, p);
+            Statuses.addVenomStack(target, p);
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
+            sound(target, SoundEvents.TRIDENT_HIT, 1f, 0.6f);
+            sound(target, SoundEvents.SLIME_SQUISH, 1f, 0.7f);
+            if (!venomous) return;
+            // already poisoned: the venom burns on in it
+            float burn = stingBurn(l, tier(p)) + stat(p, Stat.AGI, 0.03f);
+            for (int i = 1; i <= 4; i++) {
+                later(p, i * 20, () -> {
+                    if (target.isAlive()) magic(p, s, target, burn);
+                });
+            }
+        });
+        return true;
+    }
+
     static boolean neurotoxin(ServerPlayer p, Skill s, int l) {
         LivingEntity target = aim(p, 16, x -> canHit(p, x));
         if (target == null) return false;
@@ -371,6 +473,27 @@ public final class AssassinPath {
 
     static float mirrorSeconds(int l) { return 5 + l / 2f; }
     static float mirrorDodge(int l) { return 35 + 3 * l; }
+    /** Twin Fans: ticks a fan's flight takes, out and back, how far they are thrown and how close one must pass to cut. */
+    public static final int FAN_TICKS = 24;
+    static final double FAN_RANGE = 10, FAN_REACH = 1.2;
+    static float fanDamage(int l, int t) { return 6 * m(l, t); }
+
+    /**
+     * Where a war fan is {@code k} of its flight in (0 to 1), thrown from {@code hand} at {@code point}: it curves out on
+     * its own side ({@code side} 1 or -1) to the point, and comes back on the other. Shared with the client.
+     */
+    public static Vec3 fanAt(Vec3 hand, Vec3 point, int side, double k) {
+        Vec3 d = point.subtract(hand);
+        double len = Math.sqrt(d.x * d.x + d.z * d.z);
+        Vec3 across = len < 1.0e-3 ? new Vec3(1, 0, 0) : new Vec3(-d.z / len, 0, d.x / len);
+        double wide = Math.max(2.5, len * 0.6);
+        boolean out = k < 0.5;
+        double t = out ? k * 2 : k * 2 - 1;
+        Vec3 a = out ? hand : point, b = out ? point : hand;
+        Vec3 ctrl = hand.lerp(point, 0.5).add(across.scale((out ? side : -side) * wide));
+        double u = 1 - t;
+        return a.scale(u * u).add(ctrl.scale(2 * u * t)).add(b.scale(t * t));
+    }
 
     public static final Skill PHANTOM_STEP = active("phantom_step", MD, A, 22, 0xB8A0FF, 12, 140, 80,
             AssassinPath::phantomStep, (l, t) -> a(f(7 * m(l, t))));
@@ -384,6 +507,8 @@ public final class AssassinPath {
     public static final Skill TAILWIND = passive("tailwind", MD, A, 35, 0xB0F0E0, (l, t) -> a(f(3 * l)));
     public static final Skill UPDRAFT = active("updraft", MD, A, 38, 0xD8FFF8, 18, 280, 170,
             AssassinPath::updraft, (l, t) -> a(f(7 * m(l, t))));
+    public static final Skill TWIN_FANS = active("twin_fans", MD, A, 40, 0xC8B8FF, 18, 220, 130,
+            AssassinPath::twinFans, (l, t) -> a(f(fanDamage(l, t))));
     public static final Skill AFTERIMAGE_BARRAGE = active("afterimage_barrage", MD, A, 42, 0xC0B0FF, 22, 320, 200,
             AssassinPath::afterimageBarrage, (l, t) -> a(f(5 * m(l, t))));
     public static final Skill SLIPSTREAM = passive("slipstream", MD, A, 46, 0xA0D0FF, (l, t) -> a(f(2 * l)));
@@ -459,6 +584,55 @@ public final class AssassinPath {
         return true;
     }
 
+    /**
+     * Twin Fans: two steel war fans thrown spinning, one curving out to each side, that meet at the foe in the dancer's
+     * sights and come back to their hands: each cuts what it passes and sweeps it along.
+     */
+    static boolean twinFans(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        LivingEntity target = aim(p, FAN_RANGE, x -> canHit(p, x));
+        Vec3 eye = p.getEyePosition();
+        Vec3 aimed = target != null ? target.position().add(0, Math.min(1.1, target.getBbHeight() * 0.6), 0)
+                : p.position().add(facing(p).scale(FAN_RANGE - 1)).add(0, 1.1, 0);
+        // not through a wall
+        var clip = level.clip(new ClipContext(eye, aimed, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+        if (clip.getType() != HitResult.Type.MISS) aimed = clip.getLocation().add(eye.subtract(clip.getLocation()).normalize().scale(0.4));
+        Vec3 point = aimed;
+        float dmg = fanDamage(l, tier(p)) + stat(p, Stat.AGI, 0.15f);
+        fx(p, Kind.TESSEN, s.color(), point, 1, FAN_TICKS);
+        sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1f, 1.5f);
+        sound(p, SoundEvents.BREEZE_SHOOT, 0.7f, 1.4f);
+        List<Set<Integer>> struck = List.of(new HashSet<>(), new HashSet<>());
+        Vec3[] was = new Vec3[2];
+        for (int k = 1; k <= FAN_TICKS; k++) {
+            final int tick = k;
+            later(p, k, () -> {
+                Vec3 hand = p.position().add(0, 1.1, 0);
+                for (int i = 0; i < 2; i++) {
+                    Vec3 at = fanAt(hand, point, i == 0 ? 1 : -1, tick / (double) FAN_TICKS);
+                    Vec3 way = was[i] == null ? at.subtract(hand) : at.subtract(was[i]);
+                    was[i] = at;
+                    Set<Integer> cut = struck.get(i);
+                    for (LivingEntity e : foes(p, at, FAN_REACH + 2)) {
+                        double dx = e.getX() - at.x, dz = e.getZ() - at.z;
+                        if (Math.sqrt(dx * dx + dz * dz) > FAN_REACH + e.getBbWidth() / 2 || at.y < e.getY() - 0.6
+                                || at.y > e.getY() + e.getBbHeight() + 0.6 || !cut.add(e.getId())) continue;
+                        RangerPath.unmoved(e, () -> hit(p, s, e, dmg));
+                        double len = Math.sqrt(way.x * way.x + way.z * way.z);
+                        // swept along the way the fan was going
+                        if (!Statuses.tough(e) && len > 1.0e-3) {
+                            e.setDeltaMovement(way.x / len * 0.55, 0.2, way.z / len * 0.55);
+                            e.hurtMarked = true;
+                        }
+                        sound(e, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f, 1.6f);
+                    }
+                }
+                if (tick % 6 == 0) sound(p, SoundEvents.BREEZE_IDLE_AIR, 0.6f, 1.6f);
+            });
+        }
+        return true;
+    }
+
     static boolean afterimageBarrage(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         Vec3 dir = facing(p);
@@ -521,6 +695,12 @@ public final class AssassinPath {
 
     static float ledgerSeconds(int l) { return 3 + 0.3f * l; }
     static float contractBonus(int l) { return 30 + 3 * l; }
+    /** Chain Gang: how far the irons are thrown and the second may be from the first, the slack in the chain and from the ball. */
+    static final double GANG_RANGE = 12, GANG_PARTNER = 7, GANG_SLACK = 4, BALL_SLACK = 3;
+    static int gangTicks(int l) { return 120 + 6 * l; }
+    public static float gangShare(int l) { return 25 + 2 * l; }
+    static float gangClasp(int l, int t) { return 4 * m(l, t); }
+    static float gangYank(int l, int t) { return 3 * m(l, t); }
 
     public static final Skill CHAIN_HOOK = active("chain_hook", BR, A, 22, 0xC0C8D0, 12, 200, 120,
             AssassinPath::chainHook, (l, t) -> a(f(6 * m(l, t))));
@@ -534,6 +714,8 @@ public final class AssassinPath {
     public static final Skill APPRAISE_WEAKNESS = passive("appraise_weakness", BR, A, 35, 0xFFD080, (l, t) -> a(f(2 * l)));
     public static final Skill BOLA_SNARE = active("bola_snare", BR, A, 38, 0xB0A090, 18, 360, 220,
             AssassinPath::bolaSnare, (l, t) -> a(f(5 * m(l, t))));
+    public static final Skill CHAIN_GANG = active("chain_gang", BR, A, 40, 0xB8B0A8, 22, 360, 220,
+            AssassinPath::chainGang, (l, t) -> a(f(gangClasp(l, t)), f(gangTicks(l) / 20f), f(gangShare(l))));
     public static final Skill COLLECT_DUES = active("collect_dues", BR, A, 42, 0xFF6080, 24, 400, 260,
             AssassinPath::collectDues, (l, t) -> a(f(9 * m(l, t))));
     public static final Skill DEAD_OR_ALIVE = passive("dead_or_alive", BR, A, 46, 0xC09090, (l, t) -> a(f(0.3f * l), f(0.3f * l)));
@@ -624,6 +806,172 @@ public final class AssassinPath {
         return true;
     }
 
+    /** Two creatures in irons ({@code b} null: one chained to an iron ball at {@code ball}). Server thread only. */
+    private static final class Shackle {
+        final LivingEntity a, b;
+        final Vec3 ball;
+        /** The share of a blow on one the other takes too. */
+        final float share;
+        final long until;
+        final ServerPlayer by;
+        final float yank;
+        /** Game time of the last yank: never yet (a Long.MIN_VALUE here would overflow {@code now - yanked}). */
+        long yanked = -100;
+
+        Shackle(LivingEntity a, LivingEntity b, Vec3 ball, float share, long until, ServerPlayer by, float yank) {
+            this.a = a;
+            this.b = b;
+            this.ball = ball;
+            this.share = share;
+            this.until = until;
+            this.by = by;
+            this.yank = yank;
+        }
+    }
+
+    /** Each creature in irons and the pair it is in. */
+    private static final Map<LivingEntity, Shackle> SHACKLED = new WeakHashMap<>();
+    /** A share of a blow is on its way down a chain: the blow it makes is no new one, and is not passed back. */
+    private static boolean sharing;
+
+    /**
+     * Chain Gang: the reaper throws irons on the foe in their sights and the nearest other one to it. Every blow either
+     * takes, the other takes a share of too, and pulled too far apart the chain drags them back together. With no other
+     * near, it is chained to an iron ball: slowed, and it cannot get far from it.
+     */
+    static boolean chainGang(ServerPlayer p, Skill s, int l) {
+        LivingEntity target = aim(p, GANG_RANGE, x -> canHit(p, x));
+        if (target == null) return false;
+        ServerLevel level = p.serverLevel();
+        LivingEntity partner = null;
+        double best = Double.MAX_VALUE;
+        for (LivingEntity e : foes(p, target.position(), GANG_PARTNER)) {
+            if (e == target) continue;
+            double d = e.distanceToSqr(target);
+            if (d < best) {
+                best = d;
+                partner = e;
+            }
+        }
+        int ticks = gangTicks(l);
+        long until = level.getGameTime() + ticks;
+        float yank = gangYank(l, tier(p)) + stat(p, Stat.STR, 0.05f);
+        Shackle sh;
+        if (partner != null) {
+            fx(target, Kind.SHACKLE, s.color(), idOf(partner, 0), 1, ticks);
+            unshackle(target);
+            unshackle(partner);
+            sh = new Shackle(target, partner, null, gangShare(l) / 100f, until, p, yank);
+            SHACKLED.put(partner, sh);
+        } else {
+            Vec3 ball = ground(level, target.position().add(flat(p.position().subtract(target.position()), p).scale(target.getBbWidth() / 2 + 0.8)));
+            fx(target, Kind.SHACKLE, s.color(), ball, 2, ticks);
+            unshackle(target);
+            sh = new Shackle(target, null, ball, 0, until, p, yank);
+            if (!Statuses.tough(target)) target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 1));
+        }
+        SHACKLED.put(target, sh);
+        float clasp = gangClasp(l, tier(p)) + stat(p, Stat.AGI, 0.1f);
+        for (LivingEntity e : partner != null ? List.of(target, partner) : List.of(target)) {
+            RangerPath.unmoved(e, () -> hit(p, s, e, clasp));
+            e.addEffect(new MobEffectInstance(MobEffects.GLOWING, ticks, 0, false, false));
+            sound(e, SoundEvents.CHAIN_PLACE, 1.2f, 0.6f);
+        }
+        sound(p, SoundEvents.CHAIN_BREAK, 1f, 0.6f);
+        sound(target, SoundEvents.IRON_DOOR_CLOSE, 0.8f, 1.4f);
+        drag(sh);
+        return true;
+    }
+
+    /** Whatever irons {@code e} is in come off (it is being shackled anew). */
+    private static void unshackle(LivingEntity e) {
+        Shackle old = SHACKLED.remove(e);
+        if (old == null) return;
+        SHACKLED.remove(old.a, old);
+        if (old.b != null) SHACKLED.remove(old.b, old);
+        // its chain is gone: size 0 only takes it away
+        SkillFx.play(old.a, Kind.SHACKLE, CHAIN_GANG.color(), old.a.position(), 0, 0, CHAIN_GANG.element());
+    }
+
+    /** Each tick of a pair in irons, whoever shackled them: drawn back together when pulled too far apart, until their time is up or one is gone. */
+    private static void drag(Shackle sh) {
+        com.beyondsolo.util.ServerScheduler.schedule(1, () -> {
+            LivingEntity a = sh.a;
+            if (SHACKLED.get(a) != sh) return;
+            long now = a.level().getGameTime();
+            if (now >= sh.until || !a.isAlive() || sh.b != null && (!sh.b.isAlive() || sh.b.level() != a.level())) {
+                SHACKLED.remove(a, sh);
+                if (sh.b != null) SHACKLED.remove(sh.b, sh);
+                return;
+            }
+            Vec3 to = sh.b != null ? sh.b.position() : sh.ball;
+            double dx = to.x - a.getX(), dz = to.z - a.getZ();
+            double over = Math.sqrt(dx * dx + dz * dz) - (sh.b != null ? GANG_SLACK : BALL_SLACK);
+            if (over > 0) {
+                haul(a, to, over);
+                if (sh.b != null) haul(sh.b, a.position(), over);
+                if (now - sh.yanked >= 20) {
+                    sh.yanked = now;
+                    a.level().playSound(null, a.getX(), a.getY(), a.getZ(), SoundEvents.CHAIN_HIT, net.minecraft.sounds.SoundSource.PLAYERS, 1f, 0.6f);
+                    if (sh.by.isAlive() && !sh.by.hasDisconnected() && sh.by.level() == a.level()) {
+                        for (LivingEntity e : sh.b != null ? List.of(a, sh.b) : List.of(a)) {
+                            if (canHit(sh.by, e)) RangerPath.unmoved(e, () -> SkillActions.hit(sh.by, CHAIN_GANG, e, sh.yank, false));
+                        }
+                    }
+                }
+            }
+            drag(sh);
+        });
+    }
+
+    /** A creature in irons pulled {@code over} too far: dragged back towards {@code to} (bosses and elites stand their ground). */
+    private static void haul(LivingEntity e, Vec3 to, double over) {
+        if (Statuses.tough(e)) return;
+        double dx = to.x - e.getX(), dz = to.z - e.getZ();
+        double flat = Math.sqrt(dx * dx + dz * dz);
+        if (flat < 1.0e-3) return;
+        double pull = Math.min(0.7, 0.2 + over * 0.4);
+        e.setDeltaMovement(dx / flat * pull, Math.max(e.getDeltaMovement().y, 0.05), dz / flat * pull);
+        e.hurtMarked = true;
+    }
+
+    /** Whether a share of a blow is on its way down a chain now: it is no new blow from its hunter, and nothing adds to it. */
+    static boolean sharing() {
+        return sharing;
+    }
+
+    /**
+     * A creature in irons lost {@code dealt} to a blow: the one chained to it takes a share of that too, from the same
+     * hand (so its kill and spoils are that hunter's), and a jolt runs down the chain.
+     */
+    static void shackleBlow(LivingEntity victim, DamageSource source, float dealt) {
+        if (sharing || SHACKLED.isEmpty() || dealt <= 0) return;
+        Shackle sh = SHACKLED.get(victim);
+        if (sh == null || sh.b == null || victim.level().getGameTime() >= sh.until) return;
+        LivingEntity other = sh.a == victim ? sh.b : sh.a;
+        net.minecraft.world.entity.Entity by = source.getEntity();
+        if (by == null || by == sh.a || by == sh.b || !other.isAlive()) return;
+        int invulnerable = other.invulnerableTime;
+        float lastHurt = other.lastHurt;
+        sharing = true;
+        try {
+            other.invulnerableTime = 0;
+            RangerPath.unmoved(other, () -> other.hurt(victim.damageSources().indirectMagic(victim, by), dealt * sh.share));
+        } finally {
+            sharing = false;
+            other.invulnerableTime = invulnerable;
+            other.lastHurt = lastHurt;
+        }
+        SkillFx.play(victim, Kind.SHACKLE, CHAIN_GANG.color(), idOf(other, 0), -1, 0, CHAIN_GANG.element());
+    }
+
+    /** Whom a creature is chained to now (null if none, or an iron ball). Public for the game tests. */
+    public static LivingEntity chainedTo(LivingEntity e) {
+        Shackle sh = SHACKLED.get(e);
+        if (sh == null || e.level().getGameTime() >= sh.until) return null;
+        return sh.a == e ? sh.b : sh.a;
+    }
+
     static boolean collectDues(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         List<LivingEntity> near = foes(p, p.position(), 14);
@@ -672,6 +1020,15 @@ public final class AssassinPath {
 
     static float moonlessSeconds(int l) { return 5 + l / 2f; }
     static float penumbraChance(int l) { return 5 + 2 * l; }
+    /** Shadow Impale: how far the sovereign's call reaches, how long a creature hangs on its spike and how high. */
+    static final double IMPALE_RANGE = 12, IMPALE_LIFT = 1.2;
+    public static final int IMPALE_HOLD = 20;
+    static float impaleDamage(int l, int t) { return 14 * m(l, t); }
+
+    /** Ticks before the spike under a creature {@code dist} away comes up: the nearest first. */
+    static int impaleDelay(double dist) {
+        return 2 + (int) (dist / 2);
+    }
 
     public static final Skill UMBRAL_LANCE = active("umbral_lance", ES, S, 22, 0x7A4FF0, 20, 140, 80,
             AssassinPath::umbralLance, (l, t) -> a(f(18 * m(l, t))));
@@ -685,6 +1042,8 @@ public final class AssassinPath {
     public static final Skill PENUMBRA = passive("penumbra", ES, S, 35, 0x8060C0, (l, t) -> a(f(penumbraChance(l))));
     public static final Skill CRESCENT_REAVER = active("crescent_reaver", ES, S, 38, 0xA080FF, 28, 260, 160,
             AssassinPath::crescentReaver, (l, t) -> a(f(14 * m(l, t))));
+    public static final Skill SHADOW_IMPALE = active("shadow_impale", ES, S, 40, 0x6A40E0, 30, 400, 250,
+            AssassinPath::shadowImpale, (l, t) -> a(f(impaleDamage(l, t))));
     public static final Skill STARLESS_PRISON = active("starless_prison", ES, S, 42, 0x6040C0, 30, 560, 360,
             AssassinPath::starlessPrison, (l, t) -> a(f(12 * m(l, t))));
     public static final Skill LORD_OF_NIGHT = passive("lord_of_night", ES, S, 46, 0x503090, (l, t) -> a(f(2 * l)));
@@ -785,6 +1144,57 @@ public final class AssassinPath {
             });
         }
         return true;
+    }
+
+    /**
+     * Shadow Impale: every foe's own shadow turns on it. Its shadow darkens under it, and a spike of black glass shoots up
+     * out of it, the nearest first: it is struck and blinded, and what is not a boss or an elite hangs on the spike.
+     */
+    static boolean shadowImpale(ServerPlayer p, Skill s, int l) {
+        List<LivingEntity> near = foes(p, p.position(), IMPALE_RANGE);
+        if (near.isEmpty()) return false;
+        float dmg = impaleDamage(l, tier(p)) + stat(p, Stat.AGI, 0.25f);
+        sound(p, SoundEvents.WARDEN_SONIC_CHARGE, 0.7f, 1.5f);
+        sound(p, SoundEvents.SCULK_CATALYST_BLOOM, 1.5f, 0.6f);
+        for (LivingEntity e : near) {
+            int delay = impaleDelay(e.distanceTo(p));
+            boolean lift = !Statuses.tough(e) && !(e instanceof net.minecraft.world.entity.player.Player);
+            fx(e, Kind.IMPALE, s.color(), e.position(), lift ? delay : -delay, IMPALE_HOLD);
+            later(p, delay, () -> {
+                if (!e.isAlive() || !canHit(p, e)) return;
+                magic(p, s, e, dmg);
+                e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0));
+                stun(e, IMPALE_HOLD + 10);
+                sound(e, SoundEvents.AMETHYST_BLOCK_BREAK, 1.2f, 0.5f);
+                sound(e, SoundEvents.TRIDENT_HIT, 1f, 0.5f);
+                if (lift) impale(p, e);
+            });
+        }
+        return true;
+    }
+
+    /** Hung up on its spike: lifted off the ground, held there, then let fall. */
+    private static void impale(ServerPlayer p, LivingEntity e) {
+        Vec3 foot = e.position();
+        double lift = IMPALE_LIFT;
+        // not up into a ceiling
+        while (lift > 0.2 && !e.level().noCollision(e, e.getBoundingBox().move(0, lift, 0))) lift -= 0.2;
+        double up = lift;
+        for (int k = 1; k <= IMPALE_HOLD; k++) {
+            final int tick = k;
+            later(p, k, () -> {
+                if (!e.isAlive()) return;
+                e.fallDistance = 0;
+                if (tick == IMPALE_HOLD) {
+                    e.setDeltaMovement(0, -0.1, 0);
+                    e.hurtMarked = true;
+                    return;
+                }
+                e.setPos(foot.x, foot.y + up * Math.min(1, tick / 3.0), foot.z);
+                e.setDeltaMovement(Vec3.ZERO);
+                e.hurtMarked = true;
+            });
+        }
     }
 
     static boolean starlessPrison(ServerPlayer p, Skill s, int l) {
