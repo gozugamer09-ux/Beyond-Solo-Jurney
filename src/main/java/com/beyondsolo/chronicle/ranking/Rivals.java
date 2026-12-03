@@ -9,9 +9,9 @@ import java.util.List;
 /**
  * The rival hunters on the rankings, from the world's strongest S-ranks down to an E-rank who started the same week as
  * the player. Every name is our own. Their numbers are a stand-in until the hunter association brings the national
- * rankings (and are balanced with everything else at the end). Each stands near their rank's home level on the power
- * curve ({@code system.Balance#homeLevel}: E 3, D 13, C 26, B 41, A 56, S 74), and even the best of them stays below
- * the level cap however long the world runs, so a hunter at the cap can take first place.
+ * rankings (and are balanced with everything else at the end). Each stands near the level hunters reach their rank at
+ * ({@code system.Balance#bandStart}: E 1, D 11, C 24, B 39, A 54, S 72), and even the best of them stays below the
+ * level cap however long the world runs, so a hunter at the cap can take first place.
  */
 public final class Rivals {
     public static final String AZURE_TIDE = "azure_tide";

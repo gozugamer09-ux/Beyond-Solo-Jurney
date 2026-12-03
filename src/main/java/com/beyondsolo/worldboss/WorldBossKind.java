@@ -101,7 +101,7 @@ public enum WorldBossKind {
      * cap, so the strongest hunters, crowned or invested, still meet something stronger than they are.
      */
     public static final float SOVEREIGN_HEALTH_GROWTH = 2.0f;
-    public static final float SOVEREIGN_DAMAGE_GROWTH = 1.6f;
+    public static final float SOVEREIGN_DAMAGE_GROWTH = 1.35f;
 
     /**
      * The level of the hunters it is sized for when nobody stronger comes for it ({@link WorldBosses#threatLevel}): a
@@ -111,12 +111,15 @@ public enum WorldBossKind {
         return tier == Tier.WORLD ? Math.min(S_LEVEL, WorldBossConfig.minLevel()) : S_LEVEL;
     }
 
-    /** Its max health sized for hunters of S's home level (about 85,000 to 105,000 on today's curve). */
+    /**
+     * Its max health sized for hunters of S's home level (about 1.5 to 3 million on today's curve; past
+     * {@link ColossalBoss#HEALTH_CEILING} it is carried as bulk).
+     */
     public float health() {
         return health(S_LEVEL);
     }
 
-    /** The damage of its plain blow at S's home level (about 560 to 680 on today's curve); each move is a multiple of it. */
+    /** The damage of its plain blow at S's home level (about 1,400 to 2,200 on today's curve); each move is a multiple of it. */
     public float damage() {
         return damage(S_LEVEL);
     }

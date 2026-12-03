@@ -105,9 +105,9 @@ public final class EnemyHooks {
             if (element == null && t.has(Affix.WARDED) && source.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
                 event.setAmount(event.getAmount() * 0.67f);
             }
-            // thorns: a melee strike cuts the striker
+            // thorns: a melee strike cuts the striker (a cut thrown back is no strike: two thorned never trade cuts forever)
             if (t.has(Affix.THORNED) && source.getDirectEntity() instanceof LivingEntity striker && source.getDirectEntity() == source.getEntity()
-                    && striker != victim && event.getAmount() > 0) {
+                    && striker != victim && event.getAmount() > 0 && !source.is(net.minecraft.world.damagesource.DamageTypes.THORNS)) {
                 float back = 1 + event.getAmount() * 0.15f;
                 ServerScheduler.schedule(1, () -> {
                     if (striker.isAlive()) striker.hurt(victim.damageSources().thorns(victim), back);

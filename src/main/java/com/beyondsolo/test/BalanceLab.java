@@ -76,6 +76,11 @@ public final class BalanceLab {
             attackStrengthTicker = 10_000;
             com.beyondsolo.system.Exhaustion.recover(this, 0);
         }
+
+        /** The next swing lands at full strength (fatigue left as it is). */
+        public void ready() {
+            attackStrengthTicker = 10_000;
+        }
     }
 
     /** Free stat points a level from quests, chapters and rewards on top of the three a level brings. */

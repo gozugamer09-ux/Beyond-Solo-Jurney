@@ -384,8 +384,8 @@ public final class ThroneTrial {
         s.goal = roster.size();
         SystemData sys = SystemAPI.get(s.player);
         float hunter = com.beyondsolo.enemy.HiddenLevel.hunterLevel(sys);
-        double health = COURT_HEALTH * Balance.healthAt(hunter);
-        double damage = COURT_DAMAGE * Balance.damageAt(hunter);
+        double health = COURT_HEALTH * Balance.hunterHealthAt(hunter);
+        double damage = COURT_DAMAGE * Balance.hunterDamageAt(hunter);
         for (int i = 0; i < roster.size(); i++) {
             Vec3 at = feet.get((i * 3 + wave) % feet.size());
             Mob mob = roster.get(i).create(level);
@@ -480,8 +480,8 @@ public final class ThroneTrial {
         boss.setYBodyRot(0f);
         SystemData sys = SystemAPI.get(s.player);
         float hunter = com.beyondsolo.enemy.HiddenLevel.hunterLevel(sys);
-        boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(ARBITER_HEALTH * Balance.BOSS_HEALTH * Balance.healthAt(hunter));
-        boss.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(ARBITER_DAMAGE * Balance.BOSS_DAMAGE * Balance.damageAt(hunter));
+        boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(ARBITER_HEALTH * Balance.BOSS_HEALTH * Balance.hunterHealthAt(hunter));
+        boss.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(ARBITER_DAMAGE * Balance.BOSS_DAMAGE * Balance.hunterDamageAt(hunter));
         boss.setHealth(boss.getMaxHealth());
         boss.addTag(COURT_TAG);
         level.addFreshEntity(boss);

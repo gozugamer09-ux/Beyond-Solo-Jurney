@@ -152,8 +152,8 @@ public class GuildHunterEntity extends PathfinderMob {
         entityData.set(LEVEL, h.level);
         entityData.set(COLOR, guildColor & 0xFFFFFF);
         double[] k = roleScale(h.cls);
-        getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.max(20, 20 * Balance.damageAt(h.level) * k[0] * GuildConfig.HUNTER_HEALTH.get()));
-        power = (float) Math.max(1, 5 * Balance.healthAt(h.level) * k[1] * GuildConfig.HUNTER_DAMAGE.get());
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.max(20, 20 * Balance.hunterDamageAt(h.level) * k[0] * GuildConfig.HUNTER_HEALTH.get()));
+        power = (float) Math.max(1, 5 * Balance.hunterHealthAt(h.level) * k[1] * GuildConfig.HUNTER_DAMAGE.get());
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(h.cls == PlayerClass.ASSASSIN ? 0.36 : h.cls == PlayerClass.GUARDIAN ? 0.3 : 0.33);
         setHealth(getMaxHealth());
         gear(h.cls, Balance.rankFor(h.level));
@@ -199,8 +199,8 @@ public class GuildHunterEntity extends PathfinderMob {
     /** What a hunter of {@code cls} at {@code level} has: {health, one blow's damage} (the guilds' own scale). */
     public static double[] strength(PlayerClass cls, int level) {
         double[] k = roleScale(cls);
-        return new double[]{Math.max(20, 20 * Balance.damageAt(level) * k[0] * GuildConfig.HUNTER_HEALTH.get()),
-                Math.max(1, 5 * Balance.healthAt(level) * k[1] * GuildConfig.HUNTER_DAMAGE.get())};
+        return new double[]{Math.max(20, 20 * Balance.hunterDamageAt(level) * k[0] * GuildConfig.HUNTER_HEALTH.get()),
+                Math.max(1, 5 * Balance.hunterHealthAt(level) * k[1] * GuildConfig.HUNTER_DAMAGE.get())};
     }
 
     /** Health and damage for each class: {health, damage} times a hunter's of the level. */
