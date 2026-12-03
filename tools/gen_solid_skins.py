@@ -125,6 +125,14 @@ def cloth():
     save("cloth", hem, dissolve(82), grain)
 
 
+def stone():
+    """Dressed stone: millstones. Grey granite grain, flecked darker and lighter; no light of its own."""
+    speckle = fbm(SIZE, SIZE, 16, 16, 3, 91)
+    flecks = smooth(0.68, 0.84, fbm(SIZE, SIZE, 32, 32, 2, 92))
+    grain = 0.52 + 0.38 * speckle - 0.22 * flecks
+    save("stone", np.zeros((SIZE, SIZE)), dissolve(93), grain)
+
+
 def preview(path):
     tiles = []
     for name, out in SAVED:
@@ -144,6 +152,7 @@ if __name__ == "__main__":
     water()
     hot()
     cloth()
+    stone()
     if "--preview" in sys.argv:
         preview(sys.argv[sys.argv.index("--preview") + 1])
     print("wrote", ", ".join(n for n, _ in SAVED))

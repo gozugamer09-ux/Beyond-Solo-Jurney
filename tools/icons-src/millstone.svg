@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><!-- drawn for this project in the icons' bold style: a millstone, its furrows and the square eye through it -->
+ <g fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="128" cy="128" r="104"/>
+  <path d="M143 165 L132 206"/>
+  <path d="M103 159 L63 170"/>
+  <path d="M88 122 L59 93"/>
+  <path d="M113 91 L124 50"/>
+  <path d="M153 97 L193 86"/>
+  <path d="M168 134 L197 163"/>
+ </g>
+ <rect x="108" y="108" width="40" height="40" rx="4" fill="#000"/>
+</svg>

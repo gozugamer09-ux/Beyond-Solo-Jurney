@@ -46,7 +46,9 @@ final class Solids {
     static final ResourceLocation HOT = skin("hot");
     /** Linen and straps: a weave of threads, u along the strip and v across it, a faint warm thread along each hem. */
     static final ResourceLocation CLOTH = skin("cloth");
-    private static final ResourceLocation[] SOLID = {EDGE, CRYSTAL, MAGMA, METAL, BARK, HOT, CLOTH};
+    /** Dressed stone: grey grain, no light of its own. */
+    static final ResourceLocation STONE = skin("stone");
+    private static final ResourceLocation[] SOLID = {EDGE, CRYSTAL, MAGMA, METAL, BARK, HOT, CLOTH, STONE};
     private static final ResourceLocation[] GLASS = {CRYSTAL, WATER};
 
     private static ResourceLocation skin(String name) {

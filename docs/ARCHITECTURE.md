@@ -836,7 +836,7 @@ for hunters who raise shadows):
   teleported entity is interpolated by the client and would be seen sliding from one spot to the other).
 
 **The second set** (`SharedSkills` for every class, then one file per base class with six more: `WarriorSkills`,
-`AssassinSkills`, `RangerSkills`, `MageSkills` and `HealerSkills` so far). Same shape as the class paths, plain
+`AssassinSkills`, `RangerSkills`, `MageSkills`, `HealerSkills` and `GuardianSkills`). Same shape as the class paths, plain
 `Skills.add` entries with no subclass, taught by level like the first eight. Every class: Knife Volley (three knives
 at the creature in your sights, the last pins it), Grappling Hook (hauls you to the wall you aim at, or bites a
 creature and you strike it as you arrive; too close is refused), Parry (the first blow in a short window keeps only
@@ -873,12 +873,23 @@ sights or yourself: a heal, the bleeding cleared, `BalanceHooks.keep` on every b
 middle, three tolls; what stands under it while it is down is not drawn, `SkillWorldFx.hidden` from the living and the
 GeckoLib render events in `SkillClientEvents`), Lifeseed (blooms on its bearer below 35%), Grace Under Fire (passive:
 a blow lights stronger heals, `HealerSkills.grace` in `HealerPath.healPower`) and Censer Sweep (two laps on its chain,
-the second flings; its incense heals the healer and their party). Blows that come again and again at one creature
-(pylon shots, orb icicles, tolls, the censer's first lap) go through `RangerPath.unmoved` so they don't drive it out
+the second flings; its incense heals the healer and their party). Guardian: Thrown Gauntlet (strikes the creature in
+your sights, which is challenged: it turns on the guardian every half second and its blows on anyone else keep
+`CHALLENGE_KEEP` through `BalanceHooks.keep`), Iron Vow (an iron chain to the hunter in your sights: a share of every
+blow struck at them falls on the guardian as the same blow from the same attacker, sized back down when it was sized
+for vanilla, leaving the guardian's hit cooldown as it was; `sharing` keeps it from going round two guardians bound to
+each other, and it breaks past 24 blocks), War Standard (planted a little ahead of the guardian: what is close is thrown back, and
+hunters by it keep less of every blow and shake off fatigue), Millstones (two stones rolling round the guardian on
+their edges, both sides placing them with `GuardianSkills.millstone`: they strike what they roll over and grind what is
+shot at the guardian), Stalwart (passive: a creature's blow takes fatigue off, once a second) and Iron Anchor (comes
+down on the creature in your sights and moors it on its chain: past `MOOR_REACH` it is hauled back, bosses and elites
+tear free sooner). Blows that come again and again at one creature (pylon shots, orb icicles, tolls, the censer's
+first lap, the millstones on bosses and elites) go through `RangerPath.unmoved` so they don't drive it out
 of reach. Looks: `client.skill.MageFx` (`ICICLE`, `BOULDER`, `COFFIN` with size 0 its breaking, `PYLON` with size 0 a
 shot, `FROST` with size 0 an icicle) and `client.skill.HealerFx` (`FLASK`, `BANDAGE`, `BELL`, `SEED` with size 0 its
-bloom, `CENSER`), made with `Solids.lathe` (a turned profile: the hollow bell, the flask, the censer), `Solids.band`
-(strips of linen) and `Solids.leaf`, and a `CLOTH` skin (`tools/gen_solid_skins.py`). A new skill's name must not be
+bloom, `CENSER`) and `client.skill.GuardianFx` (`GAUNTLET`, `VOW` with size 0 a blow running down it and -1 its
+snapping, `STANDARD`, `MILLSTONE`, `ANCHOR` with size -1 its chain to the moored creature), made with `Solids.lathe` (a turned profile: the hollow bell, the flask, the censer), `Solids.band`
+(strips of linen) and `Solids.leaf`, and `CLOTH` and `STONE` skins (`tools/gen_solid_skins.py`). A new skill's name must not be
 taken by a weapon trait (`trait.beyondsolo.*`) either: Backstab and Split Shot were, so the skills are Blindside and
 Forked Shot. Tests: `test/SkillSetGameTests`.
 

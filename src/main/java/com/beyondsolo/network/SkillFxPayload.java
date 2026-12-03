@@ -305,7 +305,27 @@ public record SkillFxPayload(int entityId, Kind kind, int color, float x, float 
          * A censer swung on its chain round the entity, {@code size} out, then its incense hanging where it was swung until
          * {@code duration} ticks have gone.
          */
-        CENSER
+        CENSER,
+        /**
+         * A steel gauntlet thrown from the entity's hand at the creature whose id x and y carry (as a {@link #GRASP}'s holder),
+         * {@code size} blocks off, striking it in {@code duration} ticks; it then lies where it fell for z ticks.
+         */
+        GAUNTLET,
+        /**
+         * Size 1: an iron chain from the entity to the hunter whose id x and y carry, for {@code duration} ticks. Size 0: a
+         * blow on that hunter passes along it to the entity. Size -1: it snaps.
+         */
+        VOW,
+        /** A war standard driven into the ground at (x,y,z), standing until {@code duration} ticks have gone; size = the radius it holds. */
+        STANDARD,
+        /** Two millstones rolling round the entity on their edges, {@code size} out, for {@code duration} ticks. */
+        MILLSTONE,
+        /**
+         * Size 0 or more: an anchor flung from the entity's hand to come down on (x,y,z) in {@code duration} ticks, standing
+         * there {@code size} ticks more. Size -1: the chain from the anchor standing at (x,y,z) to the entity moored to it,
+         * for {@code duration} ticks.
+         */
+        ANCHOR
     }
 
     /** The species a {@link Kind#BEAST} can be. */

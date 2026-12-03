@@ -8,6 +8,7 @@ import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.quest.QuestEngine;
 import com.beyondsolo.quest.QuestTestAccess;
 import com.beyondsolo.skill.AssassinSkills;
+import com.beyondsolo.skill.GuardianSkills;
 import com.beyondsolo.skill.HealerSkills;
 import com.beyondsolo.skill.MageSkills;
 import com.beyondsolo.skill.RangerSkills;
@@ -54,7 +55,7 @@ import java.util.UUID;
 
 /**
  * The second set of skills: the ones every class shares (knives, a grappling hook, a parry, a breather and two
- * passives) and each class's own (all but the guardian's so far). Run with {@code ./gradlew runGameTestServer}.
+ * passives) and each class's own. Run with {@code ./gradlew runGameTestServer}.
  *
  * <p>Blows on the hunter are posted as damage events, since a stand-in player can't be hurt; blows on creatures are
  * real. Crits and dodges are off wherever damage is compared.</p>
@@ -937,6 +938,148 @@ public final class SkillSetGameTests {
                     + helper.relativeVec(front.position()));
             helper.runAfterDelay(16, () -> {
                 helper.assertTrue(p.getHealth() > before, "the incense heals the healer standing in it: " + before + " -> " + p.getHealth());
+                helper.succeed();
+            });
+        });
+    }
+
+    // ================================================================ guardian
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void thrownGauntletStrikesAndChallengesIt(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.GUARDIAN, GuardianSkills.THROWN_GAUNTLET);
+        ServerPlayer other = hunter(helper);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 4), 400);
+        float plain = incoming(other, other.damageSources().mobAttack(z), 20), own = incoming(p, p.damageSources().mobAttack(z), 20);
+        Tally t = tally(helper, z, p);
+        face(p, z.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, GuardianSkills.THROWN_GAUNTLET), "the gauntlet flies");
+        helper.runAfterDelay(6, () -> {
+            helper.assertTrue(t.blows == 1, "it struck: " + t.blows + " (and " + t.others + " from elsewhere)");
+            helper.assertTrue(GuardianSkills.challenger(z) == p, "and the monster is challenged by the guardian");
+            float lighter = incoming(other, other.damageSources().mobAttack(z), 20);
+            helper.assertTrue(Math.abs(lighter - plain * GuardianSkills.CHALLENGE_KEEP) < 0.05f, "its blows on anyone else land lighter: " + lighter + " of " + plain);
+            float challenger = incoming(p, p.damageSources().mobAttack(z), 20);
+            helper.assertTrue(Math.abs(challenger - own) < 0.05f, "on the guardian, as before: " + challenger + " vs " + own);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void ironVowTakesAShareOfTheBoundHuntersBlows(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.GUARDIAN, GuardianSkills.IRON_VOW);
+        Zombie z = zombie(helper, new BlockPos(4, 2, 1), 400);
+        // a stand-in hunter is in no level's lists, so nobody is ever in the guardian's sights here
+        helper.assertTrue(!SkillAPI.cast(p, GuardianSkills.IRON_VOW), "nobody to bind");
+        helper.assertTrue(cooldown(p, GuardianSkills.IRON_VOW) == 0, "a refused vow costs nothing");
+        ServerPlayer ally = hunter(helper);
+        float plain = incoming(ally, ally.damageSources().mobAttack(z), 20), fall = incoming(ally, ally.damageSources().fall(), 6);
+        GuardianSkills.vow(p, ally, 5);
+        helper.assertTrue(GuardianSkills.sworn(ally) == p, "bound");
+        float share = GuardianSkills.vowShare(5) / 100f;
+        float kept = incoming(ally, ally.damageSources().mobAttack(z), 20);
+        helper.assertTrue(Math.abs(kept - plain * (1 - share)) < 0.05f, "the guardian takes their share: " + kept + " of " + plain);
+        float fell = incoming(ally, ally.damageSources().fall(), 6);
+        helper.assertTrue(Math.abs(fell - fall) < 0.05f, "a blow nobody struck is the hunter's own: " + fell + " vs " + fall);
+        // more than its reach apart, the chain breaks
+        ally.moveTo(ally.getX() + GuardianSkills.VOW_REACH + 2, ally.getY(), ally.getZ());
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(GuardianSkills.sworn(ally) == null, "the chain broke");
+            float alone = incoming(ally, ally.damageSources().mobAttack(z), 20);
+            helper.assertTrue(Math.abs(alone - plain) < 0.05f, "and their blows are their own again: " + alone + " vs " + plain);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void warStandardThrowsBackWhatIsCloseAndGuardsTheHuntersByIt(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.GUARDIAN, GuardianSkills.WAR_STANDARD);
+        // turned so that it goes in straight ahead of them, at (1.5, 4.1) in the arena
+        p.setYRot(-25);
+        Zombie close = zombie(helper, new BlockPos(2, 2, 4), 400), far = zombie(helper, new BlockPos(5, 2, 5), 400);
+        Tally a = tally(helper, close, p), b = tally(helper, far, p);
+        float plain = incoming(p, p.damageSources().mobAttack(far), 20);
+        SystemAPI.addExhaustion(p, 50);
+        helper.assertTrue(SkillAPI.cast(p, GuardianSkills.WAR_STANDARD), "the standard comes down");
+        float tired = SystemAPI.get(p).exhaustion();
+        helper.runAfterDelay(GuardianSkills.STANDARD_DROP + 2, () -> {
+            helper.assertTrue(a.blows == 1 && b.blows == 0, "it struck what was close, and only that: " + a.blows + ", " + b.blows
+                    + " (and " + a.others + ", " + b.others + " from elsewhere)");
+            helper.assertTrue(helper.relativeVec(close.position()).x > 2.9, "and threw it back: " + helper.relativeVec(close.position()));
+            helper.assertTrue(GuardianSkills.rallied(p), "the guardian stands by it");
+            float cut = incoming(p, p.damageSources().mobAttack(far), 20);
+            float keep = 1 - GuardianSkills.standardCut(5) / 100f;
+            helper.assertTrue(Math.abs(cut - plain * keep) < 0.05f, "every blow lands lighter by it: " + cut + " of " + plain);
+            helper.runAfterDelay(20, () -> {
+                float now = SystemAPI.get(p).exhaustion();
+                helper.assertTrue(Math.abs(tired - now - GuardianSkills.STANDARD_RELIEF) < 1e-3, "a second by it eases fatigue: " + tired + " -> " + now);
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void millstonesRollOverWhatIsCloseAndGrindWhatIsShot(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.GUARDIAN, GuardianSkills.MILLSTONES);
+        Zombie close = zombie(helper, new BlockPos(1, 2, 3), 400), far = zombie(helper, new BlockPos(5, 2, 5), 400);
+        Tally a = tally(helper, close, p), b = tally(helper, far, p);
+        // an arrow in the air where the second stone passes a quarter of a lap in (it went round from behind the guardian)
+        Arrow shot = new Arrow(EntityType.ARROW, helper.getLevel());
+        Vec3 in = helper.absoluteVec(new Vec3(4, 2.9, 1.5));
+        shot.moveTo(in.x, in.y, in.z);
+        shot.setNoGravity(true);
+        shot.setDeltaMovement(Vec3.ZERO);
+        helper.getLevel().addFreshEntity(shot);
+        double was = helper.relativeVec(close.position()).z;
+        helper.assertTrue(SkillAPI.cast(p, GuardianSkills.MILLSTONES), "the stones roll");
+        helper.runAfterDelay(GuardianSkills.MILL_LAP / 2, () -> {
+            helper.assertTrue(a.blows >= 1 && b.blows == 0, "they rolled over what was close, and only that: " + a.blows + ", " + b.blows
+                    + " (and " + a.others + ", " + b.others + " from elsewhere)");
+            helper.assertTrue(helper.relativeVec(close.position()).z > was + 0.5, "and threw it back: " + helper.relativeVec(close.position()));
+            helper.assertTrue(shot.isRemoved(), "the arrow was ground to nothing");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void stalwartSteadiesTheGuardianOnceASecond(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.GUARDIAN, GuardianSkills.STALWART);
+        Zombie z = zombie(helper, new BlockPos(4, 2, 1), 400);
+        SystemAPI.addExhaustion(p, 50);
+        float tired = SystemAPI.get(p).exhaustion();
+        float relief = GuardianSkills.stalwartRelief(5);
+        incoming(p, p.damageSources().mobAttack(z), 2);
+        float once = SystemAPI.get(p).exhaustion();
+        helper.assertTrue(Math.abs(tired - once - relief) < 1e-3, "a blow steadies the guardian: " + tired + " -> " + once);
+        incoming(p, p.damageSources().mobAttack(z), 2);
+        helper.assertTrue(SystemAPI.get(p).exhaustion() == once, "at most once a second");
+        helper.runAfterDelay(21, () -> {
+            incoming(p, p.damageSources().mobAttack(z), 2);
+            float again = SystemAPI.get(p).exhaustion();
+            helper.assertTrue(Math.abs(once - again - relief) < 1e-3, "a second on, again: " + once + " -> " + again);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH)
+    public static void ironAnchorComesDownAndMoorsTheMonsterToIt(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.GUARDIAN, GuardianSkills.IRON_ANCHOR);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 4), 400), beside = zombie(helper, new BlockPos(2, 2, 5), 400);
+        Tally a = tally(helper, z, p), b = tally(helper, beside, p);
+        face(p, z.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, GuardianSkills.IRON_ANCHOR), "the anchor is flung");
+        helper.runAfterDelay(GuardianSkills.ANCHOR_FLIGHT + 1, () -> {
+            helper.assertTrue(a.blows == 1 && b.blows == 1, "it came down on both: " + a.blows + ", " + b.blows
+                    + " (and " + a.others + ", " + b.others + " from elsewhere)");
+            helper.assertTrue(GuardianSkills.moored(z) && !GuardianSkills.moored(beside), "the one in the sights is moored to it");
+            Vec3 at = GuardianSkills.mooredTo(z);
+            helper.assertTrue(z.position().distanceTo(at) < 2.5, "it came down at its feet: " + z.position().distanceTo(at));
+            // dragged off past its chain's reach, it is hauled back
+            Vec3 off = helper.absoluteVec(new Vec3(5.5, 2, 4.5));
+            z.teleportTo(off.x, off.y, off.z);
+            helper.runAfterDelay(12, () -> {
+                double flat = Math.sqrt((z.getX() - at.x) * (z.getX() - at.x) + (z.getZ() - at.z) * (z.getZ() - at.z));
+                helper.assertTrue(flat <= GuardianSkills.MOOR_REACH + 0.3, "hauled back within reach of the anchor: " + flat);
                 helper.succeed();
             });
         });
