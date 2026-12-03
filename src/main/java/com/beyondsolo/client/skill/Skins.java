@@ -58,6 +58,8 @@ final class Skins {
 
     /** Draws every batch still open: the energy skins, then the light added over them. */
     static void flush(MultiBufferSource.BufferSource buffers) {
+        // the hardened shapes first, so the light drawn after them blends over them
+        Solids.flush(buffers);
         for (ResourceLocation tex : ENERGY) buffers.endBatch(ModRenderTypes.energy(tex));
         buffers.endBatch(ModRenderTypes.softTexture(SCORCH));
         buffers.endBatch(ModRenderTypes.softTexture(SMOKE));
@@ -587,8 +589,9 @@ final class Skins {
     }
 
     /**
-     * A spear of energy flying along {@code dir} with its point at {@code head}: {@code length} long, {@code width}
-     * at its thickest, a little behind the point, thinning to the tail; and the trail it leaves, {@code trail} long.
+     * A spear of the element flying along {@code dir} with its point at {@code head}: {@code length} long, {@code width}
+     * across its head; a solid body with burning edges in a glow of its light, and the trail it leaves, {@code trail}
+     * long. Fading ({@code alpha} under 1) it burns away.
      */
     static void lance(PoseStack pose, MultiBufferSource buffers, Camera camera, Vec3 origin, Vec3 head, Vec3 dir, float length, float width,
                       float trail, Look look, int c, float alpha, float scroll) {
@@ -604,8 +607,10 @@ final class Skins {
                     alpha * 0.4f, k -> k, light, 0, 0);
         }
         Profile spear = k -> k < 0.82f ? 0.35f + 0.65f * k / 0.82f : (1 - k) / 0.18f;
-        line(pose, buffers, camera, origin, ModRenderTypes.energy(BEAM), tail, head, 8, width, spear, alpha, FLAT, body, scroll * 2, 0);
-        line(pose, buffers, camera, origin, ModRenderTypes.energy(BEAM), tail, head, 8, width * 0.45f, spear, alpha, FLAT, light, scroll * 2, 0);
+        // faint ones (fading out, seen faintly) burn away
+        Solids.spear(pose, buffers, Solids.blade(look, c), tail, head, width, 0, Mth.clamp((alpha - 0.3f) / 0.5f, 0, 1));
+        // the light about it
+        line(pose, buffers, camera, origin, ModRenderTypes.energy(BEAM), tail, head, 8, width * 1.6f, spear, alpha * 0.45f, FLAT, light, scroll * 2, 0);
     }
 
     // ---- low level ----

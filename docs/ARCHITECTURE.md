@@ -857,6 +857,30 @@ for a new look), three lang lines (name, `.flavour`, `.desc`), an icon in `tools
   and a `SHOCK` ripple. Ribbons, tubes and shells fade as they come close to the eye (a fountain at your own feet),
   beams and shots start past the hand in first person, and a caster's own dome, wings or halo are faint or left out
   in first person.
+- *The solids.* What a skill makes or throws is a thing, not light: light alone read as "particles stitched
+  together" (Yordan, pack 0.2.1). `client.skill.Solids` writes closed meshes lit from above, with a highlight and a
+  rim, that hide what is behind them: blade crescents (`SLASH`, `SPIN`, wind blades), spears (`Skins.lance`, so every
+  bolt, shot, fan and thrown spear), arrows, shards thrown off every impact and blast (`burst`, `ringBurst`), hex plates
+  (domes and shields), chain links and brambles (`BIND`), boulders (meteors), balls (the heart of an `ORB`), a sword
+  (`CLEAVE`), the lance that plunges out of the sky (`PILLAR`). Dome plates leave out their inner face, so from inside
+  a dome is a lattice of rims and its caster still sees out. They use the `solid` and `glass` render types
+  (`shaders/core/solid.fsh`, made with `LateFx.create`, so a shader pack still shows them): a picture's red is heat
+  (the vertex colour's hue running to white), green the noise a body burns away along when its vertex alpha (its
+  presence) drops under 1, with a glowing edge, blue grain, alpha the cover of glass. A dark tint is a dark body
+  with a glow of its hue (shadow is black with burning edges). `Solids.blade`, `crystal` and `metal` give each
+  element its material; the pictures come from `tools/gen_solid_skins.py`. Bodies are as lit as the world about the
+  camera (`Solids.ambient`, passed as the shader colour by `ModRenderTypes.solidLight` every frame), down to about a
+  third at night or in a dark cave; their own light (edges, veins, rims) is not. The light (`Skins`) stays round them
+  as glow, flash and wake.
+- *The ground.* Blows that hit the ground tear the ground itself up (`SkillMatter`): slabs heave up round a slam,
+  crack, meteor, sword or strike (`crater`), lumps are flung out and bounce to rest (`debris`), rock, ice or crystal
+  spikes burst up one after another along a wave (`spikes`) or as a spire (`spire`), slabs split either side of a
+  cut (`fault`), and a quake keeps breaking the ground in new places. Every piece wears the pictures and biome colour
+  of the block it came out of (an element's spikes: magma, packed ice, obsidian, calcite, amethyst, dark oak or the
+  stone under the ground) and is drawn in the entity pass from one client-only anchor entity (`SkillMatterEntity`,
+  `SkillMatterRenderer`, never on a server, never saved, kept at the player so its section is drawn, its culling box
+  round the pieces), so the game and a shader pack light, fog and shadow it like the world. Pieces live on client
+  ticks (capped at 260) and are only the look: the skill's reach is the server's.
 - *The particles.* `FxParticles` is the skill effects' own particle system: smoke and dust that billow and thin
   (blended, darkened where the world is dark), flames from a flipbook, sparks that streak and skip off the ground,
   embers, motes, shards, petals, leaves, feathers, drops, shock rings and ground glows, all soft textures from
@@ -2715,6 +2739,9 @@ under them.
   sky shows. In the pack's shadow pass the types draw nothing. Without a pack nothing is deferred.
 - **With Iris installed**, shaders on or off, the level's buffers hold what is drawn after the entity pass until the
   next frame: world effects draw through `LateFx.buffers()`, which draws at once.
+- **Things in the world** that a pack should light and shadow (a skill's ground pieces, `SkillMatter`) are drawn as an
+  entity with a vanilla render type instead (`RenderType.entityCutout` of the block atlas): the pack draws them in
+  its own entity programs and shadow pass.
 - **Per-frame state** a renderer keeps (trails, wisps) must not change in the shadow pass: `LateFx.shadowPass()`
   (`Aura.state`).
 - **Fog:** Distant Horizons pushes the fog out to ~10^19 blocks at the end of `FogRenderer.setupFog`. A mod fog set in
