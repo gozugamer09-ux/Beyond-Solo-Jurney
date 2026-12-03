@@ -200,7 +200,35 @@ public record SkillFxPayload(int entityId, Kind kind, int color, float x, float 
          * A pool of shadow opening on the ground at (x,y,z), dark shapes sinking into it and rising out of it: the two
          * ends of a trade of places through the dark; size = its radius.
          */
-        EXCHANGE
+        EXCHANGE,
+        /** A knife thrown from the entity's hand, turning over, into (x,y,z) in {@code duration} ticks; size = its scale. */
+        KNIFE,
+        /**
+         * A grappling hook thrown from the entity's hand to (x,y,z) on a chain, biting there (or into the creature there)
+         * and held for {@code duration} ticks; size = the size of a link. Size 0 lets go: it is reeled back in.
+         */
+        GRAPPLE,
+        /**
+         * With a {@code duration}: an edge held across in front of the entity, that long. Duration 0: the clash of a
+         * blow on it at (x,y,z), which also lowers the entity's guard.
+         */
+        PARRY,
+        /** An axe thrown spinning from the entity out to (x,y,z) in {@code duration} ticks, and back to the hand as long again. */
+        AXE,
+        /** Fetters round the entity snapping, their links flying out, the shock of it running over the ground. */
+        BREAK,
+        /**
+         * A dive: a point of rock under the entity's feet and the air torn behind it, from where it began at (x,y,z),
+         * for {@code duration} ticks at most. Size 0 ends it (it landed).
+         */
+        PLUNGE,
+        /** Shards bursting out of (x,y,z); size = how far they fly. Duration 1: steel (armour broken open), 0: the element. */
+        SHARDS,
+        /**
+         * A headsman's frame rising round (x,y,z), facing the entity, its blade dropping to the ground in
+         * {@code duration} ticks; size = its height.
+         */
+        GUILLOTINE
     }
 
     /** The species a {@link Kind#BEAST} can be. */

@@ -96,6 +96,14 @@ public final class Gestures {
             case CLAW -> "claw";
             case GEYSER -> owner == PlayerClass.ASSASSIN ? "slash" : melee ? "slam" : "ground";
             case BANNER -> "slam";
+            // a knife or a hook thrown overarm, an axe sent spinning flat, the edge thrown up across the body, the
+            // shout that bursts the fetters, a dive driven down, a headsman's blade called down
+            case KNIFE, GRAPPLE -> "throw";
+            case AXE -> "throw_side";
+            case PARRY -> "guard";
+            case BREAK -> "roar";
+            case PLUNGE -> "slam";
+            case GUILLOTINE -> melee ? "chop" : "raise";
             // the casting circle and element marks say nothing about the body; a kind added later falls back the same way
             default -> byClass(owner);
         };
@@ -153,7 +161,7 @@ public final class Gestures {
         SkillFxPayload.Kind kind = kind(look);
         if (kind != null) {
             switch (kind) {
-                case DASH, BLINK, VEIL, EXCHANGE, UPDRAFT, DOME, SHIELD, GRASP, HURL -> {
+                case DASH, BLINK, VEIL, EXCHANGE, UPDRAFT, DOME, SHIELD, GRASP, HURL, GRAPPLE, PARRY, BREAK, PLUNGE -> {
                     return 0;
                 }
                 default -> {}
