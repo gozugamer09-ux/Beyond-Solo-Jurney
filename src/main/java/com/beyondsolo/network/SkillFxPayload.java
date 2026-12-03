@@ -391,7 +391,47 @@ public record SkillFxPayload(int entityId, Kind kind, int color, float x, float 
          */
         PUPPET,
         /** A golden wheel rolling from before the entity to (x,y,z) in {@code duration} ticks, then toppling and bursting. */
-        SUNWHEEL
+        SUNWHEEL,
+        /** Wooden stocks coming down on the entity in {@code duration} ticks, locked round its neck for {@code size} ticks, then bursting. */
+        PILLORY,
+        /**
+         * Size more than 0: an iron gate {@code size} wide coming down between two stone posts at (x,y,z), square to the
+         * line from the entity to it, in {@code duration} ticks, standing a while and hauled back up. Size 0: the gate at
+         * (x,y,z) is broken through.
+         */
+        PORTCULLIS,
+        /**
+         * Size 1: a paper seal flying from (x,y,z) to the entity in five ticks and staying on it till {@code duration} ticks
+         * in. Size 0: a seal on it burns away in a burst at (x,y,z).
+         */
+        SEAL,
+        /**
+         * Size 1: a great sword hanging on a chain over the entity for {@code duration} ticks. Size -1: its chain snaps and
+         * it falls onto (x,y,z) in {@code duration} ticks, standing there a moment.
+         */
+        GRIEVANCE,
+        /** A giant of stone heaving up out of the ground behind the entity and pounding the ground before it, (x,y,z) last, gone after {@code duration} ticks. */
+        GIANT,
+        /**
+         * Size 1: a repeating crossbow on a tripod set down at (x,y,z), shooting for {@code duration} ticks. Size -1: one of
+         * its bolts flying from (x,y,z) to the entity in {@code duration} ticks.
+         */
+        SENTRY,
+        /** A python rising round the entity and coiling tighter round it for {@code duration} ticks. */
+        COIL,
+        /** A log on ropes, rigged on a frame over (x,y,z) and swinging across the way from the entity to it, gone after {@code duration} ticks. */
+        PENDULUM,
+        /**
+         * Size 1: a kite rising from (x,y,z) on its wire, made fast in the entity, and flying over it for {@code duration}
+         * ticks; size 2: gliding over to it from (x,y,z). Size -1: lightning strikes it and runs down the wire. Size 0: its
+         * foe is down, and it falls from (x,y,z) ({@code duration} 1: it glides on to another, nothing to show).
+         */
+        KITE,
+        /**
+         * Size 1: a great bow drawn over the entity's head for {@code duration} ticks. Size -1: its arrow loosed, flying
+         * from before the entity to (x,y,z) in {@code duration} ticks and bursting into a gale.
+         */
+        GREATBOW
     }
 
     /** The species a {@link Kind#BEAST} can be. */

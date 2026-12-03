@@ -188,6 +188,7 @@ consecrate PULSE 0 1
 shield_of_faith SHIELD 30
 radiant_charge SHIELD 12
 lay_on_hands HEAL 0
+pillory PILLORY 6
 divine_verdict THUNDER 0
 dawnbreaker HAMMER 30
 fortress_stance SLAM 0
@@ -196,6 +197,7 @@ rampart CRACK 0
 iron_tether CHAIN 12
 brace SHIELD 64
 tremor_march QUAKE 8 1
+portcullis PORTCULLIS 8
 shield_toss DISCUS 4
 citadel SHIELD 200
 mana_barrier DOME 240
@@ -204,6 +206,7 @@ null_field DOME 120
 mirror_ward SHIELD 84
 warding_bolt BEAM 6
 binding_glyph ZONE 200
+rune_seals SEAL 125
 purge HEAL 0
 arcanum DOME 160
 retribution AURA 120
@@ -212,6 +215,7 @@ vengeful_leap - 0
 cinder_chain CHAIN 12
 wrath ROAR 0
 eye_for_an_eye SHIELD 100
+grievance GRIEVANCE 50
 funeral_pyre GEYSER 0 1
 day_of_reckoning ROAR 0
 colossus_form SLAM 0
@@ -221,6 +225,7 @@ bedrock_skin SHIELD 20
 landslide GEYSER 1 1
 monolith CRACK 0
 grasp_of_the_earth BIND 60
+stone_giant GIANT 70
 stonewake QUAKE 8 1
 pillars_of_creation QUAKE 64
 mending_light HEAL 0
@@ -297,6 +302,7 @@ pinning_shot ARROW 54
 gale_arrow GALE 0
 take_aim SIGHT 160
 killshot SIGHT 0
+sentry_crossbow SENTRY 170
 rapid_fire ARROW 0 1
 hunters_verdict SIGHT 16
 call_of_the_pack HEAL 0
@@ -305,6 +311,7 @@ pounce - 0
 tusker BEAST 162
 rallying_howl BEAST 304
 hornet_swarm SWARM 100
+constrictor COIL 88
 bears_wrath BEAST 123
 wild_hunt BEAST 181 3
 snare_field ZONE 140
@@ -313,6 +320,7 @@ tripwire WIRE 400
 weighted_net NET 63
 spring_snare ROPE 62
 shrapnel_charge ARROW 16
+pendulum PENDULUM 138
 deadfall QUAKE 16 10
 no_way_out TRAP 200
 tempest_volley BOLT 0
@@ -321,6 +329,7 @@ flash_step BOLT 0
 wandering_spark BALL 19
 live_wire STATIC 200
 thunderhead ARROW 0
+storm_kite KITE 124
 thunderbolt_arrow ARROW 0
 stormfall ARROW 0
 heavens_arrow BOLT 0
@@ -330,5 +339,6 @@ ascend UPDRAFT 36
 falling_star SKYSHOT 10
 arrow_halo QUIVER 240
 windcutter WAVE 3
+heavens_greatbow GREATBOW 30
 gale_barrier WINDWALL 160
 fall_of_heaven UPDRAFT 40

@@ -33,10 +33,13 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -255,6 +258,14 @@ public final class RangerPath {
     static float patience(int l) { return 1 + 0.4f * l; }
     /** Fatigue (percent) a kill takes off. */
     static float cleanRelief(int l) { return 0.6f + 0.2f * l; }
+    /**
+     * Sentry Crossbow: ticks the sharpshooter takes to set it up, ticks it shoots for and ticks between its bolts, how
+     * long a foe the hunter struck stays its mark; how far it sees, how fast its bolts fly, how high its bow sits.
+     */
+    public static final int SENTRY_SETUP = 10, SENTRY_TICKS = 160, SENTRY_GAP = 8, SENTRY_MEMORY = 100;
+    public static final double SENTRY_RANGE = 22, SENTRY_SPEED = 2.2;
+    public static final float SENTRY_HEAD = 1.15f;
+    static float sentryBolt(int l, int t) { return 4 * m(l, t); }
 
     public static final Skill RICOCHET = active("ricochet", SS, A, 22, 0xD2F27A, 12, 120, 70,
             RangerPath::ricochet, (l, t) -> a(f(8 * m(l, t)), f(bounces(l))));
@@ -268,6 +279,8 @@ public final class RangerPath {
     public static final Skill PATIENT_HUNTER = passive("patient_hunter", SS, A, 35, 0xCFE88A, (l, t) -> a(f(patience(l)), f(5 * patience(l))));
     public static final Skill KILLSHOT = active("killshot", SS, A, 38, 0xF2FF8A, 20, 360, 220,
             RangerPath::killshot, (l, t) -> a(f(14 * m(l, t)), f(35 * m(l, t))));
+    public static final Skill SENTRY_CROSSBOW = active("sentry_crossbow", SS, A, 40, 0xD6EC8A, 20, 460, 300,
+            RangerPath::sentryCrossbow, (l, t) -> a(f(sentryBolt(l, t))));
     public static final Skill RAPID_FIRE = active("rapid_fire", SS, A, 42, 0xC6F06A, 22, 400, 260,
             RangerPath::rapidFire, (l, t) -> a(f(RAPID_SHOTS), f(4 * m(l, t))));
     public static final Skill CLEAN_KILL = passive("clean_kill", SS, A, 46, 0xB0D860, (l, t) -> a(f(cleanRelief(l))));
@@ -385,6 +398,52 @@ public final class RangerPath {
         return true;
     }
 
+    /**
+     * Sentry Crossbow: a repeating crossbow on a tripod, set down at the hunter's right. For 8 s it shoots a bolt every
+     * 0.4 s at the foe the hunter struck last, or else at the nearest one it can see.
+     */
+    static boolean sentryCrossbow(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        Vec3 dir = facing(p);
+        Vec3 right = new Vec3(-dir.z, 0, dir.x);
+        Vec3 at = ground(level, p.position().add(right.scale(1.3)).add(dir.scale(0.6)));
+        Vec3 head = at.add(0, SENTRY_HEAD, 0);
+        fx(p, Kind.SENTRY, s.color(), at, 1, SENTRY_SETUP + SENTRY_TICKS);
+        sound(level, at, SoundEvents.WOOD_PLACE, 1f, 0.7f);
+        sound(level, at, SoundEvents.CROSSBOW_LOADING_START.value(), 1f, 0.8f);
+        for (int t = SENTRY_SETUP; t < SENTRY_SETUP + SENTRY_TICKS; t += SENTRY_GAP) {
+            later(p, t, () -> {
+                LivingEntity e = sentryMark(p, head);
+                if (e == null) return;
+                int flight = Math.max(1, (int) Math.round(head.distanceTo(mid(e)) / SENTRY_SPEED));
+                // the bolt flies from the crossbow (its point) to the foe
+                fx(e, Kind.SENTRY, s.color(), head, -1, flight);
+                sound(level, head, SoundEvents.CROSSBOW_SHOOT, 0.8f, 1.5f);
+                later(p, flight, () -> {
+                    if (!e.isAlive()) return;
+                    unmoved(e, () -> shot(p, s, e, sentryBolt(l, tier(p)) + agi(p, 0.08f) + sense(p, 0.05f)));
+                    sound(e, SoundEvents.ARROW_HIT, 0.6f, 1.3f);
+                });
+            });
+        }
+        return true;
+    }
+
+    /** What a sentry crossbow whose bow sits at {@code head} shoots at: the foe its hunter struck last, else the nearest it sees. */
+    private static LivingEntity sentryMark(ServerPlayer p, Vec3 head) {
+        LivingEntity last = p.getLastHurtMob();
+        if (last != null && last.isAlive() && canHit(p, last) && p.tickCount - p.getLastHurtMobTimestamp() <= SENTRY_MEMORY
+                && mid(last).distanceToSqr(head) <= SENTRY_RANGE * SENTRY_RANGE && clear(p, head, last)) return last;
+        return foes(p, head, SENTRY_RANGE).stream().filter(e -> clear(p, head, e))
+                .min(Comparator.comparingDouble(e -> e.distanceToSqr(head))).orElse(null);
+    }
+
+    /** Whether nothing solid stands between a point and a creature's middle. */
+    private static boolean clear(ServerPlayer p, Vec3 from, LivingEntity e) {
+        return p.level().clip(new ClipContext(from, mid(e), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()))
+                .getType() == HitResult.Type.MISS;
+    }
+
     static boolean rapidFire(ServerPlayer p, Skill s, int l) {
         if (aim(p, 32, x -> canHit(p, x)) == null) return false;
         float aimed = takeAim(p);
@@ -441,6 +500,13 @@ public final class RangerPath {
     static float alpha(int l) { return 1 + 0.4f * l; }
     static float heartRegen(int l) { return 0.15f * l; }
     static float heartBeasts(int l) { return 0.3f * l; }
+    /**
+     * Constrictor: ticks the python takes to rise round the foe, ticks it holds it, ticks between its squeezes; how much
+     * harder each squeeze is than the first, and how much of it a boss or an elite takes (it can only slow those).
+     */
+    public static final int COIL_RISE = 8, COIL_TICKS = 80, COIL_GAP = 20;
+    static final float COIL_TIGHTEN = 0.4f, COIL_TOUGH = 0.6f;
+    static float coilCrush(int l, int t) { return 4 * m(l, t); }
 
     public static final Skill HAWK_STRIKE = active("hawk_strike", WC, A, 22, 0xB8E080, 12, 140, 80,
             RangerPath::hawkStrike, (l, t) -> a(f(8 * m(l, t))));
@@ -454,6 +520,8 @@ public final class RangerPath {
     public static final Skill ALPHA = passive("alpha", WC, A, 35, 0x9BD06A, (l, t) -> a(f(alpha(l)), f(4 * alpha(l))));
     public static final Skill HORNET_SWARM = active("hornet_swarm", WC, A, 38, 0xD8D24A, 18, 380, 240,
             RangerPath::hornetSwarm, (l, t) -> a(f(2 * m(l, t))));
+    public static final Skill CONSTRICTOR = active("constrictor", WC, A, 40, 0x9CC060, 20, 460, 300,
+            RangerPath::constrictor, (l, t) -> a(f(coilCrush(l, t)), f(COIL_TIGHTEN * 100)));
     public static final Skill BEARS_WRATH = active("bears_wrath", WC, A, 42, 0xA6D46E, 24, 520, 340,
             RangerPath::bearsWrath, (l, t) -> a(f(16 * m(l, t))));
     public static final Skill WILD_HEART = passive("wild_heart", WC, A, 46, 0x88C860, (l, t) -> a(f(heartRegen(l)), f(heartBeasts(l))));
@@ -579,6 +647,35 @@ public final class RangerPath {
         return true;
     }
 
+    /**
+     * Constrictor: a great python rises out of the ground round the foe the hunter looks at and coils round it: held for
+     * 4 s and squeezed every second, harder each time. A boss or an elite is only slowed, and takes less.
+     */
+    static boolean constrictor(ServerPlayer p, Skill s, int l) {
+        LivingEntity target = aim(p, 18, x -> canHit(p, x));
+        if (target == null) return false;
+        boolean tough = Statuses.tough(target);
+        fx(target, Kind.COIL, s.color(), target.position(), 1, COIL_RISE + COIL_TICKS);
+        sound(target, SoundEvents.CAT_HISS, 1f, 0.5f);
+        sound(target, SoundEvents.ROOTED_DIRT_BREAK, 1f, 0.6f);
+        later(p, COIL_RISE, () -> {
+            if (!target.isAlive()) return;
+            if (tough) target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, COIL_TICKS, 2));
+            else hold(p, target, COIL_TICKS);
+        });
+        for (int k = 0; k * COIL_GAP < COIL_TICKS; k++) {
+            float tighter = (1 + COIL_TIGHTEN * k) * (tough ? COIL_TOUGH : 1);
+            float pitch = 0.6f - 0.05f * k;
+            later(p, COIL_RISE + k * COIL_GAP, () -> {
+                if (!target.isAlive()) return;
+                unmoved(target, () -> hit(p, s, target, (coilCrush(l, tier(p)) + agi(p, 0.08f) + sense(p, 0.08f)) * tighter));
+                sound(target, SoundEvents.SLIME_SQUISH, 0.9f, pitch);
+                sound(target, SoundEvents.CAT_HISS, 0.5f, 0.5f);
+            });
+        }
+        return true;
+    }
+
     static boolean bearsWrath(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         Vec3 at = aimGround(p, 16);
@@ -654,6 +751,24 @@ public final class RangerPath {
     /** Fatigue (percent) a creature dying in a trap takes off. */
     static float scavenge(int l) { return 0.4f + 0.2f * l; }
     static float killingGround(int l) { return 2 * l; }
+    /**
+     * Pendulum: ticks the trap takes to be rigged, ticks it swings for, ticks a swing there and back takes; how high its
+     * beam stands, how long its ropes are, how far out it swings (radians), how long the log is; how near the log a
+     * creature must be as it sweeps past to be struck, and how near the trapper it can be rigged.
+     */
+    public static final int PENDULUM_SETUP = 10, PENDULUM_TICKS = 128, PENDULUM_PERIOD = 32;
+    public static final float PENDULUM_BEAM = 5.4f, PENDULUM_ROPE = 4.4f, PENDULUM_SWING = 1.15f, PENDULUM_LOG = 4.4f;
+    static final double PENDULUM_STRIKE = 1.8, PENDULUM_NEAREST = 4;
+    static float pendulumHit(int l, int t) { return 9 * m(l, t); }
+
+    /**
+     * How far out a pendulum's log hangs, {@code ticks} after it was rigged: an angle, towards the right of the way from
+     * the trapper to it. Drawn back while it is rigged, then let go.
+     */
+    public static float pendulumAngle(float ticks) {
+        if (ticks < PENDULUM_SETUP) return PENDULUM_SWING;
+        return PENDULUM_SWING * Mth.cos(Mth.TWO_PI * (ticks - PENDULUM_SETUP) / PENDULUM_PERIOD);
+    }
 
     public static final Skill JAW_TRAP = active("jaw_trap", SA, A, 22, 0xD0B070, 10, 160, 90,
             RangerPath::jawTrap, (l, t) -> a(f(10 * m(l, t))));
@@ -667,6 +782,8 @@ public final class RangerPath {
     public static final Skill SCAVENGER = passive("scavenger", SA, A, 35, 0xB89850, (l, t) -> a(f(scavenge(l))));
     public static final Skill SHRAPNEL_CHARGE = active("shrapnel_charge", SA, A, 38, 0xE0A050, 20, 360, 230,
             RangerPath::shrapnelCharge, (l, t) -> a(f(13 * m(l, t))));
+    public static final Skill PENDULUM = active("pendulum", SA, A, 40, 0xC8A46A, 22, 460, 300,
+            RangerPath::pendulum, (l, t) -> a(f(pendulumHit(l, t))));
     public static final Skill DEADFALL = active("deadfall", SA, A, 42, 0xB8A078, 24, 520, 340,
             RangerPath::deadfall, (l, t) -> a(f(17 * m(l, t))));
     public static final Skill KILLING_GROUND = passive("killing_ground", SA, A, 46, 0xA89060, (l, t) -> a(f(killingGround(l))));
@@ -905,6 +1022,61 @@ public final class RangerPath {
         return true;
     }
 
+    /**
+     * Pendulum: a frame of two trestles and a beam is rigged over the spot the hunter aims at, with a spiked log hung from
+     * it on two ropes, drawn back. Let go, it swings across the way from the trapper for six seconds: every time it
+     * sweeps through the middle it strikes what stands there and throws it aside.
+     */
+    static boolean pendulum(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        Vec3 from = p.position();
+        Vec3 aimed = aimGround(p, 16);
+        double ahead = aimed.subtract(from).dot(facing(p));
+        // the near trestle must not stand on the trapper
+        Vec3 at = ahead >= PENDULUM_NEAREST ? aimed : ground(level, aimed.add(facing(p).scale(PENDULUM_NEAREST - ahead)));
+        Vec3 dir = flat(at.subtract(from), p);
+        Vec3 right = new Vec3(-dir.z, 0, dir.x);
+        fx(p, Kind.PENDULUM, s.color(), at, 1, PENDULUM_SETUP + PENDULUM_TICKS);
+        sound(level, at, SoundEvents.WOOD_PLACE, 1.2f, 0.6f);
+        sound(level, at, SoundEvents.LEASH_KNOT_PLACE, 1f, 0.7f);
+        // it sweeps through the middle a quarter swing after it is let go, and every half swing after that, going left
+        // first (it was drawn back to the right)
+        for (int k = 0; PENDULUM_PERIOD / 4 + k * PENDULUM_PERIOD / 2 < PENDULUM_TICKS; k++) {
+            double way = k % 2 == 0 ? -1 : 1;
+            later(p, PENDULUM_SETUP + PENDULUM_PERIOD / 4 + k * PENDULUM_PERIOD / 2, () -> sweep(p, s, l, at, dir, right, way));
+        }
+        later(p, PENDULUM_SETUP + PENDULUM_TICKS, () -> sound(level, at.add(0, PENDULUM_BEAM, 0), SoundEvents.LEASH_KNOT_BREAK, 1.2f, 0.7f));
+        return true;
+    }
+
+    /** A pendulum's log sweeps through the middle of its swing, going {@code way} along {@code right}: what stands in its way is struck aside. */
+    private static void sweep(ServerPlayer p, Skill s, int l, Vec3 at, Vec3 dir, Vec3 right, double way) {
+        ServerLevel level = p.serverLevel();
+        double low = PENDULUM_BEAM - PENDULUM_ROPE;
+        boolean any = false;
+        for (LivingEntity e : around(p, at, PENDULUM_LOG / 2 + 2.5, x -> canHit(p, x))) {
+            Vec3 rel = e.position().subtract(at);
+            double girth = e.getBbWidth() / 2;
+            if (Math.abs(rel.dot(right)) > PENDULUM_STRIKE + girth || Math.abs(rel.dot(dir)) > PENDULUM_LOG / 2 + girth) continue;
+            if (rel.y > low + 0.6 || rel.y + e.getBbHeight() < low - 0.6) continue;
+            any = true;
+            float dmg = pendulumHit(l, tier(p)) + sense(p, 0.2f) + agi(p, 0.1f);
+            if (Statuses.tough(e)) {
+                unmoved(e, () -> snare(p, s, e, dmg));
+                continue;
+            }
+            snare(p, s, e, dmg);
+            // swept off its feet the way the log is going
+            e.setDeltaMovement(right.x * way * 1.2, 0.4, right.z * way * 1.2);
+            e.hurtMarked = true;
+            stun(e, 20);
+            snared(p, e, 20);
+        }
+        Vec3 mid = at.add(0, low, 0);
+        sound(level, mid, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, 0.5f);
+        if (any) sound(level, mid, SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR, 1f, 0.6f);
+    }
+
     static boolean deadfall(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         Vec3 at = aimGround(p, 20);
@@ -972,6 +1144,16 @@ public final class RangerPath {
     static float conductive(int l) { return 4 + 1.6f * l; }
     /** Fatigue (percent) a strike of the archer's lightning takes off, at most twice a second. */
     static float battery(int l) { return 0.1f + 0.03f * l; }
+    /**
+     * Storm Kite: ticks to the first strike and between strikes, how many, and ticks the kite stays up after the last;
+     * how high over its foe it flies; how far the lightning leaps from its foe and to how many others; how far the kite
+     * glides on to a new foe when its own falls.
+     */
+    public static final int KITE_FIRST = 16, KITE_GAP = 20, KITE_STRIKES = 6, KITE_TAIL = 8, KITE_ARCS = 2;
+    public static final float KITE_HIGH = 4;
+    static final double KITE_ARC = 5, KITE_DRIFT = 10;
+    static float kiteStrike(int l, int t) { return 5 * m(l, t); }
+    static float kiteArc(int l, int t) { return 2.5f * m(l, t); }
 
     public static final Skill LIGHTNING_ROD = active("lightning_rod", ST, A, 22, 0xA8D8FF, 12, 240, 150,
             RangerPath::lightningRod, (l, t) -> a(f(3 * m(l, t))));
@@ -985,6 +1167,8 @@ public final class RangerPath {
     public static final Skill STORM_BATTERY = passive("storm_battery", ST, A, 35, 0xA0D8F0, (l, t) -> a(f(battery(l))));
     public static final Skill THUNDERHEAD = active("thunderhead", ST, A, 38, 0x90C4F0, 22, 480, 320,
             RangerPath::thunderhead, (l, t) -> a(f(7 * m(l, t))));
+    public static final Skill STORM_KITE = active("storm_kite", ST, A, 40, 0xB4DCFF, 20, 440, 280,
+            RangerPath::stormKite, (l, t) -> a(f(KITE_STRIKES), f(kiteStrike(l, t)), f(KITE_ARCS), f(kiteArc(l, t))));
     public static final Skill THUNDERBOLT_ARROW = active("thunderbolt_arrow", ST, A, 42, 0xE0F2FF, 24, 420, 270,
             RangerPath::thunderboltArrow, (l, t) -> a(f(18 * m(l, t)), f(9 * m(l, t))));
     public static final Skill CHAIN_REACTION = passive("chain_reaction", ST, A, 46, 0xB0DCFF, (l, t) -> a(f(5 * m(l, t))));
@@ -1107,6 +1291,59 @@ public final class RangerPath {
         return true;
     }
 
+    /**
+     * Storm Kite: an arrow with a kite on a copper wire, shot into the foe the hunter looks at. The kite flies high over
+     * it and draws the lightning down six times, along the wire into the foe and on to the two nearest others. When its
+     * foe falls it glides on to the nearest one left, if there is one near.
+     */
+    static boolean stormKite(ServerPlayer p, Skill s, int l) {
+        LivingEntity first = aim(p, 30, x -> canHit(p, x));
+        if (first == null) return false;
+        int last = KITE_FIRST + (KITE_STRIKES - 1) * KITE_GAP;
+        // it goes up from the hunter's hand, its wire made fast in the foe
+        fx(first, Kind.KITE, s.color(), p.getEyePosition().add(0, -0.3, 0), 1, last + KITE_TAIL);
+        sound(p, SoundEvents.CROSSBOW_SHOOT, 1f, 0.9f);
+        sound(p, SoundEvents.FISHING_BOBBER_THROW, 1f, 0.7f);
+        LivingEntity[] host = {first};
+        boolean[] lost = {false};
+        for (int t = 2; t < last; t += 2) {
+            int left = last + KITE_TAIL - t;
+            later(p, t, () -> {
+                if (lost[0] || host[0].isAlive()) return;
+                LivingEntity dead = host[0];
+                Vec3 was = dead.position().add(0, dead.getBbHeight() + KITE_HIGH, 0);
+                LivingEntity next = foes(p, dead.position(), KITE_DRIFT).stream()
+                        .min(Comparator.comparingDouble(e -> e.distanceToSqr(dead))).orElse(null);
+                // size 0: its foe is down; it falls, or (duration 1) it glides on
+                fx(dead, Kind.KITE, s.color(), was, 0, next == null ? 0 : 1);
+                if (next == null) {
+                    lost[0] = true;
+                    return;
+                }
+                host[0] = next;
+                fx(next, Kind.KITE, s.color(), was, 2, left);
+            });
+        }
+        for (int i = 0; i < KITE_STRIKES; i++) {
+            later(p, KITE_FIRST + i * KITE_GAP, () -> {
+                LivingEntity e = host[0];
+                if (lost[0] || !e.isAlive()) return;
+                ServerLevel level = p.serverLevel();
+                // the lightning finds the kite and runs down its wire
+                fx(e, Kind.KITE, s.color(), e.position(), -1, 0);
+                zap(p, s, e, kiteStrike(l, tier(p)) + agi(p, 0.12f) + sense(p, 0.06f));
+                foes(p, e.position(), KITE_ARC).stream().filter(x -> x != e).sorted(Comparator.comparingDouble(x -> x.distanceToSqr(e)))
+                        .limit(KITE_ARCS).forEach(x -> {
+                            zap(p, s, x, kiteArc(l, tier(p)) + agi(p, 0.06f));
+                            fx(e, Kind.BOLT, s.color(), mid(x), 0.2f, 0);
+                        });
+                sound(level, e.position(), SoundEvents.LIGHTNING_BOLT_IMPACT, 0.7f, 1.3f);
+                sound(level, e.position().add(0, KITE_HIGH, 0), SoundEvents.LIGHTNING_BOLT_THUNDER, 0.35f, 1.6f);
+            });
+        }
+        return true;
+    }
+
     static boolean thunderboltArrow(ServerPlayer p, Skill s, int l) {
         LivingEntity target = aim(p, 32, x -> canHit(p, x));
         if (target == null) return false;
@@ -1162,6 +1399,14 @@ public final class RangerPath {
     static int haloArrows(int l) { return 6 + l / 3; }
     static float unerring(int l) { return 2 * l; }
     static float killingWind(int l) { return 1 + 0.4f * l; }
+    /**
+     * Heaven's Greatbow: ticks the great bow is drawn before it looses; how far its arrow flies and how fast, how wide it
+     * strikes what it passes, and how wide the gale it bursts into at the end.
+     */
+    public static final int GREATBOW_DRAW = 30;
+    public static final double GREATBOW_RANGE = 40, GREATBOW_SPEED = 4, GREATBOW_WIDTH = 1.6, GREATBOW_GALE = 4.5;
+    static float greatbowHit(int l, int t) { return 30 * m(l, t); }
+    static float greatbowGale(int l, int t) { return 14 * m(l, t); }
 
     public static final Skill STARSEEKERS = active("starseekers", HP, S, 22, 0xDFFFEA, 14, 140, 80,
             RangerPath::starseekers, (l, t) -> a(f(SEEKERS), f(6 * m(l, t))));
@@ -1175,6 +1420,8 @@ public final class RangerPath {
     public static final Skill UNERRING = passive("unerring", HP, S, 35, 0xD0F0E0, (l, t) -> a(f(unerring(l)), f(l)));
     public static final Skill WINDCUTTER = active("windcutter", HP, S, 38, 0xD8FFF0, 20, 260, 160,
             RangerPath::windcutter, (l, t) -> a(f(14 * m(l, t))));
+    public static final Skill HEAVENS_GREATBOW = active("heavens_greatbow", HP, S, 40, 0xEAFFF4, 30, 600, 380,
+            RangerPath::heavensGreatbow, (l, t) -> a(f(greatbowHit(l, t)), f(greatbowGale(l, t))));
     public static final Skill GALE_BARRIER = active("gale_barrier", HP, S, 42, 0xC8F4E8, 22, 600, 400,
             RangerPath::galeBarrier, (l, t) -> a(f(5 * m(l, t))));
     public static final Skill KILLING_WIND = passive("killing_wind", HP, S, 46, 0xE0FFE8, (l, t) -> a(f(killingWind(l)), f(5 * killingWind(l))));
@@ -1280,6 +1527,56 @@ public final class RangerPath {
         sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1f, 0.6f);
         sound(p, SoundEvents.BREEZE_SHOOT, 1f, 0.7f);
         fx(p, Kind.WAVE, s.color(), p.position().add(dir.scale(16)), 2.5f, 3);
+        return true;
+    }
+
+    /**
+     * Heaven's Greatbow: a bow taller than a house appears over the hunter and is drawn for a second and a half, then
+     * looses one arrow the way they look: it goes through everything in its way, throwing it on ahead, and bursts into
+     * a gale where it ends.
+     */
+    static boolean heavensGreatbow(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        fx(p, Kind.GREATBOW, s.color(), p.position(), 1, GREATBOW_DRAW);
+        sound(p, SoundEvents.CROSSBOW_LOADING_MIDDLE.value(), 1.4f, 0.4f);
+        sound(p, SoundEvents.BREEZE_INHALE, 1f, 0.7f);
+        later(p, GREATBOW_DRAW, () -> {
+            Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+            var wall = level.clip(new ClipContext(eye, eye.add(look.scale(GREATBOW_RANGE)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+            Vec3 end = wall.getType() == HitResult.Type.MISS ? eye.add(look.scale(GREATBOW_RANGE)) : wall.getLocation();
+            int flight = Math.max(1, (int) Math.ceil(eye.distanceTo(end) / GREATBOW_SPEED));
+            fx(p, Kind.GREATBOW, s.color(), end, -1, flight);
+            sound(p, SoundEvents.TRIDENT_THROW.value(), 1.4f, 0.5f);
+            sound(p, SoundEvents.BREEZE_SHOOT, 1.2f, 0.5f);
+            for (LivingEntity e : along(p, eye, end, GREATBOW_WIDTH)) {
+                // struck as the arrow reaches it
+                int when = (int) Math.round(Mth.clamp(mid(e).subtract(eye).dot(look), 0, GREATBOW_RANGE) / GREATBOW_SPEED);
+                later(p, Math.max(1, when), () -> {
+                    if (!e.isAlive()) return;
+                    float dmg = greatbowHit(l, tier(p)) + agi(p, 0.4f) + sense(p, 0.3f);
+                    if (Statuses.tough(e)) {
+                        unmoved(e, () -> shot(p, s, e, dmg));
+                        return;
+                    }
+                    shot(p, s, e, dmg);
+                    e.setDeltaMovement(look.x * 1.3, 0.35, look.z * 1.3);
+                    e.hurtMarked = true;
+                });
+            }
+            later(p, flight, () -> {
+                float gale = greatbowGale(l, tier(p)) + agi(p, 0.2f) + sense(p, 0.1f);
+                for (LivingEntity e : foes(p, end, GREATBOW_GALE)) {
+                    if (Statuses.tough(e)) {
+                        unmoved(e, () -> shot(p, s, e, gale));
+                        continue;
+                    }
+                    shot(p, s, e, gale);
+                    push(e, end, 1.1, 0.45);
+                }
+                sound(level, end, SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 1.4f, 0.5f);
+                sound(level, end, SoundEvents.GENERIC_EXPLODE.value(), 0.7f, 1.2f);
+            });
+        });
         return true;
     }
 

@@ -5,15 +5,20 @@ import com.beyondsolo.combat.ArsenalHits;
 import com.beyondsolo.combat.Buildups;
 import com.beyondsolo.combat.ModAttributes;
 import com.beyondsolo.combat.ModEffects;
+import com.beyondsolo.enemy.Affinity;
+import com.beyondsolo.enemy.EnemyTraits;
+import com.beyondsolo.enemy.Variant;
 import com.beyondsolo.quest.QuestEngine;
 import com.beyondsolo.quest.QuestTestAccess;
 import com.beyondsolo.skill.AssassinPath;
 import com.beyondsolo.skill.AssassinSkills;
+import com.beyondsolo.skill.GuardianPath;
 import com.beyondsolo.skill.GuardianSkills;
 import com.beyondsolo.skill.HealerPath;
 import com.beyondsolo.skill.HealerSkills;
 import com.beyondsolo.skill.MagePath;
 import com.beyondsolo.skill.MageSkills;
+import com.beyondsolo.skill.RangerPath;
 import com.beyondsolo.skill.RangerSkills;
 import com.beyondsolo.skill.SharedSkills;
 import com.beyondsolo.skill.Skill;
@@ -1264,6 +1269,193 @@ public final class SkillSetGameTests {
             helper.assertTrue(t.blows == crossings, "each beam burned it once a turn: " + t.blows + " of " + crossings
                     + " (and " + t.others + " from elsewhere)");
             helper.assertTrue(mends[0] == crossings, "and mended the healer once a turn: " + mends[0] + " of " + crossings);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 200)
+    public static void pilloryHoldsItAndEveryBlowOnItLandsHarderTillTheStocksBurst(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.GUARDIAN, GuardianPath.PILLORY);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 4), 1000), plain = zombie(helper, new BlockPos(5, 2, 1), 1000);
+        Tally t = tally(helper, z, p);
+        // another hunter's plain blow, to compare with
+        ServerPlayer other = hunter(helper);
+        plain.hurt(other.damageSources().playerAttack(other), 20);
+        float alone = 1000 - plain.getHealth();
+        face(p, z.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, GuardianPath.PILLORY), "the stocks come down");
+        float bonus = GuardianPath.pilloryBonus(5) / 100f;
+        helper.runAfterDelay(GuardianPath.PILLORY_DROP + 2, () -> {
+            helper.assertTrue(t.blows == 1, "they struck it as they locked: " + t.blows + " (and " + t.others + " from elsewhere)");
+            float was = z.getHealth();
+            z.invulnerableTime = 0;
+            z.hurt(other.damageSources().playerAttack(other), 20);
+            float dealt = was - z.getHealth();
+            helper.assertTrue(Math.abs(dealt - alone * (1 + bonus)) < 0.05f * alone, "every blow on it lands harder: " + dealt + " vs " + alone);
+        });
+        helper.runAfterDelay(GuardianPath.PILLORY_DROP + GuardianPath.PILLORY_HOLD + 2, () -> {
+            helper.assertTrue(t.blows == 2, "and the stocks burst at the end: " + t.blows + " (and " + t.others + " from elsewhere)");
+            float was = z.getHealth();
+            z.invulnerableTime = 0;
+            z.hurt(other.damageSources().playerAttack(other), 20);
+            helper.assertTrue(Math.abs(was - z.getHealth() - alone) < 0.05f * alone, "out of them, blows land as before: " + (was - z.getHealth()));
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 200)
+    public static void portcullisStopsWhatIsShotAndTurnsBackWhatWalksTillABossBreaksIt(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.GUARDIAN, GuardianPath.PORTCULLIS);
+        // the gate comes down on the one in the sentinel's sights, four blocks ahead, across the arena
+        Zombie under = zombie(helper, new BlockPos(1, 2, 5), 1000);
+        Tally t = tally(helper, under, p);
+        face(p, under.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, GuardianPath.PORTCULLIS), "the gate comes down");
+        Arrow[] shots = new Arrow[2];
+        Zombie[] walker = new Zombie[1];
+        int down = GuardianPath.GATE_DROP;
+        helper.runAfterDelay(down + 2, () -> {
+            helper.assertTrue(t.blows == 1, "it struck what it came down on: " + t.blows + " (and " + t.others + " from elsewhere)");
+            shots[0] = arrowAt(helper, new Vec3(4.5, 3, 5.6));
+        });
+        helper.runAfterDelay(down + 4, () -> {
+            helper.assertTrue(shots[0].isRemoved(), "nothing shot gets through it");
+            walker[0] = zombie(helper, new BlockPos(4, 2, 5), 400);
+        });
+        helper.runAfterDelay(down + 8, () -> {
+            helper.assertTrue(helper.relativeVec(walker[0].position()).z > 5.8, "what walks into it is turned back: " + helper.relativeVec(walker[0].position()));
+            walker[0].discard();
+            Zombie elite = zombie(helper, new BlockPos(3, 2, 5), 1000);
+            new EnemyTraits(Affinity.NONE, Variant.ELITE, 0).save(elite);
+        });
+        helper.runAfterDelay(down + 12, () -> shots[1] = arrowAt(helper, new Vec3(4.5, 3, 5.6)));
+        helper.runAfterDelay(down + 15, () -> {
+            helper.assertTrue(!shots[1].isRemoved(), "an elite crashed through it, and it is down");
+            helper.succeed();
+        });
+    }
+
+    /** An arrow hanging still in the air at a spot in the arena, shot by no one. */
+    private static Arrow arrowAt(GameTestHelper helper, Vec3 spot) {
+        Arrow shot = new Arrow(EntityType.ARROW, helper.getLevel());
+        Vec3 at = helper.absoluteVec(spot);
+        shot.moveTo(at.x, at.y, at.z);
+        shot.setNoGravity(true);
+        shot.setDeltaMovement(Vec3.ZERO);
+        helper.getLevel().addFreshEntity(shot);
+        return shot;
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 250)
+    public static void runeSealsSoftenTheSealedFoesBlowsTillTheyBurnAway(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.GUARDIAN, GuardianPath.RUNE_SEALS);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 4), 1000);
+        Tally t = tally(helper, z, p);
+        face(p, z.getEyePosition());
+        float blow = incoming(p, p.damageSources().mobAttack(z), 20), spell = incoming(p, p.damageSources().indirectMagic(z, z), 20);
+        helper.assertTrue(SkillAPI.cast(p, GuardianPath.RUNE_SEALS), "the seals fly");
+        int burns = GuardianPath.SEAL_FLIGHT + GuardianPath.SEAL_TICKS;
+        helper.runAfterDelay(GuardianPath.SEAL_FLIGHT + 2, () -> {
+            helper.assertTrue(t.blows == 1 && GuardianPath.sealed(z, helper.getLevel().getGameTime()), "it was struck and sealed: " + t.blows);
+            float sealedBlow = incoming(p, p.damageSources().mobAttack(z), 20);
+            float sealedSpell = incoming(p, p.damageSources().indirectMagic(z, z), 20);
+            helper.assertTrue(Math.abs(sealedBlow - blow * (1 - GuardianPath.SEAL_BLOW_CUT)) < 0.05f, "its blows hurt less: " + sealedBlow + " of " + blow);
+            helper.assertTrue(Math.abs(sealedSpell - spell * (1 - GuardianPath.SEAL_SPELL_CUT)) < 0.05f, "its spells far less: " + sealedSpell + " of " + spell);
+        });
+        float[] mana = new float[1];
+        helper.runAfterDelay(burns - 2, () -> {
+            SystemAPI.consumeMana(p, SystemAPI.get(p).mana());
+            mana[0] = SystemAPI.get(p).mana();
+        });
+        helper.runAfterDelay(burns + 2, () -> {
+            helper.assertTrue(t.blows == 2, "it burned away in a burst: " + t.blows + " (and " + t.others + " from elsewhere)");
+            helper.assertTrue(SystemAPI.get(p).mana() >= mana[0] + GuardianPath.SEAL_MANA - 0.01f, "and gave the warden mana back: "
+                    + mana[0] + " to " + SystemAPI.get(p).mana());
+            float after = incoming(p, p.damageSources().mobAttack(z), 20);
+            helper.assertTrue(Math.abs(after - blow) < 0.05f, "its blows land as before: " + after + " vs " + blow);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 300)
+    public static void grievanceFallsOnWhoeverHurtHuntersMostAndTheHarderForIt(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.GUARDIAN, GuardianPath.GRIEVANCE);
+        // the one in the knight's sights, and the one that has been hurting hunters, well apart
+        Zombie sighted = zombie(helper, new BlockPos(1, 2, 4), 1000), offender = zombie(helper, new BlockPos(4, 2, 1), 1000);
+        Tally ts = tally(helper, sighted, p), to = tally(helper, offender, p);
+        float much = 30, little = 10;
+        NeoForge.EVENT_BUS.post(new LivingDamageEvent.Post(p, new DamageContainer(p.damageSources().mobAttack(offender), much)));
+        face(p, sighted.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, GuardianPath.GRIEVANCE), "the sword is hung");
+        int falls = GuardianPath.GRIEF_HANG + GuardianPath.GRIEF_FALL + 2;
+        float[] first = new float[1];
+        helper.runAfterDelay(falls, () -> {
+            helper.assertTrue(to.blows == 1 && ts.blows == 0, "it fell on the one that hurt hunters, not the one in sight: " + to.blows + ", " + ts.blows
+                    + " (and " + to.others + ", " + ts.others + " from elsewhere)");
+            first[0] = to.taken;
+            // its debt was paid: hurting hunters again, less, it has the sword hung over it again, and less comes down
+            NeoForge.EVENT_BUS.post(new LivingDamageEvent.Post(p, new DamageContainer(p.damageSources().mobAttack(offender), little)));
+            SkillAPI.resetCooldowns(p);
+            SystemAPI.addExhaustion(p, -100);
+            helper.assertTrue(SkillAPI.cast(p, GuardianPath.GRIEVANCE), "hung again");
+        });
+        helper.runAfterDelay(2 * falls, () -> {
+            helper.assertTrue(to.blows == 2 && ts.blows == 0, "the second fell on it too: " + to.blows + ", " + ts.blows);
+            float second = to.taken - first[0], more = first[0] - second;
+            // the share of what it dealt lands as it was dealt, less what its armour keeps
+            float share = (much - little) * GuardianPath.GRIEF_SHARE;
+            helper.assertTrue(more > share * 0.75f && more < share * 1.05f, "what it owed came down with the sword: " + more + " more of "
+                    + share + " (" + first[0] + " vs " + second + ")");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 200)
+    public static void sentryCrossbowShootsWhatItsHunterStruckLastElseTheNearest(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.RANGER, RangerPath.SENTRY_CROSSBOW);
+        // facing the far side, the crossbow stands at the hunter's right (the west wall): this one is nearer to it
+        Zombie near = zombie(helper, new BlockPos(2, 2, 3), 1000), marked = zombie(helper, new BlockPos(1, 2, 5), 1000);
+        Tally tn = tally(helper, near, p), tm = tally(helper, marked, p);
+        face(p, helper.absoluteVec(new Vec3(1.5, 3.2, 6)));
+        p.setLastHurtMob(marked);
+        helper.assertTrue(SkillAPI.cast(p, RangerPath.SENTRY_CROSSBOW), "the crossbow is set down");
+        helper.runAfterDelay(RangerPath.SENTRY_SETUP + 4, () -> {
+            helper.assertTrue(tm.blows == 1 && tn.blows == 0, "the first bolt went into the one the hunter struck last: " + tm.blows + ", " + tn.blows
+                    + " (and " + tm.others + ", " + tn.others + " from elsewhere)");
+            p.setLastHurtMob(null);
+        });
+        helper.runAfterDelay(RangerPath.SENTRY_SETUP + RangerPath.SENTRY_GAP + 4, () -> {
+            helper.assertTrue(tm.blows == 1 && tn.blows == 1, "with nothing struck, the next went into the nearest: " + tm.blows + ", " + tn.blows);
+            // its hunter leaves, and the crossbow stops: it would shoot into the arenas round this one
+            p.discard();
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 200)
+    public static void pendulumStrikesAsItsLogSwingsThroughTheMiddle(GameTestHelper helper) {
+        // the log the hunters see is through the middle each time the trap strikes, going the way it throws what it hits
+        int period = RangerPath.PENDULUM_PERIOD;
+        for (int k = 0; period / 4 + k * period / 2 < RangerPath.PENDULUM_TICKS; k++) {
+            float at = RangerPath.PENDULUM_SETUP + period / 4f + k * period / 2f;
+            float before = RangerPath.pendulumAngle(at - 1), after = RangerPath.pendulumAngle(at + 1);
+            helper.assertTrue(Math.abs(RangerPath.pendulumAngle(at)) < 1.0e-3f, "sweep " + k + " is through the middle: " + RangerPath.pendulumAngle(at));
+            helper.assertTrue(k % 2 == 0 ? after < before : after > before, "sweep " + k + " goes " + (k % 2 == 0 ? "left" : "right"));
+        }
+        ServerPlayer p = hunter(helper, PlayerClass.RANGER, RangerPath.PENDULUM);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 5), 1000);
+        Tally t = tally(helper, z, p);
+        face(p, z.getEyePosition());
+        double x = z.getX();
+        helper.assertTrue(SkillAPI.cast(p, RangerPath.PENDULUM), "the frame is rigged");
+        int first = RangerPath.PENDULUM_SETUP + period / 4;
+        helper.runAfterDelay(first - 2, () -> helper.assertTrue(t.blows == 0, "nothing before the log comes through: " + t.blows));
+        helper.runAfterDelay(first + 5, () -> {
+            helper.assertTrue(t.blows == 1, "struck as the log came through: " + t.blows + " (and " + t.others + " from elsewhere)");
+            // facing the far side, the trapper's left is east: the log first swings that way, and throws it with it
+            helper.assertTrue(z.getX() > x + 0.5, "thrown the way the log went: " + (z.getX() - x));
+            // its trapper leaves, and the log stops: the next test here must not be swept
+            p.discard();
             helper.succeed();
         });
     }

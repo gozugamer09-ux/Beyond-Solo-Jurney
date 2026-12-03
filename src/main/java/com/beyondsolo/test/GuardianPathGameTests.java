@@ -131,7 +131,7 @@ public final class GuardianPathGameTests {
     public static void guardianSubclassSkillsCastAndHit(GameTestHelper helper) {
         List<Skill> queue = new ArrayList<>();
         for (Subclass sub : GUARDIANS) for (Skill s : Skills.forSubclass(sub)) if (s.isActive() && !s.advanced()) queue.add(s);
-        helper.assertTrue(queue.size() == 35, "35 new guardian subclass actives, found " + queue.size());
+        helper.assertTrue(queue.size() == 40, "40 new guardian subclass actives, found " + queue.size());
         castNext(helper, queue, 0, new ArrayList<>());
     }
 
@@ -144,9 +144,9 @@ public final class GuardianPathGameTests {
         Skill s = queue.get(index);
         ServerPlayer p = guardian(helper, s.subclass());
         SkillAPI.learn(p, s, 1, SkillEvent.Source.OTHER);
-        // the wall and the aimed skills land four blocks ahead
+        // the wall and the aimed skills land four blocks ahead, the gate three at the nearest, the giant's fists further on
         boolean far = s == GuardianPath.RAMPART || s == GuardianPath.BINDING_GLYPH || s == GuardianPath.FUNERAL_PYRE || s == GuardianPath.MONOLITH
-                || s == GuardianPath.VENGEFUL_LEAP;
+                || s == GuardianPath.VENGEFUL_LEAP || s == GuardianPath.PORTCULLIS || s == GuardianPath.STONE_GIANT;
         Zombie z = zombie(helper, p, new BlockPos(far ? 5 : 3, 2, 1));
         refill(p);
         boolean cast = SkillAPI.cast(p, s);
@@ -156,7 +156,7 @@ public final class GuardianPathGameTests {
         // these land their damage late
         boolean slow = s == GuardianPath.DAWNBREAKER || s == GuardianPath.EYE_FOR_AN_EYE || s == GuardianPath.ARCANUM || s == GuardianPath.CITADEL
                 || s == GuardianPath.DAY_OF_RECKONING || s == GuardianPath.VENGEFUL_LEAP || s == GuardianPath.PILLARS_OF_CREATION
-                || s == GuardianPath.CONSECRATE || s == GuardianPath.NULL_FIELD;
+                || s == GuardianPath.CONSECRATE || s == GuardianPath.NULL_FIELD || s == GuardianPath.GRIEVANCE || s == GuardianPath.STONE_GIANT;
         helper.runAfterDelay(slow ? 115 : 24, () -> {
             if (cast && !harmless && z.getHealth() >= 2000) failed.add(s.path() + " did no damage");
             z.discard();

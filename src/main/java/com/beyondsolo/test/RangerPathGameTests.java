@@ -171,7 +171,7 @@ public final class RangerPathGameTests {
     public static void rangerSubclassSkillsCastAndHit(GameTestHelper helper) {
         List<Skill> queue = new ArrayList<>();
         for (Subclass sub : RANGERS) for (Skill s : Skills.forSubclass(sub)) if (s.isActive() && !s.advanced()) queue.add(s);
-        helper.assertTrue(queue.size() == 35, "35 new ranger subclass actives, found " + queue.size());
+        helper.assertTrue(queue.size() == 40, "40 new ranger subclass actives, found " + queue.size());
         castNext(helper, queue, 0, new ArrayList<>());
     }
 
@@ -195,8 +195,9 @@ public final class RangerPathGameTests {
         if (!cast) failed.add(s.path() + " did not cast");
         // these only ready the hunter or the pack
         boolean harmless = s == RangerPath.TAKE_AIM || s == RangerPath.RALLYING_HOWL || s == RangerPath.LIVE_WIRE || s == RangerPath.ASCEND;
-        // a test player never comes down from a leap: the pounce gives up waiting after three seconds and lands
-        boolean slow = s == RangerPath.POUNCE;
+        // a test player never comes down from a leap: the pounce gives up waiting after three seconds and lands; the
+        // greatbow is drawn for a second and a half
+        boolean slow = s == RangerPath.POUNCE || s == RangerPath.HEAVENS_GREATBOW;
         helper.runAfterDelay(slow ? 75 : 24, () -> {
             if (cast && !harmless && target.getHealth() >= 2000) failed.add(s.path() + " did no damage");
             target.discard();

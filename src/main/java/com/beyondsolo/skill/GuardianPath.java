@@ -17,10 +17,12 @@ import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -59,6 +61,10 @@ public final class GuardianPath {
     static final Map<LivingEntity, long[]> BRANDS = new WeakHashMap<>();
     /** Eye for an Eye: the damage each knight has swallowed while it lasts. */
     static final Map<UUID, float[]> SWALLOWED = new HashMap<>();
+    /** Rune Seals: creature -> {end game time, entity id of the warden who sealed it}. Server thread only. */
+    static final Map<LivingEntity, long[]> SEALED = new WeakHashMap<>();
+    /** Grievance: what each creature has dealt hunters lately: creature -> {damage, game time of its last blow}. */
+    static final Map<LivingEntity, double[]> GRIEVANCES = new WeakHashMap<>();
 
     private static final Subclass PA = Subclass.PALADIN, IS = Subclass.IRONWALL_SENTINEL, SW = Subclass.SPELLWARD_WARDEN,
             VK = Subclass.VENGEANCE_KNIGHT, EC = Subclass.EVERLASTING_COLOSSUS;
@@ -118,11 +124,32 @@ public final class GuardianPath {
         return source.is(DamageTypeTags.BYPASSES_ARMOR) || source.is(DamageTypeTags.WITCH_RESISTANT_TO) || source.is(DamageTypeTags.IS_PROJECTILE);
     }
 
+    /** Holds a creature where it stands: it can't walk off, and no blow shifts it. */
+    private static void pin(ServerPlayer p, LivingEntity e, int ticks) {
+        stun(e, ticks + 5);
+        for (int k = 0; k <= ticks; k++) {
+            later(p, k, () -> {
+                if (!e.isAlive()) return;
+                e.setDeltaMovement(0, Math.min(0, e.getDeltaMovement().y), 0);
+                e.hurtMarked = true;
+            });
+        }
+    }
+
     // ================================================================ paladin
 
     static float zealHeal(int l) { return 0.15f * l; }
     static float resolveHeal(int l) { return 0.1f * l; }
     static float handsHeal(int l) { return 30 + 3 * l; }
+    /**
+     * Pillory: ticks the stocks take to come down on the foe, how long they hold it, and how long a boss or an elite
+     * stays in them before it breaks out.
+     */
+    public static final int PILLORY_DROP = 6, PILLORY_HOLD = 80, PILLORY_TOUGH = 30;
+    static float pilloryHit(int l, int t) { return 9 * m(l, t); }
+    static float pilloryBurst(int l, int t) { return 12 * m(l, t); }
+    /** How much more damage, in percent, a foe in the stocks takes from every blow. */
+    public static float pilloryBonus(int l) { return 15 + 1.5f * l; }
 
     public static final Skill HAMMER_OF_DAWN = active("hammer_of_dawn", PA, A, 22, 0xFFE38A, 14, 140, 80,
             GuardianPath::hammerOfDawn, (l, t) -> a(f(10 * m(l, t))));
@@ -136,6 +163,8 @@ public final class GuardianPath {
     public static final Skill AURA_OF_RESOLVE = passive("aura_of_resolve", PA, A, 35, 0xFFF4C8, (l, t) -> a(f(resolveHeal(l))));
     public static final Skill LAY_ON_HANDS = active("lay_on_hands", PA, A, 38, 0xFFFAE0, 24, 880, 600,
             GuardianPath::layOnHands, (l, t) -> a(f(handsHeal(l))));
+    public static final Skill PILLORY = active("pillory", PA, A, 40, 0xF2D27A, 20, 440, 280,
+            GuardianPath::pillory, (l, t) -> a(f(pilloryHit(l, t)), f(pilloryBonus(l)), f(pilloryBurst(l, t))));
     public static final Skill DIVINE_VERDICT = active("divine_verdict", PA, A, 42, 0xFFD860, 22, 400, 260,
             GuardianPath::divineVerdict, (l, t) -> a(f(16 * m(l, t))));
     public static final Skill MARTYR = passive("martyr", PA, A, 46, 0xE8C870, (l, t) -> a(f(2 * l)));
@@ -210,6 +239,43 @@ public final class GuardianPath {
         return true;
     }
 
+    /**
+     * Pillory: wooden stocks bound in gold come down on the foe the paladin looks at and lock round its neck and wrists:
+     * it is held where it stands and takes more from every blow while it is, then the stocks burst.
+     */
+    static boolean pillory(ServerPlayer p, Skill s, int l) {
+        LivingEntity target = aim(p, 16, x -> canHit(p, x));
+        if (target == null) return false;
+        ServerLevel level = p.serverLevel();
+        int hold = Statuses.tough(target) ? PILLORY_TOUGH : PILLORY_HOLD;
+        // size: how long they hold it; they come down as fast on everything
+        fx(target, Kind.PILLORY, s.color(), target.position(), hold, PILLORY_DROP);
+        sound(p, SoundEvents.BELL_RESONATE, 0.5f, 1.6f);
+        later(p, PILLORY_DROP, () -> {
+            if (!target.isAlive()) return;
+            float dmg = pilloryHit(l, tier(p)) + vit(p, 0.2f);
+            RangerPath.unmoved(target, () -> hit(p, s, target, undead(target) ? dmg * 1.5f : dmg));
+            pin(p, target, hold);
+            taunt(p, target);
+            // it takes more from every blow while it is held (a stronger curse of frailty already on it stays)
+            long now = level.getGameTime(), bonus = Math.round(pilloryBonus(l));
+            long[] old = MagePath.FRAIL.get(target);
+            if (old == null || old[0] <= now || old[1] < bonus || old[1] == bonus && old[0] < now + hold) {
+                MagePath.FRAIL.put(target, new long[]{now + hold, bonus});
+            }
+            sound(target, SoundEvents.WOODEN_TRAPDOOR_CLOSE, 1.4f, 0.5f);
+            sound(target, SoundEvents.CHAIN_PLACE, 1f, 0.8f);
+        });
+        later(p, PILLORY_DROP + hold, () -> {
+            if (!target.isAlive()) return;
+            float burst = pilloryBurst(l, tier(p)) + vit(p, 0.25f);
+            RangerPath.unmoved(target, () -> hit(p, s, target, undead(target) ? burst * 1.5f : burst));
+            sound(target, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, 0.9f, 1.2f);
+            sound(target, SoundEvents.BELL_BLOCK, 0.7f, 1.4f);
+        });
+        return true;
+    }
+
     static boolean divineVerdict(ServerPlayer p, Skill s, int l) {
         LivingEntity target = aim(p, 20, x -> canHit(p, x));
         if (target == null) return false;
@@ -261,6 +327,14 @@ public final class GuardianPath {
 
     static float thorns(int l) { return 1 + 0.5f * l; }
     static int braceTicks(int l) { return 60 + 4 * l; }
+    /**
+     * Portcullis: ticks the gate takes to come down and ticks it stands, how long what it comes down on is pinned under
+     * it (a boss or an elite less); how wide and how high it is; how far ahead it can be dropped, and how near.
+     */
+    public static final int GATE_DROP = 8, GATE_TICKS = 160, GATE_PIN = 40, GATE_PIN_TOUGH = 12;
+    public static final float GATE_WIDTH = 7, GATE_HIGH = 4.5f;
+    static final double GATE_RANGE = 12, GATE_NEAREST = 3;
+    static float gateHit(int l, int t) { return 10 * m(l, t); }
 
     public static final Skill SHIELD_SLAM = active("shield_slam", IS, A, 22, 0xB8B8C8, 12, 120, 70,
             GuardianPath::shieldSlam, (l, t) -> a(f(9 * m(l, t))));
@@ -274,6 +348,8 @@ public final class GuardianPath {
     public static final Skill GARRISON = passive("garrison", IS, A, 35, 0x8888A0, (l, t) -> a(f(1.5f * l)));
     public static final Skill TREMOR_MARCH = active("tremor_march", IS, A, 38, 0xB0A890, 22, 420, 260,
             GuardianPath::tremorMarch, (l, t) -> a(f(5 * m(l, t))));
+    public static final Skill PORTCULLIS = active("portcullis", IS, A, 40, 0xA8AEBC, 22, 480, 300,
+            GuardianPath::portcullis, (l, t) -> a(f(gateHit(l, t))));
     public static final Skill SHIELD_TOSS = active("shield_toss", IS, A, 42, 0xC0C0D0, 20, 320, 200,
             GuardianPath::shieldToss, (l, t) -> a(f(9 * m(l, t))));
     public static final Skill SPIKED_BULWARK = passive("spiked_bulwark", IS, A, 46, 0xA8A8C0, (l, t) -> a(f(thorns(l))));
@@ -372,6 +448,89 @@ public final class GuardianPath {
         return true;
     }
 
+    /**
+     * Portcullis: an iron gate comes down between two stone posts, square to the sentinel's line of sight, on whatever
+     * stands under it. For 8 s nothing walks through it and nothing shot at the hunters comes through it; a boss or an
+     * elite crashes through it instead.
+     */
+    static boolean portcullis(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        Vec3 from = p.position();
+        Vec3 aimed = aimGround(p, GATE_RANGE);
+        double ahead = aimed.subtract(from).dot(facing(p));
+        // never on the sentinel's own toes
+        Vec3 at = ahead >= GATE_NEAREST ? aimed : ground(level, aimed.add(facing(p).scale(GATE_NEAREST - ahead)));
+        // square to the line from the sentinel to it, as it is drawn
+        Vec3 dir = flat(at.subtract(from), p);
+        Vec3 side = new Vec3(-dir.z, 0, dir.x);
+        Vec3 a = at.add(side.scale(-GATE_WIDTH / 2)).add(0, 0.6, 0), b = at.add(side.scale(GATE_WIDTH / 2)).add(0, 0.6, 0);
+        fx(p, Kind.PORTCULLIS, s.color(), at, GATE_WIDTH, GATE_DROP);
+        sound(level, at, SoundEvents.CHAIN_PLACE, 1.4f, 0.6f);
+        sound(level, at, SoundEvents.IRON_DOOR_OPEN, 1f, 0.5f);
+        Map<Integer, Long> pinned = new HashMap<>();
+        boolean[] broken = {false};
+        later(p, GATE_DROP, () -> {
+            long now = level.getGameTime();
+            float dmg = gateHit(l, tier(p)) + vit(p, 0.25f);
+            for (LivingEntity e : along(p, a, b, 0.7)) {
+                RangerPath.unmoved(e, () -> hit(p, s, e, dmg));
+                int ticks = Statuses.tough(e) ? GATE_PIN_TOUGH : GATE_PIN;
+                pin(p, e, ticks);
+                pinned.put(e.getId(), now + ticks);
+                taunt(p, e);
+            }
+            sound(level, at, SoundEvents.ANVIL_LAND, 1f, 0.5f);
+            sound(level, at, SoundEvents.IRON_DOOR_CLOSE, 1.4f, 0.6f);
+            debris(level, at, 24, GATE_WIDTH / 3);
+            repeat(p, GATE_TICKS, 1, () -> {
+                if (!broken[0]) broken[0] = gateStands(p, s, at, dir, side, pinned);
+            });
+        });
+        return true;
+    }
+
+    /**
+     * A tick of a standing portcullis: what walks into it is turned back (every other tick), what is shot at it stops.
+     * Whether a boss or an elite crashed through it.
+     */
+    private static boolean gateStands(ServerPlayer p, Skill s, Vec3 at, Vec3 dir, Vec3 side, Map<Integer, Long> pinned) {
+        ServerLevel level = p.serverLevel();
+        long now = level.getGameTime();
+        double half = GATE_WIDTH / 2;
+        if (now % 2 == 0) {
+            for (LivingEntity e : around(p, at, half + 2, x -> canHit(p, x))) {
+                Vec3 rel = e.position().subtract(at);
+                double across = rel.dot(dir), girth = e.getBbWidth() / 2;
+                if (Math.abs(rel.dot(side)) > half + girth || Math.abs(across) > 0.45 + girth) continue;
+                if (rel.y > GATE_HIGH || rel.y + e.getBbHeight() < 0 || pinned.getOrDefault(e.getId(), 0L) > now) continue;
+                if (Statuses.tough(e)) {
+                    // a boss or an elite is not turned back: it crashes through, and the gate is done
+                    fx(p, Kind.PORTCULLIS, s.color(), at, 0, 0);
+                    sound(level, at, SoundEvents.ANVIL_DESTROY, 1.2f, 0.6f);
+                    sound(level, at, SoundEvents.CHAIN_BREAK, 1.2f, 0.6f);
+                    debris(level, at.add(0, 1, 0), 30, 1.5);
+                    return true;
+                }
+                // back to the side it came from; what the gate came down on goes out the far side
+                double way = across > -0.1 ? 1 : -1;
+                e.setDeltaMovement(dir.x * way * 0.55, Math.max(0.1, e.getDeltaMovement().y), dir.z * way * 0.55);
+                e.hurtMarked = true;
+            }
+        }
+        // nothing shot or thrown at the hunters comes through it, however fast it flies
+        for (Projectile shot : level.getEntitiesOfClass(Projectile.class, new net.minecraft.world.phys.AABB(at, at).inflate(half + 4, GATE_HIGH + 4, half + 4),
+                x -> !(x.getOwner() instanceof Player))) {
+            Vec3 rel = shot.position().subtract(at), next = rel.add(shot.getDeltaMovement());
+            double d0 = rel.dot(dir), d1 = next.dot(dir);
+            if (Math.abs(d0) > 0.8 && d0 * d1 > 0) continue;
+            if (Math.abs(rel.dot(side)) > half || rel.y < -0.5 || rel.y > GATE_HIGH) continue;
+            SkillParticles.send(level, ParticleTypes.CRIT, shot.getX(), shot.getY(), shot.getZ(), 6, 0.1, 0.1, 0.1, 0.2);
+            sound(level, shot.position(), SoundEvents.SHIELD_BLOCK, 0.6f, 1.4f);
+            shot.discard();
+        }
+        return false;
+    }
+
     static boolean shieldToss(ServerPlayer p, Skill s, int l) {
         LivingEntity first = aim(p, 18, x -> canHit(p, x));
         if (first == null) return false;
@@ -433,6 +592,15 @@ public final class GuardianPath {
     static float weaveMana(int l) { return 4 * l; }
     static float runicMana(int l) { return 1 + 0.3f * l; }
     static int mirrorTicks(int l) { return 80 + 4 * l; }
+    /**
+     * Rune Seals: how many seals the warden throws, ticks one flies, ticks it stays on; how far they reach and how wide
+     * one bursts; mana each burst gives back; how much less a sealed foe's spells and its other blows hurt hunters.
+     */
+    public static final int SEALS = 5, SEAL_FLIGHT = 5, SEAL_TICKS = 120;
+    static final double SEAL_RANGE = 14, SEAL_BURST = 2.2;
+    public static final float SEAL_MANA = 3, SEAL_SPELL_CUT = 0.6f, SEAL_BLOW_CUT = 0.3f;
+    static float sealHit(int l, int t) { return 4 * m(l, t); }
+    static float sealBurst(int l, int t) { return 10 * m(l, t); }
 
     public static final Skill RUNE_STRIKE = active("rune_strike", SW, A, 22, 0x7FB0FF, 12, 120, 70,
             GuardianPath::runeStrike, (l, t) -> a(f(8 * m(l, t))));
@@ -446,6 +614,8 @@ public final class GuardianPath {
     public static final Skill RUNIC_ARMOR = passive("runic_armor", SW, A, 35, 0x80A0E8, (l, t) -> a(f(runicMana(l))));
     public static final Skill BINDING_GLYPH = active("binding_glyph", SW, A, 38, 0x88A0FF, 20, 420, 260,
             GuardianPath::bindingGlyph, (l, t) -> a(f(12 * m(l, t))));
+    public static final Skill RUNE_SEALS = active("rune_seals", SW, A, 40, 0x8CB8FF, 22, 420, 260,
+            GuardianPath::runeSeals, (l, t) -> a(f(SEALS), f(sealHit(l, t)), f(SEAL_SPELL_CUT * 100), f(SEAL_BLOW_CUT * 100), f(sealBurst(l, t)), f(SEAL_MANA)));
     public static final Skill PURGE = active("purge", SW, A, 42, 0xB0D0FF, 22, 500, 320,
             GuardianPath::purge, (l, t) -> a(f(8 * m(l, t))));
     public static final Skill SPELL_EATER = passive("spell_eater", SW, A, 46, 0x6080D0, (l, t) -> a(f(3 * l)));
@@ -526,6 +696,65 @@ public final class GuardianPath {
         return true;
     }
 
+    /**
+     * Rune Seals: strips of paper written with glowing runes are thrown at the nearest foes in front of the warden and
+     * stick to them. A sealed foe's spells and blows hurt hunters less; when the seal's time is up, or the foe dies, it
+     * burns away in a burst that hurts what stands near and gives the warden a little mana back.
+     */
+    static boolean runeSeals(ServerPlayer p, Skill s, int l) {
+        List<LivingEntity> near = new ArrayList<>(cone(p, SEAL_RANGE, 0.4));
+        near.removeIf(e -> !p.hasLineOfSight(e));
+        if (near.isEmpty()) return false;
+        near.sort(Comparator.comparingDouble(e -> e.distanceToSqr(p)));
+        sound(p, SoundEvents.BOOK_PAGE_TURN, 1.4f, 0.7f);
+        sound(p, SoundEvents.ENCHANTMENT_TABLE_USE, 0.8f, 1.4f);
+        for (int i = 0; i < Math.min(SEALS, near.size()); i++) {
+            LivingEntity e = near.get(i);
+            // the first one leaves the hand at once, the others close behind it
+            if (i == 0) seal(p, s, l, e);
+            else later(p, 2 * i, () -> {
+                if (e.isAlive()) seal(p, s, l, e);
+            });
+        }
+        return true;
+    }
+
+    private static void seal(ServerPlayer p, Skill s, int l, LivingEntity e) {
+        // it flies from the warden's hand (its point) and stays on the foe
+        fx(e, Kind.SEAL, s.color(), p.getEyePosition().add(0, -0.4, 0).add(facing(p).scale(0.4)), 1, SEAL_FLIGHT + SEAL_TICKS);
+        sound(p, SoundEvents.ENDER_EYE_LAUNCH, 0.5f, 1.6f);
+        later(p, SEAL_FLIGHT, () -> {
+            if (!e.isAlive()) return;
+            RangerPath.unmoved(e, () -> magic(p, s, e, sealHit(l, tier(p)) + vit(p, 0.1f)));
+            long end = p.level().getGameTime() + SEAL_TICKS;
+            SEALED.put(e, new long[]{end, p.getId()});
+            sound(e, SoundEvents.AMETHYST_BLOCK_HIT, 1.2f, 1.4f);
+            watchSeal(p, s, l, e, end);
+        });
+    }
+
+    /** Looks at a seal now and then: it burns away when its time is up, or at once when the foe under it dies. */
+    private static void watchSeal(ServerPlayer p, Skill s, int l, LivingEntity e, long end) {
+        int wait = (int) Math.max(1, Math.min(5, end - p.level().getGameTime()));
+        later(p, wait, () -> {
+            if (e.isAlive() && p.level().getGameTime() < end) {
+                watchSeal(p, s, l, e, end);
+                return;
+            }
+            long[] seal = SEALED.get(e);
+            if (seal != null && seal[0] == end) SEALED.remove(e);
+            ServerLevel level = p.serverLevel();
+            Vec3 at = mid(e);
+            float dmg = sealBurst(l, tier(p)) + vit(p, 0.2f);
+            for (LivingEntity x : foes(p, at, SEAL_BURST)) RangerPath.unmoved(x, () -> magic(p, s, x, dmg));
+            SystemAPI.restoreMana(p, SEAL_MANA);
+            // size 0: the seal on it burns away, bursting where it is
+            fx(e, Kind.SEAL, s.color(), at, 0, 0);
+            sound(level, at, SoundEvents.FIRECHARGE_USE, 0.6f, 1.5f);
+            sound(level, at, SoundEvents.AMETHYST_CLUSTER_BREAK, 1f, 1.3f);
+        });
+    }
+
     static boolean purge(ServerPlayer p, Skill s, int l) {
         Vec3 at = p.position();
         for (LivingEntity e : foes(p, at, 8)) {
@@ -576,6 +805,16 @@ public final class GuardianPath {
 
     static float brandBonus(int l) { return 10 + 2 * l; }
     static float wrathBonus(int l) { return 20 + 3 * l; }
+    /**
+     * Grievance: ticks the sword hangs over the foe before its chain snaps and ticks it takes to fall, how long it pins
+     * what it falls on (a boss or an elite less), how long a foe's blows on hunters are remembered; how far the knight
+     * looks for whoever wronged them most, how wide the fall strikes round it; the share of what that foe dealt hunters
+     * the sword adds, and the most it adds (in the old sizes, grown with the knight's health).
+     */
+    public static final int GRIEF_HANG = 50, GRIEF_FALL = 4, GRIEF_PIN = 30, GRIEF_PIN_TOUGH = 10, GRIEF_MEMORY = 200;
+    static final double GRIEF_RANGE = 24, GRIEF_SPLASH = 2.5;
+    public static final float GRIEF_SHARE = 0.5f, GRIEF_CAP = 40;
+    static float grievanceHit(int l, int t) { return 16 * m(l, t); }
 
     public static final Skill SEARING_BRAND = active("searing_brand", VK, A, 22, 0xFF7A3A, 12, 140, 80,
             GuardianPath::searingBrand, (l, t) -> a(f(9 * m(l, t)), f(brandBonus(l))));
@@ -589,6 +828,8 @@ public final class GuardianPath {
     public static final Skill ASHEN_HIDE = passive("ashen_hide", VK, A, 35, 0xA07060, (l, t) -> a(f(5 * l), f(0.4f * l)));
     public static final Skill EYE_FOR_AN_EYE = active("eye_for_an_eye", VK, A, 38, 0xFF9050, 20, 400, 260,
             GuardianPath::eyeForAnEye, (l, t) -> a(f(8 * m(l, t))));
+    public static final Skill GRIEVANCE = active("grievance", VK, A, 40, 0xFF6A2A, 22, 460, 300,
+            GuardianPath::grievance, (l, t) -> a(f(grievanceHit(l, t)), f(GRIEF_SHARE * 100)));
     public static final Skill FUNERAL_PYRE = active("funeral_pyre", VK, A, 42, 0xFF6A2A, 22, 420, 260,
             GuardianPath::funeralPyre, (l, t) -> a(f(4 * m(l, t))));
     public static final Skill BLOOD_DEBT = passive("blood_debt", VK, A, 46, 0xD03020, (l, t) -> a(f(3 * l)));
@@ -678,6 +919,75 @@ public final class GuardianPath {
         return true;
     }
 
+    /**
+     * Grievance: a great black sword hangs on a chain over the foe that has hurt hunters the most lately (or the one the
+     * knight looks at), and follows it. Then the chain snaps and it falls: the more that foe has dealt, the harder.
+     */
+    static boolean grievance(ServerPlayer p, Skill s, int l) {
+        long now = p.level().getGameTime();
+        LivingEntity foe = null;
+        double most = 0;
+        for (LivingEntity e : foes(p, p.position(), GRIEF_RANGE)) {
+            double owed = owed(e, now);
+            if (owed > most && p.hasLineOfSight(e)) {
+                most = owed;
+                foe = e;
+            }
+        }
+        if (foe == null) foe = aim(p, 20, x -> canHit(p, x));
+        if (foe == null) return false;
+        fx(foe, Kind.GRIEVANCE, s.color(), foe.position(), 1, GRIEF_HANG);
+        sound(foe, SoundEvents.CHAIN_PLACE, 1.2f, 0.5f);
+        sound(p, SoundEvents.RAVAGER_ROAR, 0.5f, 1.4f);
+        hangSword(p, s, l, foe, GRIEF_HANG);
+        return true;
+    }
+
+    /** What a creature has dealt hunters lately, or 0 if it has not struck one for a while. */
+    private static double owed(LivingEntity e, long now) {
+        double[] g = GRIEVANCES.get(e);
+        return g == null || now - g[1] > GRIEF_MEMORY ? 0 : g[0];
+    }
+
+    /** The sword hangs over its foe; if the foe dies under it before the chain snaps, it falls at once. */
+    private static void hangSword(ServerPlayer p, Skill s, int l, LivingEntity foe, int left) {
+        int wait = Math.min(2, left);
+        later(p, wait, () -> {
+            if (foe.isAlive() && left - wait > 0) hangSword(p, s, l, foe, left - wait);
+            else dropSword(p, s, l, foe);
+        });
+    }
+
+    private static void dropSword(ServerPlayer p, Skill s, int l, LivingEntity foe) {
+        ServerLevel level = p.serverLevel();
+        Vec3 at = ground(level, foe.position());
+        // size -1: it falls onto this spot, and stands there in the ground a moment
+        fx(foe, Kind.GRIEVANCE, s.color(), at, -1, GRIEF_FALL);
+        sound(level, at, SoundEvents.CHAIN_BREAK, 1.4f, 0.6f);
+        later(p, GRIEF_FALL, () -> {
+            double owed = owed(foe, level.getGameTime());
+            float added = com.beyondsolo.system.Balance.keepSize(p,
+                    (float) Math.min(GRIEF_CAP * com.beyondsolo.system.Balance.legacyScale(p), owed * GRIEF_SHARE));
+            float dmg = grievanceHit(l, tier(p)) + vit(p, 0.3f) + added;
+            if (foe.isAlive() && foe.position().distanceToSqr(at) < 2.5 * 2.5) {
+                RangerPath.unmoved(foe, () -> hit(p, s, foe, dmg));
+                ignite(p, foe, 40 + 4 * l);
+                pin(p, foe, Statuses.tough(foe) ? GRIEF_PIN_TOUGH : GRIEF_PIN);
+                taunt(p, foe);
+            }
+            for (LivingEntity e : foes(p, at, GRIEF_SPLASH)) {
+                if (e == foe) continue;
+                RangerPath.unmoved(e, () -> hit(p, s, e, dmg * 0.5f));
+                ignite(p, e, 20 + 2 * l);
+            }
+            GRIEVANCES.remove(foe);
+            sound(level, at, SoundEvents.ANVIL_LAND, 1.2f, 0.5f);
+            sound(level, at, SoundEvents.GENERIC_EXPLODE.value(), 0.8f, 0.8f);
+            debris(level, at, 30, 1.2);
+            SkillParticles.send(level, ParticleTypes.FLAME, at.x, at.y + 0.4, at.z, 30, 1.2, 0.3, 1.2, 0.05);
+        });
+    }
+
     static boolean funeralPyre(ServerPlayer p, Skill s, int l) {
         ServerLevel level = p.serverLevel();
         Vec3 at = aimGround(p, 18);
@@ -738,6 +1048,25 @@ public final class GuardianPath {
     // ================================================================ everlasting colossus
 
     static float rootsRegen(int l) { return 0.15f * l; }
+    /**
+     * Stone Giant: ticks the giant takes to heave up out of the ground behind the colossus, the ticks its left fist, its
+     * right fist and then both together come down, and the ticks it takes to sink back; how far ahead its fists land and
+     * how far apart, how far ahead the two together; how wide each blow is.
+     */
+    public static final int GIANT_RISE = 16, GIANT_LEFT = 22, GIANT_RIGHT = 34, GIANT_BOTH = 50, GIANT_SINK = 20;
+    public static final float GIANT_REACH = 4.5f, GIANT_SPREAD = 1.7f, GIANT_SLAM_REACH = 6, GIANT_BACK = 2.2f;
+    static final double GIANT_FIST = 2.6, GIANT_SLAM = 4.2;
+    static float giantFist(int l, int t) { return 14 * m(l, t); }
+    static float giantSlam(int l, int t) { return 26 * m(l, t); }
+
+    /**
+     * Where a stone giant's blow lands, from where the colossus stood and the way they faced: {@code which} -1 its left
+     * fist, 1 its right, 0 both together. Before the ground is found under it.
+     */
+    public static Vec3 giantBlow(Vec3 from, Vec3 fwd, int which) {
+        Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
+        return which == 0 ? from.add(fwd.scale(GIANT_SLAM_REACH)) : from.add(fwd.scale(GIANT_REACH)).add(right.scale(which * GIANT_SPREAD));
+    }
 
     public static final Skill STONE_FIST = active("stone_fist", EC, S, 22, 0xD0A860, 14, 120, 70,
             GuardianPath::stoneFist, (l, t) -> a(f(12 * m(l, t))));
@@ -751,6 +1080,8 @@ public final class GuardianPath {
     public static final Skill DEEP_ROOTS = passive("deep_roots", EC, S, 35, 0xA8C070, (l, t) -> a(f(rootsRegen(l))));
     public static final Skill GRASP_OF_THE_EARTH = active("grasp_of_the_earth", EC, S, 38, 0xB8A060, 22, 460, 300,
             GuardianPath::graspOfTheEarth, (l, t) -> a(f(8 * m(l, t))));
+    public static final Skill STONE_GIANT = active("stone_giant", EC, S, 40, 0xC8A464, 30, 560, 360,
+            GuardianPath::stoneGiant, (l, t) -> a(f(giantFist(l, t)), f(giantSlam(l, t))));
     public static final Skill STONEWAKE = active("stonewake", EC, S, 42, 0xC8A858, 22, 380, 240,
             GuardianPath::stonewake, (l, t) -> a(f(12 * m(l, t))));
     public static final Skill MOUNTAIN_HEART = passive("mountain_heart", EC, S, 46, 0xE8D090, (l, t) -> a(f(2.5f * l)));
@@ -836,6 +1167,42 @@ public final class GuardianPath {
         sound(p, SoundEvents.ROOTED_DIRT_BREAK, 1.6f, 0.5f);
         fxAt(level, Kind.CRACK, s.color(), at, 8, 0);
         return true;
+    }
+
+    /**
+     * Stone Giant: a giant of rock heaves up out of the ground behind the colossus and pounds the ground before them:
+     * its left fist, its right, then both together a little further on. It stays where it rose.
+     */
+    static boolean stoneGiant(ServerPlayer p, Skill s, int l) {
+        ServerLevel level = p.serverLevel();
+        Vec3 from = p.position(), fwd = facing(p);
+        Vec3 slam = ground(level, giantBlow(from, fwd, 0));
+        fx(p, Kind.GIANT, s.color(), slam, 1, GIANT_BOTH + GIANT_SINK);
+        Vec3 rise = ground(level, from.subtract(fwd.scale(GIANT_BACK)));
+        sound(level, rise, SoundEvents.WARDEN_EMERGE, 1.4f, 0.7f);
+        sound(level, rise, SoundEvents.RAVAGER_ROAR, 0.8f, 0.5f);
+        debris(level, rise, 40, 1.6);
+        Vec3 left = ground(level, giantBlow(from, fwd, -1)), right = ground(level, giantBlow(from, fwd, 1));
+        later(p, GIANT_LEFT, () -> giantStrike(p, s, left, GIANT_FIST, giantFist(l, tier(p)) + vit(p, 0.25f), 20, 0));
+        later(p, GIANT_RIGHT, () -> giantStrike(p, s, right, GIANT_FIST, giantFist(l, tier(p)) + vit(p, 0.25f), 20, 0));
+        later(p, GIANT_BOTH, () -> giantStrike(p, s, slam, GIANT_SLAM, giantSlam(l, tier(p)) + vit(p, 0.5f), 40, 0.7));
+        later(p, GIANT_BOTH + 4, () -> sound(level, rise, SoundEvents.WARDEN_DIG, 1.4f, 0.6f));
+        return true;
+    }
+
+    /** A blow of the stone giant's: what is under it is struck and stunned, and the last one throws what it can up. */
+    private static void giantStrike(ServerPlayer p, Skill s, Vec3 at, double reach, float dmg, int stunTicks, double up) {
+        ServerLevel level = p.serverLevel();
+        for (LivingEntity e : foes(p, at, reach)) {
+            boolean tough = Statuses.tough(e);
+            RangerPath.unmoved(e, () -> hit(p, s, e, dmg));
+            stun(e, tough ? stunTicks / 3 : stunTicks);
+            if (up > 0 && !tough) launch(e, up);
+            taunt(p, e);
+        }
+        sound(level, at, SoundEvents.GENERIC_EXPLODE.value(), 0.8f, 0.5f);
+        sound(level, at, SoundEvents.STONE_BREAK, 1.6f, 0.5f);
+        debris(level, at, 36, reach * 0.4);
     }
 
     static boolean stonewake(ServerPlayer p, Skill s, int l) {
@@ -1000,6 +1367,39 @@ public final class GuardianPath {
             amount *= 0.5f;
         }
         return amount;
+    }
+
+    /**
+     * Rune Seals: what is left of a blow a sealed creature lands on a hunter. Its spells are cut most, its other blows
+     * less, and a boss's or an elite's half as much. The hunter's guards floor takes it in with the rest.
+     */
+    static float sealed(Entity attacker, DamageSource source, float amount, long now) {
+        if (SEALED.isEmpty() || !(attacker instanceof LivingEntity foe)) return amount;
+        long[] seal = SEALED.get(foe);
+        if (seal == null) return amount;
+        if (seal[0] <= now) {
+            SEALED.remove(foe);
+            return amount;
+        }
+        boolean spell = source.is(DamageTypeTags.WITCH_RESISTANT_TO) || source.is(DamageTypeTags.BYPASSES_ARMOR);
+        float cut = spell ? SEAL_SPELL_CUT : SEAL_BLOW_CUT;
+        return amount * (1 - (Statuses.tough(foe) ? cut / 2 : cut));
+    }
+
+    /** Whether a creature has a warden's seal on it. Public for the game tests. */
+    public static boolean sealed(LivingEntity e, long now) {
+        long[] seal = SEALED.get(e);
+        return seal != null && seal[0] > now;
+    }
+
+    /** Grievance: a creature's blow on a hunter is held against it for a while. */
+    static void aggrieve(LivingEntity victim, DamageSource source, float amount) {
+        if (!(victim instanceof Player) || amount <= 0 || !(source.getEntity() instanceof LivingEntity foe) || foe instanceof Player) return;
+        long now = victim.level().getGameTime();
+        double[] g = GRIEVANCES.get(foe);
+        if (g == null || now - g[1] > GRIEF_MEMORY) GRIEVANCES.put(foe, g = new double[]{0, now});
+        g[0] += amount;
+        g[1] = now;
     }
 
     static void tickSecond(ServerPlayer p, SkillData data) {

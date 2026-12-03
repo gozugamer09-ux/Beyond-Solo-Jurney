@@ -937,6 +937,29 @@ nothing, so closed rings run a little past a whole turn. The hot skin draws whit
 the puppet's threads use the magma skin), and the metal skin's bright streaks read as stripes on a broad flat side (the
 anvil's body is the stone skin, only its face metal).
 
+The guardian and ranger subclasses have theirs too. Guardian: Pillory (paladin: stocks bound in gold come down on the
+foe in sight and lock round its neck; it is held, taunted and takes more from every blow through `MagePath.FRAIL`, then
+they burst), Portcullis (ironwall sentinel: an iron gate between two stone posts comes down square to the sentinel's
+sight and pins what it lands on; for 8 s foes are turned back from it and their shots stop at it,
+`GuardianPath.gateStands`, until a boss or an elite crashes through), Rune Seals (spellward warden: paper seals stuck
+on up to five foes ahead cut their spells and blows on hunters, `GuardianPath.sealed`, and burst for mana when their
+time is up or their foe dies), Grievance (vengeance knight: a black sword hangs over the foe that hurt hunters most
+lately, counted by `GuardianPath.aggrieve`, and falls on it with a share of that in today's sizes, `Balance.keepSize`)
+and Stone Giant (everlasting colossus: a giant of rock heaves up behind the colossus and pounds the ground ahead, left
+fist, right, then both, at `GuardianPath.giantBlow`). Ranger: Sentry Crossbow (sharpshooter: a repeating crossbow on a
+tripod at the hunter's right shoots the foe the hunter struck last, else the nearest it sees), Constrictor
+(wildcaller: a python coils round the foe in sight, holds it and squeezes harder each second; bosses and elites are
+only slowed), Pendulum (snare artisan: a spiked log on a frame over the spot swings across by `RangerPath.pendulumAngle`
+and strikes and throws aside what it sweeps through in the middle), Storm Kite (storm archer: a kite on a copper wire
+shot into the foe draws six strikes down onto it and on to the two nearest, and glides on when its foe falls) and
+Heaven's Greatbow (heavenpiercer: a bow taller than a house is drawn upright at the hunter's left and looses one arrow
+through everything in its way, bursting in a gale). Looks: `client.skill.GuardianPathFx` (`PILLORY`, `PORTCULLIS` with
+size 0 a boss crashing through, `SEAL` with size 0 its burst, `GRIEVANCE` with size -1 the fall, `GIANT`) and
+`client.skill.RangerPathFx` (`SENTRY` with size -1 a bolt, which also turns the crossbow, `COIL`, `PENDULUM`, `KITE`
+with size 0 its foe down (duration 1: it glides on, shown by a size 2) and -1 a strike, `GREATBOW` with size -1 the
+loosed arrow); what each signal ends is in `SkillWorldFx.play`. `GuardianFx.hoop` is a lathed ring: a closed ring swept
+along a path drew nothing.
+
 Skill tomes (`SkillTomeItem`): an unread one teaches a random fitting skill the player lacks, or raises one they
 have; a named one (`ModComponents.SKILL`) teaches that skill. Gate caches drop them (`GateLoot`), two System quests
 reward them. Events for other modules: `SkillEvent.Learned` (with its source), `LevelUp`, `Cast`.
