@@ -195,6 +195,8 @@ SKILLS.update({
     "bone_armor": "shield", "spirit_swarm": "ghost", "curse_of_frailty": "heart-break", "deaths_embrace": "skull", "requiem": "music-notes",
     "star_bolt": "star", "comet": "shooting-star", "stellar_mind": "brain", "event_horizon": "circle-half-tilt", "constellation": "graph",
     "cosmic_flow": "infinity", "supernova": "star-four", "astral_aegis": "shield-star", "zenith": "sun", "genesis_ray": "sparkle",
+    # one more each, at level 40
+    "crucible": "cooking-pot", "thunder_anvil": "hammer", "leviathan_jaws": "tooth", "bone_wyrm": "dna", "orrery": "globe-stand",
     # guardian subclass sets
     "hammer_of_dawn": "hammer", "consecrate": "hands-praying", "zeal": "heartbeat", "shield_of_faith": "shield-plus", "radiant_charge": "sun-horizon",
     "aura_of_resolve": "users-three", "lay_on_hands": "hand-palm", "divine_verdict": "gavel", "martyr": "cross", "dawnbreaker": "sun",
@@ -220,6 +222,8 @@ SKILLS.update({
     "red_thirst": "drop-simple", "crimson_thorns": "arrow-fat-lines-up", "blood_rite": "pentagram", "coagulate": "bandaids", "blood_tempest": "cloud-rain",
     "first_light": "sparkle", "benison": "hands-praying", "sanctity": "seal-check", "seraph_wings": "feather", "chakram_of_dawn": "disc",
     "gilded_soul": "crown", "rapture": "caret-double-up", "sanctum": "columns", "radiant_soul": "star-four", "avatar_of_dawn": "crown-simple",
+    # one more each, at level 40
+    "refraction": "rainbow", "mandrake": "carrot", "hourglass": "hourglass-high", "blood_puppet": "person-arms-spread", "sunwheel": "aperture",
 })
 
 # the Ranger subclasses' own skill sets (keep in sync with RangerPath.java)

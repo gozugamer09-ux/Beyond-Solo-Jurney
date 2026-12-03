@@ -160,6 +160,8 @@ public final class SkillWorldFx {
                 case GAUNTLET, VOW, STANDARD, MILLSTONE, ANCHOR -> GuardianFx.life(p);
                 case MAIL, JAVELIN, SWORDS, SWING, HEAVE -> WarriorPathFx.life(p);
                 case GARROTE, STING, TESSEN, SHACKLE, IMPALE -> AssassinPathFx.life(p);
+                case CRUCIBLE, ANVIL, JAWS, WYRM, ORRERY -> MagePathFx.life(p);
+                case PRISM, MANDRAKE, HOURGLASS, PUPPET, SUNWHEEL -> HealerPathFx.life(p);
             };
         }
     }
@@ -292,6 +294,18 @@ public final class SkillWorldFx {
                 if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f) f.endBy = Math.min(f.endBy, (t - f.start) / 20f + left);
             }
             return;
+        }
+        if ((p.kind() == SkillFxPayload.Kind.HOURGLASS || p.kind() == SkillFxPayload.Kind.PUPPET) && p.size() > 0.5f) {
+            // turned over them again, the threads taken up again: the new one takes the old one's place
+            ACTIVE.removeIf(f -> f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f);
+        }
+        if (p.kind() == SkillFxPayload.Kind.HOURGLASS && p.size() < 0 || p.kind() == SkillFxPayload.Kind.PUPPET && Math.abs(p.size()) < 0.5f) {
+            // the sand has run out and the glass bursts, the threads snap and fall away: this shows the end of it
+            float t = now(0);
+            float left = p.kind() == SkillFxPayload.Kind.PUPPET ? HealerPathFx.SNAP : 0;
+            for (Fx f : ACTIVE) {
+                if (f.p.kind() == p.kind() && f.p.entityId() == p.entityId() && f.p.size() > 0.5f) f.endBy = Math.min(f.endBy, (t - f.start) / 20f + left);
+            }
         }
         boolean settled = false;
         if (p.kind() == SkillFxPayload.Kind.QUIVER) {
@@ -654,6 +668,8 @@ public final class SkillWorldFx {
             case VOW, MILLSTONE -> GuardianFx.start(level, p, e, o);
             case MAIL, SWING, HEAVE -> WarriorPathFx.start(level, p, e, o, fx.seed);
             case STING, SHACKLE, IMPALE -> AssassinPathFx.start(level, p, e, o, fx.seed);
+            case JAWS, WYRM, ORRERY -> MagePathFx.start(level, p, e, o, fx.seed);
+            case PRISM, MANDRAKE, HOURGLASS, PUPPET, SUNWHEEL -> HealerPathFx.start(level, p, e, o, fx.seed);
             default -> {}
         }
     }
@@ -1056,6 +1072,8 @@ public final class SkillWorldFx {
                 case GAUNTLET, STANDARD, MILLSTONE, ANCHOR -> GuardianFx.tick(level, p, e, fx.origin, fx.yaw, age);
                 case MAIL, JAVELIN, SWORDS, SWING, HEAVE -> WarriorPathFx.tick(level, p, e, fx.origin, fx.yaw, fx.seed, age);
                 case GARROTE, STING, TESSEN, IMPALE -> AssassinPathFx.tick(level, p, e, fx.origin, fx.seed, age);
+                case CRUCIBLE, ANVIL, JAWS, WYRM, ORRERY -> MagePathFx.tick(level, p, e, fx.origin, fx.seed, age);
+                case PRISM, MANDRAKE, PUPPET, SUNWHEEL -> HealerPathFx.tick(level, p, e, fx.origin, fx.seed, age);
                 default -> {}
             }
         }
@@ -2946,6 +2964,10 @@ public final class SkillWorldFx {
                         WarriorPathFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
                 case GARROTE, STING, TESSEN, SHACKLE, IMPALE ->
                         AssassinPathFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
+                case CRUCIBLE, ANVIL, JAWS, WYRM, ORRERY ->
+                        MagePathFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
+                case PRISM, MANDRAKE, HOURGLASS, PUPPET, SUNWHEEL ->
+                        HealerPathFx.render(pose, buffers, camera, p, e, at, fx.origin, fx.yaw, fx.seed, fx.look, age, life, time, partial, self);
             }
             pose.popPose();
         }
@@ -3539,6 +3561,7 @@ public final class SkillWorldFx {
     public static void clear() {
         ACTIVE.clear();
         WarriorPathFx.clear();
+        MagePathFx.clear();
     }
 
     private SkillWorldFx() {}

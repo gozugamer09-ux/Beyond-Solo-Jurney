@@ -131,6 +131,7 @@ flame_wall GEYSER 0 1
 combustion NOVA 0
 phoenix_dive GEYSER 0
 meteor_shower ZONE 60
+crucible CRUCIBLE 128
 living_bomb MARK 60
 sun_fall AURA 44
 storm_lash BOLT 0
@@ -139,6 +140,7 @@ ball_lightning ORB 7 1
 thunderclap ROAR 0
 lightning_dash SPLASH 0
 storm_cage ZONE 80
+thunder_anvil ANVIL 12
 tempest_call AURA 54
 judgment_of_thunder AURA 34
 tidal_crash SLASH 0
@@ -147,6 +149,7 @@ bubble_prison DOME 44
 riptide DASH 8
 healing_rain RAIN 120
 maelstrom VORTEX 80
+leviathan_jaws JAWS 40
 tsunami ROAR 0
 abyssal_deluge AURA 60
 soul_harvest BOLT 0
@@ -155,6 +158,7 @@ withering_curse BOLT 0
 grave_burst CRACK 0
 life_drain AURA 40
 spirit_swarm BLADES 36
+bone_wyrm WYRM 20
 curse_of_frailty MARK 160
 requiem VEIL 40
 astral_cataclysm ZONE 70
@@ -164,6 +168,7 @@ comet METEOR 10
 event_horizon BLINK 0
 constellation MARK 20
 supernova AURA 16
+orrery ORRERY 160
 astral_aegis DOME 130
 genesis_ray AURA 54
 bulwark DOME 120
@@ -235,6 +240,7 @@ binding_light BIND 64
 motes_of_mercy ORBIT 240
 lantern_of_mercy ORB 160
 solar_flare ROAR 0
+refraction PRISM 120
 lightstep BLINK 1
 solstice ORB 200
 verdant_bloom ZONE 170
@@ -243,6 +249,7 @@ healing_sprout - 0
 bramble_rush WAVE 1
 second_spring - 0
 spore_cloud MIST 120
+mandrake MANDRAKE 24
 grasping_vines CHAIN 8
 elderwood CRACK 0
 cleansing_tide HEAL 0
@@ -251,6 +258,7 @@ bubble_ward BUBBLE 120
 fated_blow MARK 60
 premonition ORBIT 240
 morning_mist MIST 120
+hourglass HOURGLASS 100
 gaze_of_fate ORB 160
 eternal_spring GEYSER 3 1
 blood_siphon BOLT 0
@@ -259,6 +267,7 @@ transfusion ORBIT 160
 open_wounds SPLASH 1
 exsanguinate STREAM 10 1
 crimson_thorns WAVE 1
+blood_puppet PUPPET 100
 blood_rite CRACK 0
 blood_tempest CRACK 0
 miracle_of_dawn HEAL 0
@@ -268,6 +277,7 @@ benison HALO 120
 seraph_wings WINGS 200
 chakram_of_dawn DISCUS 4
 rapture PILLAR 12
+sunwheel SUNWHEEL 6
 sanctum DOME 100
 avatar_of_dawn HEAL 0
 piercing_shot SHOT 0

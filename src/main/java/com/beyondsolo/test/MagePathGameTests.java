@@ -110,7 +110,7 @@ public final class MagePathGameTests {
     public static void mageSubclassSkillsCastAndHit(GameTestHelper helper) {
         List<Skill> queue = new ArrayList<>();
         for (Subclass sub : MAGES) for (Skill s : Skills.forSubclass(sub)) if (s.isActive() && !s.advanced()) queue.add(s);
-        helper.assertTrue(queue.size() == 35, "35 new mage subclass actives, found " + queue.size());
+        helper.assertTrue(queue.size() == 40, "40 new mage subclass actives, found " + queue.size());
         castNext(helper, queue, 0, new ArrayList<>());
     }
 

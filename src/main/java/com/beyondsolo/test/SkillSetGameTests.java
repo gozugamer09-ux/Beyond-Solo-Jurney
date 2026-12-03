@@ -10,7 +10,9 @@ import com.beyondsolo.quest.QuestTestAccess;
 import com.beyondsolo.skill.AssassinPath;
 import com.beyondsolo.skill.AssassinSkills;
 import com.beyondsolo.skill.GuardianSkills;
+import com.beyondsolo.skill.HealerPath;
 import com.beyondsolo.skill.HealerSkills;
+import com.beyondsolo.skill.MagePath;
 import com.beyondsolo.skill.MageSkills;
 import com.beyondsolo.skill.RangerSkills;
 import com.beyondsolo.skill.SharedSkills;
@@ -48,6 +50,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -1166,6 +1169,101 @@ public final class SkillSetGameTests {
             helper.assertTrue(a.distanceTo(b) < apart - 0.5, "dragged back together: " + a.distanceTo(b) + " from " + apart);
             helper.assertTrue(ta.blows == 1 && tb.blows == 1, "the chain jerked at both once: " + ta.blows + ", " + tb.blows
                     + " (and " + ta.others + ", " + tb.others + " from elsewhere)");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 200)
+    public static void orreryFlingsEachPlanetAtAFoeTheLastTwoMissed(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.MAGE, MagePath.ORRERY);
+        // nearest first: b, then a, then c; each in plain sight of the archon, clear of the crystal
+        Zombie a = zombie(helper, new BlockPos(1, 2, 4), 1000), b = zombie(helper, new BlockPos(3, 2, 1), 1000), c = zombie(helper, new BlockPos(5, 2, 3), 1000);
+        Tally ta = tally(helper, a, p), tb = tally(helper, b, p), tc = tally(helper, c, p);
+        helper.assertTrue(SkillAPI.cast(p, MagePath.ORRERY), "the rings open");
+        int third = MagePath.ORRERY_FIRST + 2 * MagePath.ORRERY_GAP + MagePath.ORRERY_FLIGHT;
+        helper.runAfterDelay(third + 1, () -> {
+            helper.assertTrue(ta.blows == 1 && tb.blows == 1 && tc.blows == 1, "three planets, one at each, not three at the nearest: "
+                    + ta.blows + ", " + tb.blows + ", " + tc.blows + " (and " + ta.others + ", " + tb.others + ", " + tc.others + " from elsewhere)");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 300)
+    public static void hourglassGivesBackAShareOfWhatWasTakenWhileItRan(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.HEALER, HealerPath.HOURGLASS);
+        Zombie z = zombie(helper, new BlockPos(4, 2, 1), 400);
+        // what a heal of 10 sized for today's health pools really gives this hunter
+        p.setHealth(1);
+        Balance.healRaw(p, 10);
+        float received = (p.getHealth() - 1) / 10;
+        // a stand-in hunter is in nobody's sights: the oracle turns it over themselves. First with no blows taken
+        p.setHealth(1);
+        helper.assertTrue(SkillAPI.cast(p, HealerPath.HOURGLASS), "the glass is turned");
+        helper.runAfterDelay(HealerPath.HOURGLASS_TICKS - 1, () -> {
+            helper.assertTrue(p.getHealth() == 1, "nothing comes back while the sand runs: " + p.getHealth());
+            helper.runAfterDelay(2, () -> {
+                float plain = p.getHealth() - 1;
+                helper.assertTrue(plain > 0, "it heals when it runs out");
+                // then again, with a blow taken while it runs
+                p.setHealth(1);
+                SkillAPI.resetCooldowns(p);
+                helper.assertTrue(SkillAPI.cast(p, HealerPath.HOURGLASS), "turned again");
+                NeoForge.EVENT_BUS.post(new LivingDamageEvent.Post(p, new DamageContainer(p.damageSources().mobAttack(z), 6)));
+                helper.runAfterDelay(HealerPath.HOURGLASS_TICKS + 1, () -> {
+                    float back = p.getHealth() - 1 - plain, share = HealerPath.hourglassShare(5) / 100f;
+                    helper.assertTrue(p.getHealth() < p.getMaxHealth(), "short of full health, so nothing was cut off");
+                    helper.assertTrue(Math.abs(back - 6 * share * received) < 0.05f, "a share of the blow came back: " + back + " of 6, "
+                            + received + " to a point healed");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 200)
+    public static void bloodPuppetTurnsItOnItsKinAndItsBlowsOnHuntersNeverLand(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.HEALER, HealerPath.BLOOD_PUPPET);
+        Zombie z = zombie(helper, new BlockPos(1, 2, 4), 400), kin = zombie(helper, new BlockPos(4, 2, 5), 400);
+        Tally t = tally(helper, z, p);
+        face(p, z.getEyePosition());
+        helper.assertTrue(SkillAPI.cast(p, HealerPath.BLOOD_PUPPET), "the threads seize it");
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(z.getTarget() == kin, "it turns on its own kind: " + z.getTarget());
+            helper.assertTrue(incoming(p, p.damageSources().mobAttack(z), 20) == 0, "its blows on the hunter never land");
+            helper.assertTrue(incoming(p, p.damageSources().mobAttack(kin), 20) > 0, "the other's do");
+        });
+        helper.runAfterDelay(22, () -> helper.assertTrue(z.getTarget() == kin, "bleeding does not turn it on the hunter: " + z.getTarget()));
+        helper.runAfterDelay(HealerPath.PUPPET_TICKS + 2, () -> {
+            // bitten in, bled each second, and snapped
+            helper.assertTrue(t.blows == 2 + (HealerPath.PUPPET_TICKS - 1) / 20, "the threads bled it and snapped: " + t.blows
+                    + " (and " + t.others + " from elsewhere)");
+            // the fight it was put in may go on, but its blows on hunters land again
+            helper.assertTrue(incoming(p, p.damageSources().mobAttack(z), 20) > 0, "its blows land again once the threads snap");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 200)
+    public static void refractionBurnsFoesAndMendsHuntersEachTimeABeamCrossesThem(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerClass.HEALER, HealerPath.REFRACTION);
+        Zombie z = zombie(helper, new BlockPos(5, 2, 4), 1000);
+        Tally t = tally(helper, z, p);
+        // the prism hangs over (2, 4), clear of the crystal: the healer and the zombie stand off it, away from where a
+        // beam's sweep in one tick starts or stops
+        face(p, helper.absoluteVec(new Vec3(2, 2, 4)));
+        int[] mends = {0};
+        p.setHealth(1);
+        helper.onEachTick(() -> {
+            if (p.getHealth() > 1.001f) mends[0]++;
+            p.setHealth(1);
+        });
+        helper.assertTrue(SkillAPI.cast(p, HealerPath.REFRACTION), "the prism is hung");
+        int turns = (int) Math.round(HealerPath.PRISM_TICKS * HealerPath.PRISM_TURN / (2 * Math.PI));
+        helper.runAfterDelay(HealerPath.PRISM_TICKS + 3, () -> {
+            int crossings = HealerPath.PRISM_BEAMS * turns;
+            helper.assertTrue(t.blows == crossings, "each beam burned it once a turn: " + t.blows + " of " + crossings
+                    + " (and " + t.others + " from elsewhere)");
+            helper.assertTrue(mends[0] == crossings, "and mended the healer once a turn: " + mends[0] + " of " + crossings);
             helper.succeed();
         });
     }

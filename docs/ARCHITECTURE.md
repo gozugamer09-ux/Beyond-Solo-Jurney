@@ -914,6 +914,29 @@ and tilted in the render events (`WarriorPathFx.tilt`, living and GeckoLib, at t
 render never unbalances the pose stack); the heaved slab is a `SkillMatter` `HEAVE` piece and the spikes
 `SkillMatter.spike`. Tests: each class's `*PathGameTests` cast-and-hit test and `SkillSetGameTests`.
 
+The mage and healer subclasses have theirs too. Mage: Crucible (pyromancer: an iron crucible swung out over the spot
+aimed at pours molten iron on what stands under it, three blows, into a pool that burns, then crusts over and slows),
+Thunder Anvil (stormcaller: an anvil out of the sky crushes and stuns what it lands on, then lightning strikes it and
+leaps to the four nearest), Leviathan Jaws (tidecaller: jaws of dark water rise round the spot, snap shut, hold what
+they caught and crush it as they sink; bosses and elites are held less), Bone Wyrm (necromancer: a bone serpent breaks
+out of the ground and arcs along `MagePath.wyrmAt` to the spot, striking each in its way once, and dives through what
+stands there) and Orrery (starborn archon: three planets on brass rings round the archon, one flung every second at a
+foe in reach that the last two throws missed, if there is one, and swinging back). Healer: Refraction (lightbinder: a
+crystal prism over the spot splits the sunlight into three beams turning by `HealerPath.prismAngle`; each crossing
+burns a foe or mends a hunter), Mandrake (grovekeeper: pulled up, it screams: foes about it are hurt, stunned and
+weakened, hunters cleansed and mended), Hourglass (spring oracle: turned over a hunter, every blow they take while its
+sand runs is counted, `HealerPath.counted`, and a share of it comes back at the end), Blood Puppet (hemomancer: threads
+make a puppet of the foe in sight, held on its nearest kin with `Taunts.hold`; its blows on hunters never land,
+`HealerPath.puppetBlow`, it bleeds each second and the threads snap at the end; bosses and elites only feel them bite)
+and Sunwheel (dawn saint: a wheel of the sun bowled ahead burns and throws aside what it rolls through, mends the
+hunters it passes, topples and bursts). Looks: `client.skill.MagePathFx` (`CRUCIBLE`, `ANVIL`, `JAWS`, `WYRM`,
+`ORRERY`, its size `-(planet + 1)` a flung planet) and `client.skill.HealerPathFx` (`PRISM`, `MANDRAKE`, `HOURGLASS`
+with size -1 its burst, `PUPPET` with size 0 the snap and -1 a bite on what is too strong to hold, `SUNWHEEL`); a new
+hourglass or puppet takes the old one's place (`SkillWorldFx.play`). A `Solids.sweep` whose two ends meet draws
+nothing, so closed rings run a little past a whole turn. The hot skin draws white whatever its tint (molten iron and
+the puppet's threads use the magma skin), and the metal skin's bright streaks read as stripes on a broad flat side (the
+anvil's body is the stone skin, only its face metal).
+
 Skill tomes (`SkillTomeItem`): an unread one teaches a random fitting skill the player lacks, or raises one they
 have; a named one (`ModComponents.SKILL`) teaches that skill. Gate caches drop them (`GateLoot`), two System quests
 reward them. Events for other modules: `SkillEvent.Learned` (with its source), `LevelUp`, `Cast`.
