@@ -1,0 +1,388 @@
+{
+ "texture_height": {
+  "1": 64,
+  "2": 64
+ },
+ "parts": [
+  {
+   "name": "ceye",
+   "part": "head",
+   "origin": [
+    -1.5,
+    -1.5,
+    -1.0
+   ],
+   "size": [
+    3.0,
+    3.0,
+    2.0
+   ],
+   "uv": [
+    36,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -3.75,
+    -6.25,
+    -4.5
+   ],
+   "rotation": [
+    0,
+    24,
+    0
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "ceye_l",
+   "part": "head",
+   "origin": [
+    -1.5,
+    -1.5,
+    -1.0
+   ],
+   "size": [
+    3.0,
+    3.0,
+    2.0
+   ],
+   "uv": [
+    36,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    3.75,
+    -6.25,
+    -4.5
+   ],
+   "rotation": [
+    0,
+    -24,
+    0
+   ],
+   "mirror": true,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "ant1",
+   "part": "head",
+   "origin": [
+    -0.25,
+    -4.5,
+    -0.25
+   ],
+   "size": [
+    0.5,
+    4.5,
+    0.5
+   ],
+   "uv": [
+    46,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -1.25,
+    -8.75,
+    -4.25
+   ],
+   "rotation": [
+    -10,
+    0,
+    -18
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "ant1_l",
+   "part": "head",
+   "origin": [
+    -0.25,
+    -4.5,
+    -0.25
+   ],
+   "size": [
+    0.5,
+    4.5,
+    0.5
+   ],
+   "uv": [
+    46,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    1.25,
+    -8.75,
+    -4.25
+   ],
+   "rotation": [
+    -10,
+    0,
+    18
+   ],
+   "mirror": true,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "ant2",
+   "part": "head",
+   "origin": [
+    -0.25,
+    -4.5,
+    -0.25
+   ],
+   "size": [
+    0.5,
+    4.5,
+    0.5
+   ],
+   "uv": [
+    48,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -2.640576474687263,
+    -12.964735238601119,
+    -3.4685832004988137
+   ],
+   "rotation": [
+    -62,
+    0,
+    -26
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "ant2_l",
+   "part": "head",
+   "origin": [
+    -0.25,
+    -4.5,
+    -0.25
+   ],
+   "size": [
+    0.5,
+    4.5,
+    0.5
+   ],
+   "uv": [
+    48,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    2.640576474687263,
+    -12.964735238601119,
+    -3.4685832004988137
+   ],
+   "rotation": [
+    -62,
+    0,
+    26
+   ],
+   "mirror": true,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "iwing",
+   "part": "body",
+   "origin": [
+    -0.25,
+    -2.5,
+    0
+   ],
+   "size": [
+    0.5,
+    5.0,
+    10.0
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -1.25,
+    3.0,
+    3.4
+   ],
+   "rotation": [
+    0,
+    -62,
+    26
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "iwing_l",
+   "part": "body",
+   "origin": [
+    -0.25,
+    -2.5,
+    0
+   ],
+   "size": [
+    0.5,
+    5.0,
+    10.0
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    1.25,
+    3.0,
+    3.4
+   ],
+   "rotation": [
+    0,
+    62,
+    -26
+   ],
+   "mirror": true,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "iwing2",
+   "part": "body",
+   "origin": [
+    -0.25,
+    -2.0,
+    0
+   ],
+   "size": [
+    0.5,
+    4.0,
+    7.0
+   ],
+   "uv": [
+    21,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -1.25,
+    5.5,
+    3.4
+   ],
+   "rotation": [
+    0,
+    -55,
+    -12
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "iwing2_l",
+   "part": "body",
+   "origin": [
+    -0.25,
+    -2.0,
+    0
+   ],
+   "size": [
+    0.5,
+    4.0,
+    7.0
+   ],
+   "uv": [
+    21,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    1.25,
+    5.5,
+    3.4
+   ],
+   "rotation": [
+    0,
+    55,
+    12
+   ],
+   "mirror": true,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "stinger",
+   "part": "body",
+   "origin": [
+    -0.6,
+    -0.6,
+    0
+   ],
+   "size": [
+    1.2,
+    1.2,
+    3.5
+   ],
+   "uv": [
+    50,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    11.5,
+    2.8
+   ],
+   "rotation": [
+    35,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "toe",
+   "part": "right_leg",
+   "origin": [
+    -2.25,
+    10.5,
+    -4.65
+   ],
+   "size": [
+    4.5,
+    2.5,
+    1.75
+   ],
+   "uv": [
+    0,
+    47
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "feet",
+   "layer": 1
+  }
+ ]
+}

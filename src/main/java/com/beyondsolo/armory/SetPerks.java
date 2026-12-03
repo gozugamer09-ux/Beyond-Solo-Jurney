@@ -89,6 +89,36 @@ public final class SetPerks {
     public static final float CRYSTAL_SPINES = 0.20f;
     /** The most shield Overflowing Grace builds out of spilled healing. */
     public static final float GRACE_SHIELD = 6f;
+    // the later creatures' and the gate bosses' sets
+    public static final float WARBAND_PER_FOE = 0.05f;
+    public static final int WARBAND_MAX = 3;
+    public static final float RAGE_PER_STACK = 0.04f;
+    public static final int RAGE_MAX = 5;
+    public static final float RAGE_SLAM = 0.5f;
+    /** Trample: the share of the wearer's attack damage a gore deals. */
+    public static final float TRAMPLE = 0.5f;
+    public static final float REAPERS_OPENING = 0.5f;
+    public static final float GUTTER_KNIFE = 0.25f;
+    public static final float BLOOD_DRINKER = 0.05f;
+    public static final float COILED_STRIKE = 0.4f;
+    public static final float RIME_EDGE = 0.5f;
+    public static final int IMP_BLINK_COOLDOWN = 10 * 20;
+    public static final double IMP_BLINK_RANGE = 6;
+    public static final int STATIC_FIELD_EVERY = 3 * 20;
+    public static final float DEATH_KNELL = 0.4f;
+    public static final float TIDEBOUND = 0.15f;
+    public static final float CRAG_SHELL = 0.5f;
+    public static final int CRAG_SHELL_COOLDOWN = 8 * 20;
+    public static final int RUNE_WARD_QUIET = 8 * 20;
+    /** Grave Vigil: health mended (vanilla-sized, grown like any flat heal) when a foe dies near the wearer. */
+    public static final float GRAVE_VIGIL = 2f;
+    public static final float BLOOMSEED = 0.015f;
+    public static final float ANCESTORS_CHANT = 0.10f;
+    public static final float BONE_SPLINTER = 0.3f;
+    public static final float WASP_STING = 0.2f;
+    public static final double WASP_RANGE = 8;
+    public static final float COIL_PER_ARROW = 0.06f;
+    public static final int COIL_MAX = 5;
 
     // ------------------------------------------------------------------ state (cooldowns, primed strikes, stacks)
 
@@ -195,6 +225,35 @@ public final class SetPerks {
                 p -> p.isAlive() && !p.isSpectator() && p.distanceToSqr(center) <= radius * radius);
     }
 
+    /** True when the hit comes from behind the target. */
+    static boolean fromBehind(LivingEntity target, DamageSource source) {
+        Vec3 from = source.getSourcePosition();
+        if (from == null) return false;
+        Vec3 to = from.subtract(target.position()).multiply(1, 0, 1);
+        if (to.lengthSqr() < 1e-4) return false;
+        return Vec3.directionFromRotation(0, target.getYRot()).dot(to.normalize()) < -0.3;
+    }
+
+    /** Warband: the foes within 6 blocks beyond the first, at most {@link #WARBAND_MAX}. */
+    static int crowd(LivingEntity e) {
+        return Math.min(WARBAND_MAX, Math.max(0, ArsenalHits.foesAround(e, e.position(), 6).size() - 1));
+    }
+
+    /** Tightening Coil: the foe the coil is on (-1: none). */
+    static int coilTarget(LivingEntity attacker) {
+        State s = STATE.get(attacker);
+        return s == null ? -1 : s.count.getOrDefault("coil.target", -1);
+    }
+
+    /** One more arrow into the coil (a new foe starts it over); returns how many it holds. */
+    static int coil(LivingEntity attacker, LivingEntity target) {
+        if (coilTarget(attacker) != target.getId()) {
+            clear(attacker, "coil");
+            state(attacker).count.put("coil.target", target.getId());
+        }
+        return addStack(attacker, "coil", COIL_MAX, 5 * 20);
+    }
+
     static boolean dark(LivingEntity e) {
         return e.level().getMaxLocalRawBrightness(e.blockPosition()) < 8;
     }
@@ -223,6 +282,18 @@ public final class SetPerks {
                 case "oath_of_iron" -> {
                     if (target.isShiftKeyDown() || target.isBlocking()) guard -= OATH_BRACED;
                 }
+                case "warband" -> guard -= WARBAND_PER_FOE * crowd(target);
+                case "tidebound" -> {
+                    if (target.isInWaterOrRain()) guard -= TIDEBOUND;
+                }
+                case "crag_shell" -> {
+                    if (ready(target, "crag", CRAG_SHELL_COOLDOWN)) {
+                        guard -= CRAG_SHELL;
+                        burst(target, ParticleTypes.CRIT, 8, 0.4);
+                        sound(target, SoundEvents.TURTLE_EGG_CRACK, 1f, 0.6f);
+                    }
+                }
+                case "rune_ward" -> prime(target, "struck", RUNE_WARD_QUIET);
                 case "shadow_veil" -> {
                     if (com.beyondsolo.system.BalanceHooks.avoids(target, source, VEIL_DODGE)) {
                         event.setCanceled(true);
@@ -254,6 +325,7 @@ public final class SetPerks {
 
         // the wearer hits
         if (source.getEntity() instanceof LivingEntity attacker && attacker != target && !ArsenalHits.inProc() && !ElementalHits.isProc(source)) {
+            if (primed(attacker, "chant")) mult += ANCESTORS_CHANT;
             ArmorSets.Set set = ArmorSets.fullSet(attacker);
             if (set != null && set.perk != null) {
                 boolean melee = melee(source, attacker);
@@ -303,6 +375,44 @@ public final class SetPerks {
                     case "windwalker" -> {
                         if (arrow != null && attacker.distanceTo(target) >= WINDWALKER_RANGE) mult += WINDWALKER_FAR;
                     }
+                    case "warband" -> {
+                        if (melee) mult += WARBAND_PER_FOE * crowd(attacker);
+                    }
+                    case "rising_rage" -> {
+                        if (melee) mult += RAGE_PER_STACK * stacks(attacker, "rage");
+                    }
+                    case "reapers_opening" -> {
+                        if (melee && target.getHealth() >= target.getMaxHealth()) {
+                            mult += REAPERS_OPENING;
+                            prime(target, "opened", 2);
+                        }
+                    }
+                    case "gutter_knife" -> {
+                        if (melee && fromBehind(target, source)) mult += GUTTER_KNIFE;
+                    }
+                    case "coiled_strike" -> {
+                        if (melee && consume(attacker, "coiled")) {
+                            mult += COILED_STRIKE;
+                            Statuses.apply(target, DamageElement.POISON, 15f * ElementalHits.power(attacker), attacker);
+                            burst(target, ParticleTypes.ITEM_SLIME, 8, 0.3);
+                        }
+                    }
+                    case "rime_edge" -> {
+                        if (melee && target.hasEffect(ModEffects.FROZEN)) {
+                            mult += RIME_EDGE;
+                            target.removeEffect(ModEffects.FROZEN);
+                            prime(attacker, "shatter", 2);
+                        }
+                    }
+                    case "death_knell" -> {
+                        if (spell) mult += DEATH_KNELL * Math.max(0f, 1f - target.getHealth() / target.getMaxHealth());
+                    }
+                    case "wasp_sting" -> {
+                        if (arrow != null && attacker.distanceTo(target) <= WASP_RANGE) mult += WASP_STING;
+                    }
+                    case "tightening_coil" -> {
+                        if (arrow != null && coilTarget(attacker) == target.getId()) mult += COIL_PER_ARROW * stacks(attacker, "coil");
+                    }
                     default -> {}
                 }
             }
@@ -335,6 +445,17 @@ public final class SetPerks {
                 }
                 case "ashen_bulwark" -> {
                     if (attacker != null && ready(target, "taunt", 5 * 20)) taunt(target, 6);
+                }
+                case "rising_rage" -> {
+                    if (attacker != null && addStack(target, "rage", RAGE_MAX, 8 * 20) == RAGE_MAX) sound(target, SoundEvents.RAVAGER_ROAR, 0.5f, 1.3f);
+                }
+                case "imp_blink" -> {
+                    if (attacker != null && melee(source, attacker) && target instanceof ServerPlayer p && ready(target, "blink", IMP_BLINK_COOLDOWN)) {
+                        impBlink(p, attacker);
+                    }
+                }
+                case "unshaken" -> {
+                    if (attacker != null && melee(source, attacker) && !ArsenalHits.inProc()) ArsenalHits.frostbite(attacker, target, 1.5f);
                 }
                 case "sanctuary" -> {
                     if (target.getHealth() < target.getMaxHealth() * 0.4f && ready(target, "barrier", 60 * 20)) {
@@ -424,6 +545,55 @@ public final class SetPerks {
                     if (attacker.getHealth() < attacker.getMaxHealth() * 0.5f) com.beyondsolo.system.Balance.healRaw(attacker, dealt * DRAGONS_BLOOD_HEAL);
                 }
             }
+            case "rising_rage" -> {
+                if (melee && stacks(attacker, "rage") >= RAGE_MAX) {
+                    clear(attacker, "rage");
+                    slam(attacker, target, dealt * RAGE_SLAM, 3);
+                }
+            }
+            case "reapers_opening" -> {
+                if (melee && consume(target, "opened") && target.isAlive()) {
+                    Statuses.apply(target, DamageElement.BLOOD, 20f, attacker);
+                    burst(target, ParticleTypes.DAMAGE_INDICATOR, 6, 0.3);
+                    sound(target, SoundEvents.PLAYER_ATTACK_SWEEP, 0.9f, 1.4f);
+                }
+            }
+            case "blood_drinker" -> {
+                if (melee) com.beyondsolo.system.Balance.regen(attacker, dealt * BLOOD_DRINKER);
+            }
+            case "rime_edge" -> {
+                if (!melee) return;
+                if (consume(attacker, "shatter")) {
+                    for (LivingEntity e : ArsenalHits.foesAround(attacker, target.position(), 4)) {
+                        if (e != target) ArsenalHits.frostbite(e, attacker, 1.5f);
+                    }
+                    burst(target, ParticleTypes.SNOWFLAKE, 24, 1.2);
+                    sound(target, SoundEvents.GLASS_BREAK, 1f, 0.8f);
+                } else if (target.isAlive()) {
+                    ArsenalHits.frostbite(target, attacker, 1.5f);
+                }
+            }
+            case "bone_splinter" -> {
+                if (arrow == null) return;
+                LivingEntity next = ArsenalHits.foesAround(attacker, target.position(), 5).stream().filter(e -> e != target)
+                        .min(Comparator.comparingDouble(e -> e.distanceToSqr(target))).orElse(null);
+                if (next != null) {
+                    ArsenalHits.magicHit(attacker, next, dealt * BONE_SPLINTER);
+                    line(target, next, ParticleTypes.CRIT);
+                    sound(next, SoundEvents.SKELETON_HURT, 0.6f, 1.6f);
+                }
+            }
+            case "wasp_sting" -> {
+                if (arrow != null && target.isAlive() && attacker.distanceTo(target) <= WASP_RANGE) {
+                    Statuses.apply(target, DamageElement.POISON, 8f * power, attacker);
+                }
+            }
+            case "tightening_coil" -> {
+                if (arrow != null && coil(attacker, target) >= COIL_MAX && target.isAlive()) {
+                    Statuses.apply(target, DamageElement.POISON, 12f * power, attacker);
+                    burst(target, ParticleTypes.ITEM_SLIME, 6, 0.3);
+                }
+            }
             case "phantom_blade" -> {
                 if (melee && consume(attacker, "phantom")) {
                     float echo = dealt * PHANTOM_ECHO;
@@ -455,6 +625,36 @@ public final class SetPerks {
             level.sendParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y, at.z, 2, 0.6, 0.1, 0.6, 0);
         }
         sound(attacker, SoundEvents.PLAYER_ATTACK_SWEEP, 1f, 0.8f);
+    }
+
+    /** Rising Rage: the blow slams down on everything within {@code radius} of the target but the target. */
+    private static void slam(LivingEntity attacker, LivingEntity target, float damage, double radius) {
+        DamageSource src = attacker instanceof Player p ? attacker.damageSources().playerAttack(p) : attacker.damageSources().mobAttack(attacker);
+        for (LivingEntity e : ArsenalHits.foesAround(attacker, target.position(), radius)) {
+            if (e != target) ArsenalHits.proc(() -> e.hurt(src, damage));
+        }
+        CombatFx.play(target, CombatFxPayload.Kind.NOVA, ArsenalHits.packNova(0xC86A3A, (int) radius));
+        burst(target, ParticleTypes.EXPLOSION, 2, 0.6);
+        sound(target, SoundEvents.RAVAGER_ATTACK, 1f, 0.8f);
+    }
+
+    /** Imp Blink: the wearer flickers out of reach, straight away from the one who struck them (or aside). */
+    static void impBlink(ServerPlayer p, LivingEntity from) {
+        Vec3 away = p.position().subtract(from.position()).multiply(1, 0, 1);
+        away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, p.getYRot()).scale(-1) : away.normalize();
+        Vec3 start = p.position().add(0, 0.6, 0);
+        for (double turn : new double[]{0, 60, -60}) {
+            Vec3 dir = away.yRot((float) Math.toRadians(turn));
+            Vec3 to = com.beyondsolo.combat.ArsenalAbilities.reach(p, start, start.add(dir.scale(IMP_BLINK_RANGE))).subtract(dir.scale(0.5)).add(0, -0.6, 0);
+            if (to.distanceToSqr(p.position()) < 4 || !p.level().noCollision(p, p.getBoundingBox().move(to.subtract(p.position())))) continue;
+            burst(p, ParticleTypes.FLAME, 12, 0.4);
+            burst(p, ParticleTypes.LARGE_SMOKE, 4, 0.3);
+            p.teleportTo(p.serverLevel(), to.x, to.y, to.z, p.getYRot(), p.getXRot());
+            p.resetFallDistance();
+            burst(p, ParticleTypes.FLAME, 12, 0.4);
+            sound(p, SoundEvents.FIRECHARGE_USE, 0.8f, 1.5f);
+            return;
+        }
     }
 
     /** Every creature near the guardian that is after someone else turns on the guardian. */
@@ -501,6 +701,16 @@ public final class SetPerks {
                 }
             }
             case "phantom_blade" -> prime(killer, "phantom", 4 * 20);
+            case "death_knell" -> {
+                if (!spell(event.getSource(), killer)) return;
+                for (LivingEntity e : ArsenalHits.foesAround(killer, dead.position(), 5)) {
+                    if (e == dead) continue;
+                    e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1), killer);
+                    e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0), killer);
+                }
+                burst(dead, ParticleTypes.SOUL, 16, 0.8);
+                sound(dead, SoundEvents.GHAST_SCREAM, 0.6f, 0.7f);
+            }
             case "warlords_fury" -> {
                 int n = addStack(killer, "fury", FURY_MAX, 10 * 20);
                 if (killer instanceof ServerPlayer p) {
@@ -509,6 +719,19 @@ public final class SetPerks {
                 }
             }
             default -> {}
+        }
+    }
+
+    /** Grave Vigil: a foe dying near a wearer mends the wearer and the players around them (once a second). */
+    @SubscribeEvent
+    static void vigil(LivingDeathEvent event) {
+        LivingEntity dead = event.getEntity();
+        if (dead.level().isClientSide || !(dead instanceof net.minecraft.world.entity.monster.Enemy)) return;
+        for (Player p : dead.level().getEntitiesOfClass(Player.class, dead.getBoundingBox().inflate(10))) {
+            if (!p.isAlive() || !ArmorSets.hasPerk(p, "grave_vigil") || !ready(p, "vigil", 20)) continue;
+            for (Player ally : allies(p, 8)) com.beyondsolo.system.Balance.regenFlat(ally, GRAVE_VIGIL);
+            line(dead, p, ParticleTypes.SOUL);
+            sound(p, SoundEvents.SOUL_ESCAPE.value(), 0.7f, 1.2f);
         }
     }
 
@@ -562,6 +785,20 @@ public final class SetPerks {
                     sound(p, SoundEvents.ILLUSIONER_CAST_SPELL, 1f, 1.2f);
                 }
             }
+            case "bloomseed" -> {
+                if (!ready(p, "bloomseed", 8 * 20) || !(p.level() instanceof ServerLevel level)) return;
+                Vec3 at = p.position();
+                for (int k = 1; k <= 6; k++) ServerScheduler.schedule(k * 20, () -> bloom(level, p, at));
+                level.sendParticles(ParticleTypes.CHERRY_LEAVES, at.x, at.y + 0.6, at.z, 20, 1.2, 0.4, 1.2, 0.02);
+                sound(p, SoundEvents.AZALEA_LEAVES_PLACE, 1f, 0.8f);
+            }
+            case "ancestors_chant" -> {
+                if (!ready(p, "chant", 10 * 20)) return;
+                for (Player ally : allies(p, 8)) prime(ally, "chant", 6 * 20);
+                CombatFx.play(p, CombatFxPayload.Kind.NOVA, ArsenalHits.packNova(0xE8B060, 8));
+                sound(p, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 1f, 0.6f);
+                sound(p, SoundEvents.EVOKER_CAST_SPELL, 0.6f, 0.7f);
+            }
             case "arcane_overflow" -> {
                 int n = addStack(p, "overflow", 4, 20 * 20);
                 if (n >= 4) {
@@ -576,14 +813,68 @@ public final class SetPerks {
         }
     }
 
+    /** Bloomseed: one second of the bloom where it was planted. */
+    private static void bloom(ServerLevel level, ServerPlayer owner, Vec3 at) {
+        if (owner.level() != level) return;
+        for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(at, at).inflate(4),
+                a -> a.isAlive() && a.position().distanceTo(at) <= 4)) {
+            com.beyondsolo.system.Balance.regen(ally, ally.getMaxHealth() * BLOOMSEED);
+        }
+        for (LivingEntity e : ArsenalHits.foesAround(owner, at, 4)) {
+            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 0), owner);
+            Statuses.apply(e, DamageElement.POISON, 5f * ElementalHits.power(owner), owner);
+        }
+        level.sendParticles(ParticleTypes.CHERRY_LEAVES, at.x, at.y + 0.4, at.z, 8, 1.5, 0.2, 1.5, 0.01);
+        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, at.x, at.y + 0.4, at.z, 4, 1.5, 0.3, 1.5, 0);
+    }
+
     // ------------------------------------------------------------------ over time
 
     @SubscribeEvent
     static void tick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer p) || (p.tickCount + p.getId()) % 20 != 0 || !p.isAlive()) return;
+        if (!(event.getEntity() instanceof ServerPlayer p) || !p.isAlive()) return;
+        if (p.isSprinting() && (p.tickCount & 1) == 0) trample(p);
+        if ((p.tickCount + p.getId()) % 20 != 0) return;
         ArmorSets.Set set = ArmorSets.fullSet(p);
         if (set == null || set.perk == null) return;
         switch (set.perk) {
+            case "static_field" -> {
+                if (!ready(p, "static", STATIC_FIELD_EVERY)) return;
+                LivingEntity near = ArsenalHits.foesAround(p, p.position(), 6).stream()
+                        .min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).orElse(null);
+                if (near == null) {
+                    clearCooldown(p, "static");
+                    return;
+                }
+                CombatFx.play(near, CombatFxPayload.Kind.CHAIN, p.getId());
+                ArsenalHits.magicHit(p, near, com.beyondsolo.system.Balance.flatDamage(p, 4f));
+                sound(near, SoundEvents.TRIDENT_THUNDER.value(), 0.25f, 2f);
+            }
+            case "tidebound" -> {
+                if (p.isInWaterOrRain()) p.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 40, 0, false, false, true));
+                if (p.isUnderWater()) p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 40, 0, false, false, true));
+            }
+            case "rune_ward" -> {
+                // after a quiet spell the runes raise a ward (Absorption II, grown with the hunter's health like every shield)
+                MobEffectInstance ward = p.getEffect(MobEffects.ABSORPTION);
+                if (primed(p, "struck") || (ward != null && ward.getAmplifier() > 1)) return;
+                boolean whole = ward != null && p.getAbsorptionAmount() >= 8 * com.beyondsolo.system.Balance.legacyScale(p) * 0.99;
+                if (whole && ward.getDuration() > 10 * 20) return;
+                p.removeEffect(MobEffects.ABSORPTION);
+                p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 60 * 20, 1, false, false, true));
+                if (whole) return; // a whole ward is only renewed, quietly
+                CombatFx.play(p, CombatFxPayload.Kind.NOVA, ArsenalHits.packNova(0xFFC450, 2));
+                sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 1f, 0.6f);
+            }
+            case "coiled_strike" -> {
+                if (!p.isShiftKeyDown()) {
+                    clear(p, "sneak");
+                } else if (bump(p, "sneak") >= 2) {
+                    clear(p, "sneak");
+                    prime(p, "coiled", 3 * 20);
+                    sound(p, SoundEvents.SNIFFER_SCENTING, 0.5f, 1.6f);
+                }
+            }
             case "starbinding" -> {
                 if (!ready(p, "starbinding", 8 * 20)) return;
                 Player hurt = allies(p, 12).stream().filter(a -> a.getHealth() < a.getMaxHealth())
@@ -621,6 +912,37 @@ public final class SetPerks {
             }
             default -> {}
         }
+    }
+
+    /** Trample: running into a foe while sprinting gores it (each foe once every 2 s). */
+    static void trample(ServerPlayer p) {
+        if (!ArmorSets.hasPerk(p, "trample")) return;
+        for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(0.4), e -> ArsenalHits.isFoe(p, e))) {
+            if (!ready(e, "gored", 40)) continue;
+            float dmg = (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * TRAMPLE;
+            ArsenalHits.proc(() -> e.hurt(p.damageSources().playerAttack(p), dmg));
+            e.knockback(0.8, p.getX() - e.getX(), p.getZ() - e.getZ());
+            if (e.isAlive()) Statuses.apply(e, DamageElement.FIRE, 15f * ElementalHits.power(p), p);
+            burst(e, ParticleTypes.FLAME, 10, 0.4);
+            sound(e, SoundEvents.RAVAGER_STEP, 1f, 0.8f);
+        }
+    }
+
+    // ------------------------------------------------------------------ Unshaken: no knockback, no frostbite, no freezing
+
+    @SubscribeEvent
+    static void knockback(net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent event) {
+        if (ArmorSets.hasPerk(event.getEntity(), "unshaken")) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    static void effect(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable event) {
+        LivingEntity e = event.getEntity();
+        if (e.level().isClientSide) return;
+        var effect = event.getEffectInstance().getEffect();
+        // only the combat freeze: slows stay (penalties, a skill's own cost, a monarch's stillness), so does a red gate's chill
+        if (!effect.is(ModEffects.FROZEN) && !effect.is(ModEffects.FROSTBITE)) return;
+        if (ArmorSets.hasPerk(e, "unshaken")) event.setResult(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
     }
 
     private static void clearCooldown(LivingEntity e, String key) {

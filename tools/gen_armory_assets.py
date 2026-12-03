@@ -105,6 +105,28 @@ ARMORY = {
     "lifebinder": kit("healer", "divine", "e8e4d8", "metal", "ffe08a", "gold", "8ce05a", "halo", "royal", "royal", "fff3c0",
                       cape="3a7a4a"),
     "skywarden": kit("ranger", "divine", "dfe8f0", "leather", "ffd36a", "gold", "6ad0ff", "winged", "coat", "laced", "a8f0ff"),
+    # ---- creature sets (one per gate creature and boss that had none)
+    "warbanner": kit("warrior", "rare", "6a4632", "leather", "b07a3a", "gold", "9a2a1e", "horned", "hide", "fur"),
+    "tuskhide": kit("warrior", "rare", "5a4636", "leather", "5c5e64", "metal", "ff6030", "boar", "hide", "sabatons"),
+    "pitgore": kit("warrior", "epic", "5a2420", "metal", "2c2628", "dark_metal", "ff7a2a", "horned", "cuirass", "hooves", "ff7a2a"),
+    "scythewing": kit("warrior", "epic", "4e8a34", "scale", "cfe07a", "bone", "ff3c6e", "mantis", "chitin", "talons", "ff5a8a"),
+    "guttersnipe": kit("assassin", "common", "6a5236", "leather", "c89a3a", "gold", "ffc43a", "cap", "patched", "wraps", "ffc43a"),
+    "vesperwing": kit("assassin", "rare", "3a2c34", "leather", "7a6a78", "metal", "ff3838", "bat", "coat", "laced", "ff3838"),
+    "sidewinder": kit("assassin", "rare", "6a6e3a", "scale", "dccf8a", "bone", "ffce3c", "snake", "scaled", "wraps", "ffce3c"),
+    "frostshade": kit("assassin", "legendary", "1a1e2a", "cloth", "c8f0ff", "crystal", "8cdcff", "mask", "ice", "wraps", "8cdcff"),
+    "brimstone": kit("mage", "rare", "601a1a", "cloth", "ff9628", "gold", "ff9628", "hood", "robe", "wraps", "ff9628"),
+    "stormdrift": kit("mage", "epic", "283a4a", "cloth", "8ae8f0", "crystal", "78ffff", "bell", "robe", "wraps", "78ffff"),
+    "dirgeveil": kit("mage", "legendary", "2e3038", "cloth", "dfe6e0", "bone", "c8ffe1", "mask", "robe", "wraps", "c8ffe1"),
+    "reefguard": kit("guardian", "rare", "5a7a80", "metal", "c8e8d8", "bone", "5affe6", "finned", "cuirass", "sabatons", "5affe6"),
+    "craghold": kit("guardian", "rare", "6a625a", "stone", "d8743a", "bone", "ff963c", "shell", "chitin", "chitin", "ff963c"),
+    "glacierhide": kit("guardian", "epic", "5a6678", "leather", "dfe6ee", "fur", "82dcff", "bear", "hide", "fur", "82dcff"),
+    "runehewn": kit("guardian", "legendary", "4a4644", "stone", "ffc450", "gold", "ffc450", "tower", "rock", "rock", "ffc450"),
+    "gravetender": kit("healer", "common", "3e4438", "cloth", "8a7a5a", "gold", "96ffe1", "hat", "robe", "laced", "96ffe1"),
+    "briarbloom": kit("healer", "rare", "425c2e", "cloth", "b8e070", "gold", "e05a8a", "bloom", "vestment", "wraps", "e8ff6a"),
+    "totemspeaker": kit("healer", "epic", "4a3a2e", "leather", "efe4c8", "bone", "5af0c8", "mask", "hide", "wraps", "5af0c8"),
+    "rattlebone": kit("ranger", "common", "2e3038", "leather", "dcd6c4", "bone", "82beff", "skull", "ribs", "laced", "82beff"),
+    "stingwing": kit("ranger", "rare", "2a2418", "scale", "e8b420", "gold", "ff961e", "wasp", "chitin", "chitin", "ff961e"),
+    "venomhood": kit("ranger", "epic", "2e5a4a", "scale", "e8c84a", "gold", "8aff5a", "cobra", "scaled", "laced", "8aff5a"),
 }
 PIECES = ("helm", "chestplate", "leggings", "boots")
 for _n, _c in ARMORY.items():

@@ -6,7 +6,9 @@ import com.beyondsolo.armory.ArmorDrops;
 import com.beyondsolo.armory.ArmoryModule;
 import com.beyondsolo.armory.DivinePassives;
 import com.beyondsolo.armory.SetPerks;
+import com.beyondsolo.combat.ArsenalHits;
 import com.beyondsolo.combat.ModAttributes;
+import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.economy.Economy;
 import com.beyondsolo.enemy.Affinity;
 import com.beyondsolo.enemy.Enemies;
@@ -48,6 +50,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -59,6 +62,7 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -154,10 +158,10 @@ public final class ArmoryGameTests {
 
     @GameTest(template = ARENA)
     public static void everyClassHasASetAtEveryRank(GameTestHelper helper) {
-        helper.assertTrue(ArmorCatalog.ALL.size() == 39, "39 armory sets: " + ArmorCatalog.ALL.size());
-        helper.assertTrue(ArmoryModule.all().size() == 156, "four pieces each");
+        helper.assertTrue(ArmorCatalog.ALL.size() == 60, "60 armory sets: " + ArmorCatalog.ALL.size());
+        helper.assertTrue(ArmoryModule.all().size() == 240, "four pieces each");
         List<ArmorSets.Set> sets = ArmorCatalog.classSets();
-        helper.assertTrue(sets.size() == 45, "the armory's 39 and the brute's six are all class sets: " + sets.size());
+        helper.assertTrue(sets.size() == 66, "the armory's 60 and the brute's six are all class sets: " + sets.size());
         for (PlayerClass cls : PlayerClass.values()) {
             for (int tier = 0; tier <= 5; tier++) {
                 final int t = tier;
@@ -430,6 +434,71 @@ public final class ArmoryGameTests {
         wear(warlord, ArmorCatalog.WORLDBREAKER, 3);
         helper.assertTrue(ArmorSets.fullSet(warlord) == null && near(incoming(victim, fromWarlord), calm), "three pieces: no perk");
         helper.succeed();
+    }
+
+    /** The later creatures' perks whose numbers turn on when, where from or how hurt. */
+    @GameTest(template = ARENA)
+    public static void creatureSetPerksDoWhatTheySay(GameTestHelper helper) {
+        // Crag Shell: the first hit in 8 s is halved, the next one is not
+        Zombie crab = zombie(helper, new BlockPos(2, 2, 2));
+        Zombie foe = zombie(helper, new BlockPos(2, 2, 4));
+        DamageSource fromFoe = foe.damageSources().mobAttack(foe);
+        wear(crab, ArmorCatalog.CRAGHOLD, 4);
+        SetPerks.reset(crab);
+        float first = incoming(crab, fromFoe);
+        float second = incoming(crab, fromFoe);
+        helper.assertTrue(near(first, second * (1 - SetPerks.CRAG_SHELL)), "Crag Shell halves the first hit only: " + first + ", then " + second);
+        // Gutter Knife: 25% harder from behind
+        Zombie knife = zombie(helper, new BlockPos(4, 2, 4));
+        Zombie mark = zombie(helper, new BlockPos(4, 2, 2));
+        wear(knife, ArmorCatalog.GUTTERSNIPE, 4);
+        SetPerks.reset(knife);
+        DamageSource fromKnife = knife.damageSources().mobAttack(knife);
+        face(mark, 0); // looks at the knife
+        float front = incoming(mark, fromKnife);
+        face(mark, 180);
+        float back = incoming(mark, fromKnife);
+        helper.assertTrue(near(back, front * (1 + SetPerks.GUTTER_KNIFE)), "Gutter Knife: 25% harder from behind: " + front + " -> " + back);
+        // Reaper's Opening: 50% harder on an unhurt foe only
+        Zombie reaper = zombie(helper, new BlockPos(6, 2, 2));
+        Zombie prey = zombie(helper, new BlockPos(6, 2, 4));
+        wear(reaper, ArmorCatalog.SCYTHEWING, 4);
+        SetPerks.reset(reaper);
+        DamageSource fromReaper = reaper.damageSources().mobAttack(reaper);
+        float opening = incoming(prey, fromReaper);
+        prey.setHealth(prey.getMaxHealth() * 0.9f);
+        float later = incoming(prey, fromReaper);
+        helper.assertTrue(near(opening, later * (1 + SetPerks.REAPERS_OPENING)), "Reaper's Opening: the unhurt only: " + later + " -> " + opening);
+        // Death Knell: spells hit harder the more hurt the foe is
+        Zombie knell = zombie(helper, new BlockPos(2, 2, 6));
+        Zombie doomed = zombie(helper, new BlockPos(4, 2, 6));
+        wear(knell, ArmorCatalog.DIRGEVEIL, 4);
+        SetPerks.reset(knell);
+        DamageSource spell = knell.damageSources().indirectMagic(knell, knell);
+        float whole = incoming(doomed, spell);
+        doomed.setHealth(doomed.getMaxHealth() * 0.5f);
+        float halfway = incoming(doomed, spell);
+        helper.assertTrue(near(halfway, whole * (1 + SetPerks.DEATH_KNELL * 0.5f)), "Death Knell: +20% on a foe at half health: " + whole + " -> " + halfway);
+        // Unshaken: no knockback and no frostbite with all four pieces; slows still land
+        Zombie bear = zombie(helper, new BlockPos(6, 2, 6));
+        wear(bear, ArmorCatalog.GLACIERHIDE, 4);
+        bear.setDeltaMovement(Vec3.ZERO);
+        bear.knockback(1.0, 1, 0);
+        helper.assertTrue(bear.getDeltaMovement().lengthSqr() < 1e-6, "Unshaken: no knockback");
+        ArsenalHits.frostbite(bear, foe, 1.5f);
+        helper.assertTrue(!bear.hasEffect(ModEffects.FROSTBITE), "Unshaken: no frostbite");
+        bear.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 1));
+        helper.assertTrue(bear.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "Unshaken: slows still land");
+        wear(bear, ArmorCatalog.GLACIERHIDE, 3);
+        ArsenalHits.frostbite(bear, foe, 1.5f);
+        helper.assertTrue(bear.hasEffect(ModEffects.FROSTBITE), "three pieces: frostbitten as ever");
+        helper.succeed();
+    }
+
+    private static void face(LivingEntity e, float yaw) {
+        e.setYRot(yaw);
+        e.setYBodyRot(yaw);
+        e.setYHeadRot(yaw);
     }
 
     // ------------------------------------------------------------------ divine weapons

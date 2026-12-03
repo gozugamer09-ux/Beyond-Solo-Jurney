@@ -1,0 +1,132 @@
+{
+ "texture_height": {
+  "1": 64,
+  "2": 64
+ },
+ "parts": [
+  {
+   "name": "slab",
+   "part": "head",
+   "origin": [
+    -1.25,
+    -12.0,
+    -2.5
+   ],
+   "size": [
+    2.5,
+    12.0,
+    5
+   ],
+   "uv": [
+    41,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    -5.75,
+    -0.5,
+    0.5
+   ],
+   "rotation": [
+    0,
+    0,
+    -6
+   ],
+   "mirror": false,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "slab_l",
+   "part": "head",
+   "origin": [
+    -1.25,
+    -12.0,
+    -2.5
+   ],
+   "size": [
+    2.5,
+    12.0,
+    5
+   ],
+   "uv": [
+    41,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    5.75,
+    -0.5,
+    0.5
+   ],
+   "rotation": [
+    0,
+    0,
+    6
+   ],
+   "mirror": true,
+   "slot": "head",
+   "layer": 1
+  },
+  {
+   "name": "pauldron",
+   "part": "right_arm",
+   "origin": [
+    -7.75,
+    -5.0,
+    -5.5
+   ],
+   "size": [
+    9.5,
+    8.0,
+    11.0
+   ],
+   "uv": [
+    0,
+    32
+   ],
+   "inflate": 0.0,
+   "pivot": [
+    0,
+    -2,
+    0
+   ],
+   "rotation": [
+    0,
+    0,
+    -10
+   ],
+   "mirror": false,
+   "slot": "chest",
+   "layer": 1
+  },
+  {
+   "name": "toe",
+   "part": "right_leg",
+   "origin": [
+    -2.25,
+    10.5,
+    -4.4
+   ],
+   "size": [
+    4.5,
+    2.5,
+    1.5
+   ],
+   "uv": [
+    0,
+    51
+   ],
+   "inflate": 0.0,
+   "pivot": null,
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "mirror": false,
+   "slot": "feet",
+   "layer": 1
+  }
+ ]
+}
