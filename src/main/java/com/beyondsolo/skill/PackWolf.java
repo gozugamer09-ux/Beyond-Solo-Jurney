@@ -63,6 +63,8 @@ public class PackWolf extends TamableAnimal implements GeoEntity {
     public static final int MARK_TICKS = 100;
     /** How far from its wolf the prey can be. */
     private static final double PREY_REACH = 32;
+    /** How near a monster must come for the pack to go for it unbidden (a vanilla wolf's reach for skeletons). */
+    private static final double NEAR = 16;
 
     /** Per master: what they last struck, or were struck by, and when. */
     private static final Map<UUID, Mark> MARKS = new HashMap<>();
@@ -115,7 +117,12 @@ public class PackWolf extends TamableAnimal implements GeoEntity {
         targetSelector.addGoal(1, new PreyGoal());
         targetSelector.addGoal(2, new HurtByTargetGoal(this).setAlertOthers());
         targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Mob.class, 10, true, false,
-                e -> e instanceof Enemy && !friendOf(e)));
+                e -> e instanceof Enemy && !friendOf(e)) {
+            @Override
+            protected net.minecraft.world.phys.AABB getTargetSearchArea(double range) {
+                return super.getTargetSearchArea(Math.min(range, NEAR)); // the long reach is for its master's prey only
+            }
+        });
     }
 
     // ------------------------------------------------------------------ whom it hunts

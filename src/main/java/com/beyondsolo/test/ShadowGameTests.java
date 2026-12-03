@@ -225,6 +225,17 @@ public final class ShadowGameTests {
         return b.toString();
     }
 
+    /** A creature's last blow, whose it was (a creative hunter's passes invulnerability), and where it stood. */
+    private static String cause(net.minecraft.world.entity.LivingEntity e) {
+        net.minecraft.world.damagesource.DamageSource d = e.getLastDamageSource();
+        String at = " at y " + Math.round(e.getY());
+        if (d == null) return "nothing known," + at;
+        net.minecraft.world.entity.Entity by = d.getEntity();
+        String whose = by == null ? "" : " from " + by.getType().getDescriptionId()
+                + (by instanceof net.minecraft.world.entity.player.Player pl && pl.getAbilities().instabuild ? " (creative)" : "");
+        return d.getMsgId() + whose + "," + at;
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aShadowRisesEvenIntoAFullField(GameTestHelper helper) {
         ServerPlayer p = player(helper, Subclass.NECROMANCER);
@@ -233,9 +244,18 @@ public final class ShadowGameTests {
         helper.assertTrue(ShadowService.summonAll(p) == limit, "the field is full");
         // in the full run a neighbouring test can fell one of them mid-wait (it did once, 2026-12-03); a fall frees a
         // place and the wolf then rightly stays out, so nothing may hurt them here
+        List<ShadowEntity> standing = new java.util.ArrayList<>();
         for (UUID id : ShadowService.army(p).active().values()) {
-            if (helper.getLevel().getEntity(id) instanceof ShadowEntity s) s.setInvulnerable(true);
+            if (helper.getLevel().getEntity(id) instanceof ShadowEntity s) {
+                s.setInvulnerable(true);
+                standing.add(s);
+            }
         }
+        // one fell all the same in a later full run: if one falls, the failure says what felled it
+        String[] felled = {""};
+        helper.onEachTick(() -> {
+            for (ShadowEntity s : standing) if (felled[0].isEmpty() && !s.isAlive()) felled[0] = "; felled by " + cause(s);
+        });
         ShadowService.Soul soul = ShadowService.addSoul(p, helper.getLevel(), p.position().add(2, 0, 0), EntityType.WOLF, 8, 2, 0.3f, false, -1);
         ShadowRecord r = ShadowService.extractNow(p, soul);
         helper.assertTrue(r != null && r.type().getPath().equals("wolf"), "the wolf's shadow joins");
@@ -243,7 +263,7 @@ public final class ShadowGameTests {
         helper.runAfterDelay(ShadowService.RISE_THEN_REST_TICKS + 4, () -> {
             ShadowData army = ShadowService.army(p);
             helper.assertFalse(army.isActive(r.id()), "then sinks into its master's shadow to wait (field " + army.used() + " of "
-                    + ShadowService.activeLimit(p) + ": " + field(helper, p) + ")");
+                    + ShadowService.activeLimit(p) + ": " + field(helper, p) + felled[0] + ")");
             helper.assertTrue(army.get(r.id()) != null && army.used() <= limit, "kept in the army, the field back to its limit");
             ShadowService.reset(p);
             helper.succeed();

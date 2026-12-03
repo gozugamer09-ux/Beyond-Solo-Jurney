@@ -336,14 +336,15 @@ public final class RangerPathGameTests {
         helper.assertTrue(wolf.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) >= 2 * hound,
                 "a pack wolf bites hard: " + wolf.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE));
         // they go for what the hunter strikes (a blow, an arrow, a skill: any of the hunter's damage), and turn with them
-        helper.assertTrue(wolf.prey() == null, "no prey before the hunter strikes");
-        strike(p, z, 2000);
-        helper.assertTrue(wolf.prey() == z, "the pack goes for what the hunter struck");
+        // (the hunter's measuring blow on z, before the call, already marked it)
+        helper.assertTrue(wolf.prey() == z, "the pack goes for what the hunter struck last");
         Zombie next = sturdy(helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(1, 2, 3)));
         net.minecraft.world.entity.projectile.Arrow arrow = new net.minecraft.world.entity.projectile.Arrow(level, p,
                 new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
         next.hurt(p.damageSources().arrow(arrow, p), 4);
-        helper.assertTrue(wolf.prey() == next, "and for what the hunter's arrow struck next");
+        helper.assertTrue(wolf.prey() == next, "and turns to what the hunter's arrow struck next");
+        strike(p, z, 2000);
+        helper.assertTrue(wolf.prey() == z, "and back to what the hunter's blade struck after");
         helper.assertTrue(!wolf.friendOf(next) && wolf.friendOf(pack.get(1)) && wolf.friendOf(p), "never the hunter or one of its own");
         next.discard();
 
