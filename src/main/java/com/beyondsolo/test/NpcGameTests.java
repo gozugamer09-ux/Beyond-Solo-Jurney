@@ -294,9 +294,15 @@ public final class NpcGameTests {
         helper.assertTrue(!NpcService.useParcel(p, parcel), "not delivered at the village");
         Vec3 spot = Vec3.atBottomCenterOf(q.area().center());
         p.moveTo(spot.x, spot.y, spot.z);
-        helper.assertTrue(NpcService.useParcel(p, parcel), "delivered at the marked spot");
+        // delivered with a right click, as in game: the emeralds land in the slot the parcel leaves, and the game
+        // clears a used-up hand after the use (that wiped them)
+        helper.assertTrue(p.getMainHandItem() == parcel, "the parcel is in hand");
+        p.gameMode.useItem(p, helper.getLevel(), parcel, InteractionHand.MAIN_HAND);
         helper.assertTrue(parcel.isEmpty(), "parcel handed over");
         helper.assertTrue(QuestEngine.data(p).find(q.id()) == null && QuestEngine.data(p).completedCount() == 1, "delivery done");
+        int paid = 0;
+        for (ItemStack s : q.rewards().items()) if (s.is(Items.EMERALD)) paid += s.getCount();
+        helper.assertTrue(paid > 0 && emeralds(p) == paid, "the emeralds are the hunter's: " + emeralds(p) + " of " + paid);
         helper.succeed();
     }
 

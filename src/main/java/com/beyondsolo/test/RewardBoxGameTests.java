@@ -31,6 +31,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -140,6 +141,58 @@ public final class RewardBoxGameTests {
         helper.assertTrue(RewardBoxes.open(p, InteractionHand.MAIN_HAND), "the second box opens after a moment");
         // (what the second one held may land in the hand it left empty)
         helper.assertTrue(count(p, RewardModule.RANDOM_BOX.get()) == 0, "both boxes used up: " + count(p, RewardModule.RANDOM_BOX.get()));
+        helper.succeed();
+    }
+
+    /**
+     * Opened with a right click (the game's own use of the item in hand), a box always leaves its things with the
+     * hunter. The last box of a stack in the first free slot (where a box picked up lands) puts them in the slot it
+     * leaves, and the game clears a used-up hand after the use: that wiped them (pack 0.2.4, "the box gave me nothing").
+     * With no room at all they fall at the hunter's feet.
+     */
+    @GameTest(template = ARENA)
+    public static void aBoxOpenedByHandAlwaysGivesItsThings(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, "HandOpener", PlayerRank.C);
+        Item box = RewardModule.RANDOM_BOX.get();
+        int withItems = 0;
+        for (int i = 0; i < 24; i++) {
+            p.getInventory().clearContent();
+            p.getInventory().selected = 0;
+            p.getCooldowns().removeCooldown(box);
+            p.setItemInHand(InteractionHand.MAIN_HAND, RewardBoxItem.of(BoxKind.PLAIN, PlayerRank.C, 1));
+            List<RewardBoxPayload> heard = listen(helper, p);
+            p.gameMode.useItem(p, helper.getLevel(), p.getMainHandItem(), InteractionHand.MAIN_HAND);
+            unlisten(p);
+            helper.assertTrue(heard.size() == 1, "box " + i + " opens: " + heard.size());
+            BoxReward reward = heard.get(0).reward(p.registryAccess());
+            helper.assertTrue(count(p, box) == 0, "box " + i + " is used up");
+            helper.assertTrue(holds(p, reward), "box " + i + " left its things with the hunter: " + describe(reward));
+            if (!reward.items().isEmpty()) withItems++;
+        }
+        helper.assertTrue(withItems > 0, "some of them held things: " + withItems);
+
+        // every slot taken (the box shares its own with another box): its things fall at the hunter's feet
+        BoxReward dropped = null;
+        for (int i = 0; i < 24 && dropped == null; i++) {
+            p.getInventory().clearContent();
+            for (int s = 1; s < p.getInventory().items.size(); s++) p.getInventory().items.set(s, new ItemStack(Items.BEDROCK, 64));
+            p.getCooldowns().removeCooldown(box);
+            p.setItemInHand(InteractionHand.MAIN_HAND, RewardBoxItem.of(BoxKind.PLAIN, PlayerRank.C, 2));
+            List<RewardBoxPayload> heard = listen(helper, p);
+            p.gameMode.useItem(p, helper.getLevel(), p.getMainHandItem(), InteractionHand.MAIN_HAND);
+            unlisten(p);
+            helper.assertTrue(heard.size() == 1 && p.getMainHandItem().getCount() == 1, "the full hunter's box opens");
+            BoxReward reward = heard.get(0).reward(p.registryAccess());
+            if (!reward.items().isEmpty()) dropped = reward;
+        }
+        helper.assertTrue(dropped != null, "a box held things");
+        List<ItemEntity> around = helper.getLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(4));
+        for (ItemStack s : dropped.items()) {
+            int n = 0;
+            for (ItemEntity e : around) if (e.getItem().is(s.getItem())) n += e.getItem().getCount();
+            helper.assertTrue(n >= s.getCount(), "with no room, its things lie at the hunter's feet: " + describe(dropped));
+        }
+        around.forEach(ItemEntity::discard);
         helper.succeed();
     }
 

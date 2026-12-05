@@ -61,7 +61,10 @@ public class RewardBoxItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!(player instanceof ServerPlayer p)) return InteractionResultHolder.success(stack);
-        return RewardBoxes.open(p, hand) ? InteractionResultHolder.consume(stack) : InteractionResultHolder.fail(stack);
+        if (!RewardBoxes.open(p, hand)) return InteractionResultHolder.fail(stack);
+        // what the hand holds now: the last box's things can land in the slot it leaves, and handing back the used-up
+        // box makes the game clear that hand after us, things and all
+        return InteractionResultHolder.consume(p.getItemInHand(hand));
     }
 
     @Override
