@@ -5,6 +5,7 @@ import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.combat.Statuses;
 import com.beyondsolo.combat.Taunts;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.job.Subclass;
 import com.beyondsolo.network.SkillFxPayload.Kind;
 import com.beyondsolo.system.PlayerRank;
@@ -118,9 +119,10 @@ public final class HealerPath {
         return p.level().getGameTime();
     }
 
-    /** Living players within {@code radius} of a point. */
-    private static List<Player> near(ServerLevel level, Vec3 at, double radius) {
-        return level.getEntitiesOfClass(Player.class, new AABB(at, at).inflate(radius), x -> x.isAlive() && x.position().distanceTo(at) <= radius + 0.5);
+    /** Living players within {@code radius} of a point (never the healer's rival in a duel). */
+    private static List<Player> near(ServerPlayer p, ServerLevel level, Vec3 at, double radius) {
+        return level.getEntitiesOfClass(Player.class, new AABB(at, at).inflate(radius),
+                x -> x.isAlive() && x.position().distanceTo(at) <= radius + 0.5 && !PlayerDuels.rivals(p, x));
     }
 
     private static Player mostWounded(List<Player> players) {
@@ -286,7 +288,7 @@ public final class HealerPath {
         sound(level, at, SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.5f, 1.8f);
         fxAt(level, Kind.ORB, s.color(), at, 0.45f, 160);
         repeat(p, 160, 20, () -> {
-            for (Player ally : near(level, at, 6)) mend(p, ally, lanternHeal(l) + wit(p, 0.03f));
+            for (Player ally : near(p, level, at, 6)) mend(p, ally, lanternHeal(l) + wit(p, 0.03f));
             LivingEntity foe = foes(p, at, 8).stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(at))).orElse(null);
             if (foe == null) return;
             float dmg = 3 * m(l, tier(p)) + wit(p, 0.1f);
@@ -358,7 +360,7 @@ public final class HealerPath {
                     RangerPath.unmoved(e, () -> magic(p, s, e, undead(e) ? dmg * 2 : dmg));
                     fx(e, Kind.SPLASH, s.color(), mid(e), 0.9f, 1);
                 }
-                List<Player> lighted = new ArrayList<>(near(level, at, PRISM_REACH + 1));
+                List<Player> lighted = new ArrayList<>(near(p, level, at, PRISM_REACH + 1));
                 if (!lighted.contains(p)) lighted.add(p);
                 for (Player ally : lighted) {
                     if (!lit(ally, heart, tick)) continue;
@@ -410,7 +412,7 @@ public final class HealerPath {
         fxAt(level, Kind.PULSE, s.color(), center, 12, 0);
         repeat(p, 200, 40, () -> fxAt(level, Kind.PULSE, s.color(), center, 12, 1));
         repeat(p, 200, 20, () -> {
-            for (Player ally : near(level, center, 12)) mend(p, ally, solsticeHeal(l) + wit(p, 0.03f));
+            for (Player ally : near(p, level, center, 12)) mend(p, ally, solsticeHeal(l) + wit(p, 0.03f));
             for (LivingEntity e : foes(p, center, 12)) {
                 float dmg = 5 * m(l, tier(p)) + wit(p, 0.1f);
                 magic(p, s, e, undead(e) ? dmg * 2 : dmg);
@@ -422,7 +424,7 @@ public final class HealerPath {
                 magic(p, s, e, undead(e) ? dmg * 2 : dmg);
                 e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 80, 0));
             }
-            for (Player ally : near(level, center, 12)) mendRaw(p, ally, ally.getMaxHealth() * 0.3f);
+            for (Player ally : near(p, level, center, 12)) mendRaw(p, ally, ally.getMaxHealth() * 0.3f);
             sound(level, center, SoundEvents.FIREWORK_ROCKET_BLAST, 1.2f, 0.6f);
             sound(level, center, SoundEvents.BEACON_DEACTIVATE, 1f, 0.8f);
             // the sun comes down as a shower of light
@@ -493,7 +495,7 @@ public final class HealerPath {
         repeat(p, 180, 60, () -> marker(level, SAPLING, at));
         SkillParticles.send(level, ParticleTypes.HAPPY_VILLAGER, at.x, at.y + 0.5, at.z, 6, 0.3, 0.3, 0.3, 0);
         repeat(p, 200, 20, () -> {
-            Player hurt = mostWounded(near(level, at, 7));
+            Player hurt = mostWounded(near(p, level, at, 7));
             if (hurt != null && hurt.getHealth() < hurt.getMaxHealth()) {
                 mend(p, hurt, sproutHeal(l) + wit(p, 0.03f));
                 fx(hurt, Kind.STREAM, s.color(), at.add(0, 0.6, 0), 0.8f, 10);
@@ -566,7 +568,7 @@ public final class HealerPath {
             }
         });
         repeat(p, 120, 20, () -> {
-            for (Player ally : near(level, at, 4)) mend(p, ally, 0.5f + 0.1f * l);
+            for (Player ally : near(p, level, at, 4)) mend(p, ally, 0.5f + 0.1f * l);
         });
         return true;
     }
@@ -591,7 +593,7 @@ public final class HealerPath {
                 stun(e, Statuses.tough(e) ? 10 : 30);
                 e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0));
             }
-            List<Player> heard = new ArrayList<>(near(level, at, MANDRAKE_REACH));
+            List<Player> heard = new ArrayList<>(near(p, level, at, MANDRAKE_REACH));
             if (!heard.contains(p) && p.distanceToSqr(at) <= MANDRAKE_REACH * MANDRAKE_REACH) heard.add(p);
             for (Player ally : heard) {
                 SubclassActions.cleanse(ally);
@@ -665,7 +667,7 @@ public final class HealerPath {
         }
         repeat(p, 240, 20, () -> {
             leaves(level, root.add(0, 4.5, 0), 6, 1.4);
-            for (Player ally : near(level, center, 10)) {
+            for (Player ally : near(p, level, center, 10)) {
                 mend(p, ally, elderHeal(l) + wit(p, 0.04f));
                 ally.removeEffect(MobEffects.POISON);
                 ally.removeEffect(ModEffects.VENOM);
@@ -730,7 +732,7 @@ public final class HealerPath {
     }
 
     static boolean bubbleWard(ServerPlayer p, Skill s, int l) {
-        LivingEntity seen = aim(p, 12, x -> x instanceof Player && x != p && x.isAlive());
+        LivingEntity seen = aim(p, 12, x -> x instanceof Player && x != p && x.isAlive() && !PlayerDuels.rivals(p, x));
         Player ally = seen instanceof Player other ? other : p;
         ServerLevel level = p.serverLevel();
         ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 120, l / 3, false, false, true));
@@ -742,7 +744,7 @@ public final class HealerPath {
         later(p, 120, () -> {
             if (!ally.isAlive()) return;
             Vec3 at = ally.position();
-            for (Player wet : near(level, at, 3.5)) mend(p, wet, 2 * m(l, tier(p)));
+            for (Player wet : near(p, level, at, 3.5)) mend(p, wet, 2 * m(l, tier(p)));
             for (LivingEntity e : foes(p, at, 3.5)) {
                 magic(p, s, e, 3 * m(l, tier(p)) + wit(p, 0.1f));
                 e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
@@ -772,7 +774,7 @@ public final class HealerPath {
      * counted, and when it has run out a share of what it took comes back to them.
      */
     static boolean hourglass(ServerPlayer p, Skill s, int l) {
-        LivingEntity seen = aim(p, 16, x -> x instanceof Player && x != p && x.isAlive());
+        LivingEntity seen = aim(p, 16, x -> x instanceof Player && x != p && x.isAlive() && !PlayerDuels.rivals(p, x));
         Player ally = seen instanceof Player other ? other : p;
         Glass glass = new Glass(now(p) + HOURGLASS_TICKS);
         GLASSES.put(ally, glass);
@@ -841,11 +843,11 @@ public final class HealerPath {
         repeat(p, 120, 8, () -> SkillParticles.send(level, ParticleTypes.GLOW, center.x, center.y + 0.7, center.z, 2, 2.4, 0.4, 2.4, 0));
         repeat(p, 120, 10, () -> {
             long until = level.getGameTime() + 15;
-            for (Player ally : near(level, center, 5)) gift(ally, GIFT_MIST, until, mistDodge(l));
+            for (Player ally : near(p, level, center, 5)) gift(ally, GIFT_MIST, until, mistDodge(l));
             for (LivingEntity e : foes(p, center, 5)) e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 1));
         });
         repeat(p, 120, 20, () -> {
-            for (Player ally : near(level, center, 5)) mend(p, ally, 0.5f + 0.1f * l);
+            for (Player ally : near(p, level, center, 5)) mend(p, ally, 0.5f + 0.1f * l);
             for (LivingEntity e : foes(p, center, 5)) magic(p, s, e, 2 * m(l, tier(p)) + wit(p, 0.05f));
         });
         return true;
@@ -876,7 +878,7 @@ public final class HealerPath {
         // a new jet before the last one has fallen, so the fountain never stops
         repeat(p, 240, 10, () -> fxAt(level, Kind.GEYSER, s.color(), center, 5, 3));
         repeat(p, 240, 20, () -> {
-            for (Player ally : near(level, center, 10)) {
+            for (Player ally : near(p, level, center, 10)) {
                 mend(p, ally, springHeal(l) + wit(p, 0.04f));
                 SubclassActions.cleanse(ally);
                 ally.clearFire();
@@ -1155,7 +1157,7 @@ public final class HealerPath {
         repeat(p, 160, 40, () -> sound(level, center, SoundEvents.WEATHER_RAIN, 0.8f, 0.6f));
         later(p, 160, () -> {
             for (LivingEntity e : foes(p, center, 10)) magic(p, s, e, 25 * m(l, tier(p)) + wit(p, 0.5f));
-            for (Player ally : near(level, center, 10)) mendRaw(p, ally, ally.getMaxHealth() * 0.25f);
+            for (Player ally : near(p, level, center, 10)) mendRaw(p, ally, ally.getMaxHealth() * 0.25f);
             sound(level, center, SoundEvents.GENERIC_EXPLODE.value(), 0.8f, 0.6f);
             fxAt(level, Kind.ROAR, s.color(), center, 10, 0);
             fxAt(level, Kind.SPLASH, s.color(), center.add(0, 1, 0), 6, 1);
@@ -1203,7 +1205,7 @@ public final class HealerPath {
         float dmg = 12 * m(l, tier(p)) + wit(p, 0.4f);
         for (LivingEntity e : along(p, eye, end, 0.8)) magic(p, s, e, undead(e) ? dmg * 2 : dmg);
         for (Player ally : p.level().getEntitiesOfClass(Player.class, new AABB(eye, end).inflate(1.5),
-                x -> x != p && x.isAlive() && x.getBoundingBox().inflate(1).clip(eye, end).isPresent())) {
+                x -> x != p && x.isAlive() && !PlayerDuels.rivals(p, x) && x.getBoundingBox().inflate(1).clip(eye, end).isPresent())) {
             mend(p, ally, 4 * m(l, tier(p)) + wit(p, 0.1f));
         }
         mend(p, p, 2 * m(l, tier(p)));
@@ -1352,7 +1354,7 @@ public final class HealerPath {
                     }
                     sound(e, SoundEvents.FIRECHARGE_USE, 0.8f, 1.4f);
                 }
-                for (Player ally : near(level, at, WHEEL_WIDTH)) {
+                for (Player ally : near(p, level, at, WHEEL_WIDTH)) {
                     if (ally == p || !mended.add(ally.getId())) continue;
                     mend(p, ally, heal);
                     fx(ally, Kind.HEAL, s.color(), ally.position(), 1.2f, 0);
@@ -1363,7 +1365,7 @@ public final class HealerPath {
         later(p, ticks + WHEEL_TOPPLE, () -> {
             float dmg = wheelBurst(l, tier(p)) + wit(p, 0.15f), heal = wheelHeal(l, tier(p)) + wit(p, 0.08f);
             for (LivingEntity e : foes(p, to, WHEEL_BURST)) RangerPath.unmoved(e, () -> magic(p, s, e, undead(e) ? dmg * 2 : dmg));
-            List<Player> there = new ArrayList<>(near(level, to, WHEEL_BURST));
+            List<Player> there = new ArrayList<>(near(p, level, to, WHEEL_BURST));
             if (!there.contains(p) && p.distanceToSqr(to) <= WHEEL_BURST * WHEEL_BURST) there.add(p);
             for (Player ally : there) mend(p, ally, heal);
             sound(level, to, SoundEvents.BELL_BLOCK, 1.5f, 0.8f);
@@ -1380,11 +1382,11 @@ public final class HealerPath {
         sound(p, SoundEvents.BELL_RESONATE, 0.6f, 1.2f);
         fxAt(level, Kind.DOME, s.color(), center, 5, 100);
         repeat(p, 100, 10, () -> {
-            for (Player ally : near(level, center, 5)) ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 15, 3, false, false, true));
+            for (Player ally : near(p, level, center, 5)) ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 15, 3, false, false, true));
             for (LivingEntity e : foes(p, center, 5)) push(e, center, 0.8, 0.25);
         });
         repeat(p, 100, 20, () -> {
-            for (Player ally : near(level, center, 5)) mend(p, ally, 2 + 0.2f * l);
+            for (Player ally : near(p, level, center, 5)) mend(p, ally, 2 + 0.2f * l);
             for (LivingEntity e : foes(p, center, 5.5)) magic(p, s, e, 4 * m(l, tier(p)) + wit(p, 0.1f));
         });
         return true;

@@ -3,6 +3,7 @@ package com.beyondsolo.skill;
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.combat.Buildups;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.network.SkillFxPayload.Kind;
 import com.beyondsolo.party.Parties;
 import com.beyondsolo.system.Balance;
@@ -110,7 +111,7 @@ public final class HealerSkills {
 
     /** The hunter in the healer's sights, or the healer. */
     private static Player patient(ServerPlayer p) {
-        LivingEntity aimed = SkillActions.aim(p, ALLY_RANGE, x -> x instanceof Player && x != p && !x.isSpectator());
+        LivingEntity aimed = SkillActions.aim(p, ALLY_RANGE, x -> x instanceof Player && x != p && !x.isSpectator() && !PlayerDuels.rivals(p, x));
         return aimed instanceof Player ally ? ally : p;
     }
 
@@ -119,7 +120,7 @@ public final class HealerSkills {
         List<Player> out = new ArrayList<>(p.level().getEntitiesOfClass(Player.class, new AABB(at, at).inflate(radius + 1)));
         // the healer always counts (a stand-in player in the game tests is in no level's lists)
         if (!out.contains(p)) out.add(p);
-        out.removeIf(x -> !x.isAlive() || x.isSpectator() || x.position().distanceTo(at) > radius);
+        out.removeIf(x -> !x.isAlive() || x.isSpectator() || x.position().distanceTo(at) > radius || PlayerDuels.rivals(p, x));
         return out;
     }
 

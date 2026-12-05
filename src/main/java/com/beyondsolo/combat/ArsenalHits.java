@@ -1,6 +1,7 @@
 package com.beyondsolo.combat;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.item.SystemBowItem;
 import com.beyondsolo.item.arsenal.ArsenalWeapon;
 import com.beyondsolo.item.arsenal.Signature;
@@ -121,9 +122,14 @@ public final class ArsenalHits {
         return procDepth > 0;
     }
 
-    /** Hostile things a weapon's area effects may hit: monsters and anything hunting the wielder, never players or pets. */
+    /**
+     * Hostile things a weapon's area effects may hit: monsters and anything hunting the wielder, never players or pets;
+     * but in a duel the rival and what is theirs ({@code duel.PlayerDuels}).
+     */
     public static boolean isFoe(LivingEntity wielder, LivingEntity e) {
-        if (e == wielder || !e.isAlive() || e instanceof Player) return false;
+        if (e == wielder || !e.isAlive()) return false;
+        if (PlayerDuels.foes(wielder, e)) return !e.isSpectator() && !e.isInvulnerable();
+        if (e instanceof Player) return false;
         if (e instanceof TamableAnimal pet && pet.isTame()) return false;
         return e instanceof Enemy || (e instanceof Mob m && m.getTarget() == wielder);
     }
@@ -303,7 +309,7 @@ public final class ArsenalHits {
     private static void mend(LivingEntity healer, float amount) {
         com.beyondsolo.system.Balance.healRaw(healer, amount);
         if (healer instanceof Player) {
-            for (Player ally : healer.level().getEntitiesOfClass(Player.class, healer.getBoundingBox().inflate(6), p -> p != healer && p.isAlive())) {
+            for (Player ally : healer.level().getEntitiesOfClass(Player.class, healer.getBoundingBox().inflate(6), p -> p != healer && p.isAlive() && !PlayerDuels.rivals(healer, p))) {
                 com.beyondsolo.system.Balance.healRaw(ally, amount);
             }
         }
@@ -415,7 +421,7 @@ public final class ArsenalHits {
         Player p = event.getEntity();
         if (p.level().isClientSide || p.tickCount % 40 != 0) return;
         if (p.getMainHandItem().getItem() instanceof ArsenalWeapon w && w.signature() == Signature.VERDANT_BLESSING && !refuses(p, w)) {
-            for (Player ally : p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(8), Player::isAlive)) {
+            for (Player ally : p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(8), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) {
                 if (ally.getHealth() < ally.getMaxHealth()) {
                     ally.heal(1f);
                     ((ServerLevel) p.level()).sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,

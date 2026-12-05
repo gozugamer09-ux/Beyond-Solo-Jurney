@@ -2,6 +2,7 @@ package com.beyondsolo.skill;
 
 import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.network.SkillFxPayload;
 import com.beyondsolo.network.SkillMomentPayload;
 import com.beyondsolo.system.SystemAPI;
@@ -269,7 +270,7 @@ public final class SkillCombat {
                 sound(level, at, SoundEvents.ANVIL_LAND, 0.4f, 1.4f);
             }
             case RADIANCE -> {
-                for (Player ally : level.getEntitiesOfClass(Player.class, new AABB(at, at).inflate(5), Player::isAlive)) ally.heal(3);
+                for (Player ally : level.getEntitiesOfClass(Player.class, new AABB(at, at).inflate(5), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) ally.heal(3);
                 p.heal(3);
                 SkillParticles.send(level, ParticleTypes.END_ROD, at.x, at.y, at.z, 30, 0.6, 0.8, 0.6, 0.08);
                 sound(level, at, SoundEvents.BEACON_POWER_SELECT, 0.6f, 1.8f);

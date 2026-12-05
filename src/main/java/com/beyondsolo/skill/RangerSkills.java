@@ -3,6 +3,7 @@ package com.beyondsolo.skill;
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.combat.Buildups;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.network.SkillFxPayload.Kind;
 import com.beyondsolo.party.Parties;
 import com.beyondsolo.system.PlayerClass;
@@ -241,7 +242,8 @@ public final class RangerSkills {
         }
 
         boolean helps(Player by) {
-            return by.getUUID().equals(owner) || by.getServer() != null && Parties.together(by.getServer(), owner, by.getUUID());
+            return by.getUUID().equals(owner) || by.getServer() != null && Parties.together(by.getServer(), owner, by.getUUID())
+                    && !PlayerDuels.rivals(owner, by.getUUID());
         }
     }
 

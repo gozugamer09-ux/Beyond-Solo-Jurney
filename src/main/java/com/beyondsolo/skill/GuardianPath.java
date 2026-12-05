@@ -2,6 +2,7 @@ package com.beyondsolo.skill;
 
 import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.job.Subclass;
 import com.beyondsolo.network.SkillFxPayload.Kind;
 import com.beyondsolo.system.PlayerRank;
@@ -197,7 +198,7 @@ public final class GuardianPath {
             for (LivingEntity e : foes(p, center, 5)) magic(p, s, e, (2.5f * m(l, tier(p)) + vit(p, 0.05f)) * (undead(e) ? 2 : 1));
         });
         repeat(p, 120, 20, () -> {
-            for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(center, center).inflate(5), Player::isAlive)) ally.heal(0.5f + 0.1f * l);
+            for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(center, center).inflate(5), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) ally.heal(0.5f + 0.1f * l);
             SkillParticles.send(level, ParticleTypes.END_ROD, center.x, center.y + 0.2, center.z, 8, 2.5, 0.1, 2.5, 0.01);
         });
         return true;
@@ -229,7 +230,7 @@ public final class GuardianPath {
     }
 
     static boolean layOnHands(ServerPlayer p, Skill s, int l) {
-        LivingEntity seen = aim(p, 10, x -> x instanceof Player && x != p && x.isAlive());
+        LivingEntity seen = aim(p, 10, x -> x instanceof Player && x != p && x.isAlive() && !PlayerDuels.rivals(p, x));
         Player ally = seen instanceof Player other ? other : p;
         com.beyondsolo.system.Balance.healRaw(ally, ally.getMaxHealth() * handsHeal(l) / 100f);
         SubclassActions.cleanse(ally);
@@ -308,7 +309,7 @@ public final class GuardianPath {
                 e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 80, 0));
                 push(e, at, 1.1, 0.5);
             }
-            for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(at, at).inflate(10), Player::isAlive)) {
+            for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(at, at).inflate(10), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) {
                 com.beyondsolo.system.Balance.healRaw(ally, ally.getMaxHealth() * 0.3f);
                 fx(ally, Kind.HEAL, s.color(), ally.position(), 1, 0);
             }
@@ -574,7 +575,7 @@ public final class GuardianPath {
         fxAt(level, Kind.CRACK, s.color(), center, 8, 0);
         debris(level, center, 40, 3);
         repeat(p, 200, 20, () -> {
-            for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(center, center).inflate(8), Player::isAlive)) {
+            for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(center, center).inflate(8), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) {
                 if (ally != p) ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 30, 2, false, false, true));
             }
             for (LivingEntity e : foes(p, center, 8)) {

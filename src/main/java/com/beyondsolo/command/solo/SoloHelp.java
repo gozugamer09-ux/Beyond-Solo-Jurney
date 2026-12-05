@@ -229,7 +229,12 @@ final class SoloHelp {
                 new Line("duel unleash [players]", "duel.unleash"),
                 new Line("duel win|lose|draw|call [players]", "duel.end"),
                 new Line("duel info [player]", "duel.info"),
-                new Line("duel reset [players]", "duel.reset")));
+                new Line("duel reset [players]", "duel.reset"),
+                new Line("duel pvp start <player> <player>", "duel.pvp.start"),
+                new Line("duel pvp bell [players]", "duel.pvp.bell"),
+                new Line("duel pvp win|lose|draw|call [players]", "duel.pvp.end"),
+                new Line("duel pvp info [player]", "duel.pvp.info"),
+                new Line("duel pvp reset [players]", "duel.pvp.reset")));
         TOPICS.put("missions", List.of(
                 new Line("mission list [player]", "mission.list"),
                 new Line("mission take <mission> [players]", "mission.take"),

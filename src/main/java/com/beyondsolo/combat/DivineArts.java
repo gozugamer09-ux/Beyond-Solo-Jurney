@@ -1,6 +1,7 @@
 package com.beyondsolo.combat;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.item.arsenal.Signature;
 import com.beyondsolo.network.SignatureFxPayload;
 import com.beyondsolo.system.Balance;
@@ -274,7 +275,7 @@ final class DivineArts {
      */
     static List<Vec3> verdantBlessing(ServerLevel level, Player p) {
         List<Vec3> allies = new ArrayList<>();
-        for (Player ally : level.getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(10), Player::isAlive)) {
+        for (Player ally : level.getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(10), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) {
             Balance.healRaw(ally, ally.getMaxHealth() * 0.4f);
             ally.removeEffect(ModEffects.VENOM);
             ally.removeEffect(ModEffects.HEAVY_VENOM);

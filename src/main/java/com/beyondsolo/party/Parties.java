@@ -1,6 +1,7 @@
 package com.beyondsolo.party;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.gate.GateData;
 import com.beyondsolo.gate.GateInstance;
 import com.beyondsolo.gate.GateService;
@@ -464,7 +465,10 @@ public final class Parties {
         return null;
     }
 
-    /** Party members (and their shadows, pets and arrows) don't hurt each other unless friendly fire is on. */
+    /**
+     * Party members (and their shadows, pets and arrows) don't hurt each other unless friendly fire is on, or they fight
+     * a duel with each other ({@code duel.PlayerDuels}).
+     */
     @SubscribeEvent(priority = EventPriority.HIGH)
     static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity victim = event.getEntity();
@@ -474,7 +478,7 @@ public final class Parties {
         UUID by = culprit(event.getSource().getEntity());
         if (by == null) return;
         UUID hurt = victim instanceof Player p ? p.getUUID() : victim instanceof OwnableEntity o ? o.getOwnerUUID() : null;
-        if (together(server, by, hurt)) event.setCanceled(true);
+        if (together(server, by, hurt) && !PlayerDuels.foes(by, hurt)) event.setCanceled(true);
     }
 
     // ------------------------------------------------------------------ gates and the party

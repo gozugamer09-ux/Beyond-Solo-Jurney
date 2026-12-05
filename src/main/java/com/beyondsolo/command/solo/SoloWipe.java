@@ -156,6 +156,8 @@ final class SoloWipe {
         com.beyondsolo.scouting.Scouting.wipe(p);
         // a duel under way is called off, and the national-level hunters who came for them go
         com.beyondsolo.duel.Duels.wipe(p);
+        // a duel with another hunter is called off, and every challenge to or from them is gone
+        com.beyondsolo.duel.PlayerDuels.wipe(p);
         // out of any home, and their own is gone (the plot stays theirs, to be built again from nothing)
         com.beyondsolo.home.Homes.takeAway(p);
         // every record the mod keeps on the player back to its defaults (the System's own keeps "first join handled")

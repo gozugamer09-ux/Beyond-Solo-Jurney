@@ -8,6 +8,7 @@ import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.ElementalHits;
 import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.item.ArmorSets;
 import com.beyondsolo.network.CombatFxPayload;
 import com.beyondsolo.skill.SkillAPI;
@@ -222,7 +223,7 @@ public final class SetPerks {
 
     static List<Player> allies(LivingEntity center, double radius) {
         return center.level().getEntitiesOfClass(Player.class, center.getBoundingBox().inflate(radius),
-                p -> p.isAlive() && !p.isSpectator() && p.distanceToSqr(center) <= radius * radius);
+                p -> p.isAlive() && !p.isSpectator() && p.distanceToSqr(center) <= radius * radius && !PlayerDuels.rivals(center, p));
     }
 
     /** True when the hit comes from behind the target. */
@@ -817,7 +818,7 @@ public final class SetPerks {
     private static void bloom(ServerLevel level, ServerPlayer owner, Vec3 at) {
         if (owner.level() != level) return;
         for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(at, at).inflate(4),
-                a -> a.isAlive() && a.position().distanceTo(at) <= 4)) {
+                a -> a.isAlive() && a.position().distanceTo(at) <= 4 && !PlayerDuels.rivals(owner, a))) {
             com.beyondsolo.system.Balance.regen(ally, ally.getMaxHealth() * BLOOMSEED);
         }
         for (LivingEntity e : ArsenalHits.foesAround(owner, at, 4)) {

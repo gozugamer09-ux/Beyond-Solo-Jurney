@@ -4,6 +4,7 @@ import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.combat.Buildups;
 import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.network.SkillFxPayload;
 import com.beyondsolo.system.Balance;
 import com.beyondsolo.system.BalanceHooks;
@@ -152,7 +153,7 @@ public final class SubclassPassives {
         if (grace > 0) heal += graceRegen(grace);
         int blessed = data.level(SubclassSkills.BLESSED_AURA.path());
         if (blessed > 0) {
-            for (Player ally : p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(8), Player::isAlive)) {
+            for (Player ally : p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(8), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) {
                 Balance.regenFlat(ally, blessedRegen(blessed));
             }
         }

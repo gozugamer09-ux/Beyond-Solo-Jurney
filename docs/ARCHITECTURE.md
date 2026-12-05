@@ -2750,6 +2750,30 @@ called off leaving the challenge; all four beaten making a National-Level Hunter
 In the headless client: `/solo duel challenge <hunter>` and `/solo duel talk` (the window), `/solo association open
 duels`, `/solo duel start <hunter>`, `bell`, `move`, `unleash`, `win`.
 
+## Duels between hunters (PvP)
+
+Two players challenge each other and fight a duel in a ring marked out between them, every skill turned on the rival
+for its length. Code in `duel/PlayerDuels`, `PlayerDuel`, `PvpRecord`, `DuelCommand`, `mixin/ServerPlayerMixin`
+(server), `client/duel/DuelsTab`, `DuelClient`, `DuelHud` (client); text in `assets/beyondsolo_duels/lang`
+(`duel.beyondsolo.pvp.*`, `ui.beyondsolo.duel.pvp.*`).
+
+| Piece | What it does |
+|---|---|
+| The challenge | `/duel challenge <player>` or the System window's **DUELS** page (ALLIES): a hunter within `REACH` (32 blocks), both out in the open world (not in a gate, a trial, a home or the citadel) and in no other duel. The one challenged gets a chat line with Accept and Decline buttons, a pop-up and a badge on the page; `/duel accept|decline [name]`, `/duel cancel` takes one's own back. One out at a time (a new one takes the last back), it lapses after `CHALLENGE_SECONDS` (60), and challenging someone who challenged you is a yes. |
+| The duel | `begin`: the ring (`duel.ringRadius`, 13) centred between them, each set down on their side facing the other, a count of three, the bell, `duel.timeLimitSeconds` (180) on the clock. Nothing lands before the bell; no third party's blow (a hunter, their shadows, a monster) lands on either, and monsters that come for them are put out of the ring. The rival's blows land party or not and whatever the server's PvP setting or teams (the mixin on `ServerPlayer#canHarmPlayer`). **Ends:** a blow that would fell one leaves them on their last point and they are *beaten* (no death, no totem; a death that gets through is refused too); `/duel yield` or the page's button gives up (in the count it is called off); outside the ring for `duel.outsideSeconds` (5), logging out, leaving the world or turning creative *forfeits*; the clock running out is a *draw*. Both are helped back up to 30% and cleansed (burns, poisons, curses, fire); a rematch can start while the result still shows. In memory only: a server stopping mid-duel calls it off. |
+| Every skill on the rival | From the bell, `PlayerDuels.foes` (the two of them and what is theirs: shadows, beasts, summons, arrows, by `Parties.culprit`) makes the rival a foe to `SkillActions.canHit`/`isFoe`, the subclass, monarch, ruler and light-path kits, `ArsenalHits.isFoe` (weapon arts), shadows (`ShadowEntity.canFight`, they go for their master's rival), pack wolves (`PackWolf.prey`), relics and set perks. `PlayerDuels.rivals` (from the count to the end) keeps everything meant for allies (heals, shields, blessings, auras, the flask's healing) off the rival, party or not. |
+| Depth | A hunter's blows are made for monsters with `Balance.tougherAt` times their health, so between duelists every blow of the rival's side lands `Balance.duelDepth` (20 x `tougherAt` of the higher level, times `duel.pvpDepth`) times smaller, after armour; a shield (absorption) takes the blow whole first. A duelist's heals shrink `depth / DUEL_HEALING` (4) times, and burns and poisons take `DUEL_DOT_SHARE`. Fitted on the fight bench (2026-12-05): damage-dealing pairs at levels 10 to 90 fight 26 to 50 s standing still, no blow over 8% of a bar; a healer outlasts a mage; a guardian wall mostly fights to the clock. |
+| `PvpRecord` | `beyondsolo:pvp_duels` attachment (kept through death, cleared by `/solo wipe`): wins, losses, draws, the run of wins and the best run. The result goes to both as a pop-up with the record, and to the hunter news. |
+| Client | The DUELS page: the record and streak, the rules (or the duel under way with a Yield button), the challenges standing with accept/decline, one's own out with cancel, and the hunters near with a challenge button each (`DuelActionPayload`). `DuelHud` shows the duel as with the national-level hunters, the rival in red (`RIVAL`) with their level, and the ring is drawn on the land (`WorldBossWorldFx`). |
+
+Operators: `/solo duel pvp start <a> <b>` (a duel now, no challenge), `bell [players]`, `win|lose|draw|call [players]`,
+`info [player]`, `reset [players]` (the record forgotten). Testing: `PvpDuelGameTests` (challenges sent, standing,
+turned down, a challenge back accepted, the count; only the rival landing and only after the bell, the server's PvP off
+and party or not, every skill and weapon art counting the rival a foe and nobody else; blows drawn out by the depth past
+a shield, heals shrinking; a felling blow beaten with records, news and a rematch; yield, call off and the clock's draw;
+forfeit outside the ring; a healer's flask searing the rival and healing a friend; the commands; every line written).
+The bench fit: a throwaway generator of 30 fights (six class pairs at five levels) on `BalanceLab` hunters.
+
 ## System missions: the board by rank
 
 In the series the System hands its player work that teaches them its own workings as much as it makes them stronger.

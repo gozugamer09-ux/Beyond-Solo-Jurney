@@ -4,6 +4,7 @@ import com.beyondsolo.combat.Buildups;
 import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.network.SkillFxPayload;
 import com.beyondsolo.npc.TravelerEntity;
 import com.beyondsolo.system.Stat;
@@ -477,7 +478,7 @@ public final class SkillActions {
             ServerScheduler.schedule(t, () -> {
                 if (p.level() != level) return;
                 AABB box = new AABB(center, center).inflate(5);
-                for (Player ally : level.getEntitiesOfClass(Player.class, box, x -> x.position().distanceTo(center) <= 5)) {
+                for (Player ally : level.getEntitiesOfClass(Player.class, box, x -> x.position().distanceTo(center) <= 5 && !PlayerDuels.rivals(p, x))) {
                     ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 25, 1, true, false, true));
                     ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 30, 0, true, false, true));
                 }
@@ -535,7 +536,7 @@ public final class SkillActions {
             ServerScheduler.schedule(t, () -> {
                 if (p.level() != level) return;
                 AABB box = new AABB(center, center).inflate(6);
-                for (Player ally : level.getEntitiesOfClass(Player.class, box, x -> x.position().distanceTo(center) <= 6)) {
+                for (Player ally : level.getEntitiesOfClass(Player.class, box, x -> x.position().distanceTo(center) <= 6 && !PlayerDuels.rivals(p, x))) {
                     ally.heal(healing(p, sanctuaryHeal(l)));
                 }
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, x -> isFoe(p, x) && x.position().distanceTo(center) <= 6)) {
@@ -774,7 +775,7 @@ public final class SkillActions {
             if (p.level() != level) return;
             float dmg = 9 * mult(p, l) + statBonus(p, Stat.VIT, 0.2f);
             for (LivingEntity e : around(p, center, 3, x -> canHit(p, x))) hit(p, s, e, undead(e) ? dmg * 1.3f : dmg, true);
-            for (Player ally : level.getEntitiesOfClass(Player.class, new AABB(center, center).inflate(3), Player::isAlive)) ally.heal(healing(p, 3));
+            for (Player ally : level.getEntitiesOfClass(Player.class, new AABB(center, center).inflate(3), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) ally.heal(healing(p, 3));
             SkillParticles.send(level, ParticleTypes.END_ROD, center.x, center.y + 1, center.z, 40, 1.2, 1.5, 1.2, 0.1);
             level.playSound(null, center.x, center.y, center.z, SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1f, 0.7f);
             level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.4f, 1.6f);
@@ -922,15 +923,23 @@ public final class SkillActions {
 
     // ================================================================ helpers
 
-    /** Hostile creatures, or anything already fighting the player. Used by area skills and buffs/debuffs. */
+    /**
+     * Hostile creatures, anything already fighting the player, and in a duel the rival and what is theirs
+     * ({@code duel.PlayerDuels}). Used by area skills and buffs/debuffs.
+     */
     static boolean isFoe(ServerPlayer p, LivingEntity e) {
         if (!canHit(p, e)) return false;
-        return e instanceof Enemy || (e instanceof Mob m && m.getTarget() == p);
+        return e instanceof Enemy || PlayerDuels.foes(p, e) || (e instanceof Mob m && m.getTarget() == p);
     }
 
-    /** Anything a strike may land on: not the caster, other players, villagers, escorts, golems, pets or stands. */
+    /**
+     * Anything a strike may land on: not the caster, other players, villagers, escorts, golems, pets or stands; but in
+     * a duel the rival and their shadows, beasts and summons ({@code duel.PlayerDuels}).
+     */
     public static boolean canHit(ServerPlayer p, LivingEntity e) {
-        if (e == p || !e.isAlive() || e.isInvulnerable() || e instanceof Player || e instanceof ArmorStand) return false;
+        if (e == p || !e.isAlive() || e.isInvulnerable() || e instanceof ArmorStand) return false;
+        if (PlayerDuels.foes(p, e)) return !e.isSpectator();
+        if (e instanceof Player) return false;
         if (e instanceof AbstractVillager || e instanceof TravelerEntity || e instanceof AbstractGolem) return false;
         if (e instanceof TamableAnimal t && t.isTame()) return false;
         // a ruler of light and its heralds, unless the hunter stands against them
@@ -938,9 +947,10 @@ public final class SkillActions {
         return true;
     }
 
-    /** The caster and the players around them. */
+    /** The caster and the players around them (never a duel's rival). */
     private static List<Player> allies(ServerPlayer p, double radius) {
-        List<Player> list = new java.util.ArrayList<>(p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(radius), Player::isAlive));
+        List<Player> list = new java.util.ArrayList<>(p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(radius),
+                x -> x.isAlive() && !PlayerDuels.rivals(p, x)));
         if (!list.contains(p)) list.add(p);
         return list;
     }

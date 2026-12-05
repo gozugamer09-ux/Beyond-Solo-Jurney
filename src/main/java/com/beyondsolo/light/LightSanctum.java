@@ -1,6 +1,7 @@
 package com.beyondsolo.light;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.monarch.ThroneTrial;
 import com.beyondsolo.network.LightFxPayload;
 import com.beyondsolo.shadow.ShadowEntity;
@@ -88,7 +89,9 @@ public final class LightSanctum {
         boolean befriends(Entity e) {
             UUID id = e instanceof ShadowEntity sh ? sh.getOwnerUUID() : e instanceof Player pl ? pl.getUUID() : null;
             if (id == null) return false;
-            return id.equals(owner.getUUID()) || owner.getServer() != null && com.beyondsolo.party.Parties.together(owner.getServer(), owner.getUUID(), id);
+            if (id.equals(owner.getUUID())) return true;
+            return owner.getServer() != null && com.beyondsolo.party.Parties.together(owner.getServer(), owner.getUUID(), id)
+                    && !PlayerDuels.rivals(owner.getUUID(), id);
         }
     }
 
@@ -334,7 +337,10 @@ public final class LightSanctum {
 
     /** A creature the sanctum burns: one that is hostile, or already fighting a hunter or a shadow. */
     static boolean foe(ServerPlayer p, LivingEntity e) {
-        if (!SkillActions.canHit(p, e) || e instanceof ShadowEntity) return false;
+        if (!SkillActions.canHit(p, e)) return false;
+        // a duel's rival, their shadows and beasts
+        if (PlayerDuels.foes(p, e)) return true;
+        if (e instanceof ShadowEntity) return false;
         if (e instanceof Enemy) return true;
         return e instanceof Mob m && (m.getTarget() instanceof Player || m.getTarget() instanceof ShadowEntity);
     }

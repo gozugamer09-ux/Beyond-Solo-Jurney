@@ -64,9 +64,10 @@ public final class BalanceLab {
             return isRemoved();
         }
 
-        /** Other hunters may hurt it where the server allows fights between hunters (fake players never may). */
+        /** Other hunters may hurt it where the server allows fights between hunters, or in a duel (fake players never may). */
         @Override
         public boolean canHarmPlayer(net.minecraft.world.entity.player.Player other) {
+            if (com.beyondsolo.duel.PlayerDuels.foes(this, other)) return true;
             var team = getTeam();
             return getServer().isPvpAllowed() && (team == null || !team.isAlliedTo(other.getTeam()) || team.isAllowFriendlyFire());
         }

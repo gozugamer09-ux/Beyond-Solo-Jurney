@@ -1,6 +1,7 @@
 package com.beyondsolo.skill;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.job.Subclass;
 import com.beyondsolo.network.SkillFxPayload;
 import com.beyondsolo.system.PlayerRank;
@@ -190,7 +191,8 @@ final class SubclassKit {
     }
 
     static List<Player> allies(ServerPlayer p, double radius) {
-        List<Player> list = new ArrayList<>(p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(radius), Player::isAlive));
+        List<Player> list = new ArrayList<>(p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(radius),
+                x -> x.isAlive() && !PlayerDuels.rivals(p, x)));
         if (!list.contains(p)) list.add(p);
         return list;
     }

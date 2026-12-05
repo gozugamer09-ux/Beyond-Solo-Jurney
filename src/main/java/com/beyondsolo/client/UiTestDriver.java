@@ -31,7 +31,7 @@ import java.util.Deque;
  *
  * <p>Write commands, one per line, to {@code <game dir>/uitest/cmd.txt}. They run in order:</p>
  * <pre>
- * screen status|skills|quests|log|shadows|storage|shop|forge|craft|gates|citadel|party|guild|chronicle|home|gear|gallery  open a System page (or the drawing test page)
+ * screen status|skills|quests|log|shadows|storage|shop|forge|craft|gates|citadel|party|duels|guild|chronicle|home|gear|gallery  open a System page (or the drawing test page)
  * chronicle titles [id|category|all]   what the CHRONICLE page shows: a title, or the list filtered by category
  * chronicle rankings [hunters|citadel|rush|gates] [tier]   ... a leaderboard (tier: e..s or sovereign for the rush)
  * chronicle journal [creatures|bosses|realms|arsenal] [page]   ... a journal section and page (page id or bare name)
@@ -87,6 +87,7 @@ import java.util.Deque;
  * partydemo [alone]                    stand in a made-up party (or, alone, two invitations) on the PARTY page and the HUD
  * partygo &lt;action&gt; [name]              press a PARTY page button (invite, accept, decline, leave, kick, promote, disband, regroup)
  * partyfx start|broken|done|joined     play a regroup moment on the HUD (with the first other member's name)
+ * duelgo &lt;action&gt; [name]               press a DUELS page button (challenge, accept, decline, cancel, yield)
  * guilddemo [member|raid|none]         stand in a made-up level 6 guild on the GUILD page (led by the player, as a plain
  *                                      member, with a raid mustering, or no guild and two invitations)
  * guildtab hall|members|hunters|raids  which GUILD page shows
@@ -250,6 +251,7 @@ public final class UiTestDriver {
                     case "gates" -> SystemScreen.openOn(com.beyondsolo.client.key.KeyClientEvents.GATES_TAB);
                     case "citadel" -> SystemScreen.openOn(com.beyondsolo.client.tower.TowerClientEvents.CITADEL_TAB);
                     case "party" -> SystemScreen.openOn(com.beyondsolo.client.party.PartyClientEvents.PARTY_TAB);
+                    case "duels" -> SystemScreen.openOn(com.beyondsolo.client.duel.DuelClientEvents.DUELS_TAB);
                     case "guild" -> SystemScreen.openOn(com.beyondsolo.client.guild.GuildClientEvents.GUILD_TAB);
                     case "chronicle" -> SystemScreen.openOn(com.beyondsolo.client.chronicle.ChronicleClientEvents.CHRONICLE_TAB);
                     case "home" -> SystemScreen.openOn(com.beyondsolo.client.home.HomeClientEvents.HOME_TAB);
@@ -301,6 +303,12 @@ public final class UiTestDriver {
                         com.beyondsolo.client.guild.GuildDemo.dungeon());
             }
             case "raidfx" -> com.beyondsolo.client.raid.RaidClient.onEvent(com.beyondsolo.client.guild.GuildDemo.moment(arg));
+            // duelgo <challenge|accept|decline|cancel|yield> [player name]: a button of the DUELS page
+            case "duelgo" -> {
+                String[] a = arg.split(" ");
+                com.beyondsolo.client.duel.DuelsTab.press(com.beyondsolo.client.duel.DuelClient.actionNamed(a[0]),
+                        com.beyondsolo.client.party.PartyClient.idOf(a.length > 1 ? a[1] : ""));
+            }
             case "partygo" -> {
                 String[] a = arg.split(" ");
                 com.beyondsolo.client.party.PartyTab.press(com.beyondsolo.client.party.PartyClient.actionNamed(a[0]),

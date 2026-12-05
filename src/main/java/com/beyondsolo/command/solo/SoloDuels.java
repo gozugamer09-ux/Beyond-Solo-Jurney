@@ -5,11 +5,15 @@ import com.beyondsolo.duel.DuelRecord;
 import com.beyondsolo.duel.DuelistEntity;
 import com.beyondsolo.duel.Duels;
 import com.beyondsolo.duel.NationalHunter;
+import com.beyondsolo.duel.PlayerDuel;
+import com.beyondsolo.duel.PlayerDuels;
+import com.beyondsolo.duel.PvpRecord;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -31,6 +35,14 @@ import java.util.Locale;
  * /solo duel win|lose|draw|call [players]   the duel under way ends so
  * /solo duel info [player]                  the record against each of them and the challenge standing
  * /solo duel reset [players]                the record forgotten, the challenge gone, the challengers home
+ * </pre>
+ * And duels between hunters ({@code duel.PlayerDuels}):
+ * <pre>
+ * /solo duel pvp start &lt;player&gt; &lt;player&gt;     a duel between the two begins now where they stand
+ * /solo duel pvp bell [players]             the count is skipped: they fight now
+ * /solo duel pvp win|lose|draw|call [players]   the player's duel ends so (win: the player beats their rival)
+ * /solo duel pvp info [player]              the player's record, their duel and the challenges standing
+ * /solo duel pvp reset [players]            the record forgotten, a duel under way called off, the challenges gone
  * </pre>
  */
 final class SoloDuels {
@@ -91,8 +103,66 @@ final class SoloDuels {
                 .then(Solo.targets(Commands.literal("reset"), (ctx, p) -> {
                     Duels.reset(p);
                     return Solo.t("duel.reset", p.getDisplayName());
-                }));
+                }))
+                .then(pvp());
         root.then(duel);
+    }
+
+    /** {@code /solo duel pvp ...}: duels between hunters. */
+    private static LiteralArgumentBuilder<CommandSourceStack> pvp() {
+        return Commands.literal("pvp")
+                .then(Commands.literal("start").then(Commands.argument("a", EntityArgument.player()).then(Commands.argument("b", EntityArgument.player())
+                        .executes(ctx -> {
+                            ServerPlayer a = EntityArgument.getPlayer(ctx, "a"), b = EntityArgument.getPlayer(ctx, "b");
+                            if (PlayerDuels.startNow(a, b) == null) throw Solo.error("pvp_start", a.getDisplayName(), b.getDisplayName());
+                            ctx.getSource().sendSuccess(() -> Solo.t("duel.pvp.started", a.getDisplayName(), b.getDisplayName()), true);
+                            return 1;
+                        }))))
+                .then(Solo.targets(Commands.literal("bell"), (ctx, p) -> {
+                    PlayerDuels.bell(p.server, pvpRunning(p));
+                    return Solo.t("duel.bell", p.getDisplayName());
+                }))
+                .then(Solo.targets(Commands.literal("win"), (ctx, p) -> pvpEnd(p, "win")))
+                .then(Solo.targets(Commands.literal("lose"), (ctx, p) -> pvpEnd(p, "lose")))
+                .then(Solo.targets(Commands.literal("draw"), (ctx, p) -> pvpEnd(p, "draw")))
+                .then(Solo.targets(Commands.literal("call"), (ctx, p) -> pvpEnd(p, "call")))
+                .then(Solo.target(Commands.literal("info"), SoloDuels::pvpInfo))
+                .then(Solo.targets(Commands.literal("reset"), (ctx, p) -> {
+                    PlayerDuels.reset(p);
+                    return Solo.t("duel.reset", p.getDisplayName());
+                }));
+    }
+
+    private static PlayerDuel pvpRunning(ServerPlayer p) throws CommandSyntaxException {
+        PlayerDuel d = PlayerDuels.running(p.getUUID());
+        if (d == null || d.phase == Duel.Phase.OVER) throw Solo.error("no_duel", p.getDisplayName());
+        return d;
+    }
+
+    private static Component pvpEnd(ServerPlayer p, String how) throws CommandSyntaxException {
+        PlayerDuel d = pvpRunning(p);
+        switch (how) {
+            case "win" -> PlayerDuels.finish(p.server, d, p.getUUID(), PlayerDuel.End.BEATEN);
+            case "lose" -> PlayerDuels.finish(p.server, d, d.other(p.getUUID()), PlayerDuel.End.BEATEN);
+            case "draw" -> PlayerDuels.finish(p.server, d, null, PlayerDuel.End.DRAWN);
+            default -> PlayerDuels.finish(p.server, d, null, PlayerDuel.End.CALLED_OFF);
+        }
+        return Solo.t("duel.ended", p.getDisplayName(), how);
+    }
+
+    private static Component pvpInfo(CommandContext<CommandSourceStack> ctx, ServerPlayer p) {
+        PlayerDuel d = PlayerDuels.running(p.getUUID());
+        if (d != null) {
+            ctx.getSource().sendSuccess(() -> Solo.t("duel.pvp.running", d.name(d.other(p.getUUID())), d.phase.name().toLowerCase(Locale.ROOT),
+                    String.format(Locale.ROOT, "%.1f", d.depth)), false);
+        }
+        List<String> from = PlayerDuels.challengerNames(p);
+        String out = PlayerDuels.outName(p);
+        if (!from.isEmpty() || out != null) {
+            ctx.getSource().sendSuccess(() -> Solo.t("duel.pvp.challenges", from.isEmpty() ? "-" : String.join(", ", from), out == null ? "-" : out), false);
+        }
+        PvpRecord r = PlayerDuels.record(p);
+        return Solo.t("duel.pvp.record", p.getDisplayName(), r.wins, r.losses, r.draws, r.streak, r.best);
     }
 
     private static Component challenge(ServerPlayer p, NationalHunter who, DuelRecord.Reason why) throws CommandSyntaxException {
