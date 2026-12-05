@@ -41,8 +41,10 @@ public class ParcelItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (level.isClientSide) return InteractionResultHolder.success(stack);
+        // delivered: what the hand holds now (the request's pay can land in the slot the parcel leaves, and handing back
+        // the used-up parcel makes the game clear that hand after us, pay and all)
         return NpcService.useParcel((ServerPlayer) player, stack)
-                ? InteractionResultHolder.consume(stack) : InteractionResultHolder.fail(stack);
+                ? InteractionResultHolder.consume(player.getItemInHand(hand)) : InteractionResultHolder.fail(stack);
     }
 
     @Override
