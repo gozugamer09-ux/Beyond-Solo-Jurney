@@ -5,7 +5,10 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.function.Supplier;
 
-/** Duels with the national-level hunters (config/beyondsolo-duels.toml). Numbers are first guesses for the balancing pass. */
+/**
+ * Duels with the national-level hunters and between hunters (config/beyondsolo-duels.toml). The ring, the clock and the
+ * outside rule hold for both. Numbers are first guesses for the balancing pass.
+ */
 public final class DuelConfig {
     private static final ModConfigSpec.Builder B = new ModConfigSpec.Builder();
 
@@ -55,6 +58,10 @@ public final class DuelConfig {
             .comment("The lowest rank that may ask a national-level hunter for a duel at the association (E, D, C, B, A or S).")
             .define("duel.minRank", "A", o -> o instanceof String s && parseRank(s) != null);
 
+    public static final ModConfigSpec.DoubleValue PVP_DEPTH = B
+            .comment("Duels between hunters: how many times deeper they run than the measured fit (Balance.duelDepth). 2 makes duels about twice as long.")
+            .defineInRange("duel.pvpDepth", 1.0, 0.01, 100.0);
+
     public static final ModConfigSpec SPEC = B.build();
 
     // safe reads: the config is not loaded in every context (early game tests)
@@ -74,6 +81,7 @@ public final class DuelConfig {
     }
 
     public static double health() { return get(HEALTH::get, 1.0); }
+    public static double pvpDepth() { return get(PVP_DEPTH::get, 1.0); }
     public static double damage() { return get(DAMAGE::get, 1.0); }
     public static float unleashAt() { return (float) (double) get(UNLEASH_AT::get, 0.5); }
     public static int ringRadius() { return get(RING_RADIUS::get, 13); }

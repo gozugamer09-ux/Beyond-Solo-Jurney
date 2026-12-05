@@ -4,6 +4,7 @@ import com.beyondsolo.combat.Buildups;
 import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.network.SkillFxPayload;
 import com.beyondsolo.system.Stat;
 import com.beyondsolo.system.SystemAPI;
@@ -171,7 +172,7 @@ public final class SubclassActions {
         for (int t = 0; t < ticks; t += 20) {
             ServerScheduler.schedule(t, () -> {
                 if (p.level() != level) return;
-                for (Player ally : level.getEntitiesOfClass(Player.class, new AABB(center, center).inflate(7), x -> x.position().distanceTo(center) <= 7)) {
+                for (Player ally : level.getEntitiesOfClass(Player.class, new AABB(center, center).inflate(7), x -> x.position().distanceTo(center) <= 7 && !PlayerDuels.rivals(p, x))) {
                     ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 30, 0, true, false, true));
                     ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 30, 0, true, false, true));
                 }
@@ -763,7 +764,7 @@ public final class SubclassActions {
             ServerScheduler.schedule(t, () -> {
                 if (p.level() != level) return;
                 SkillParticles.send(level, ParticleTypes.HAPPY_VILLAGER, center.x, center.y + 0.5, center.z, 12, 3, 0.4, 3, 0);
-                for (Player ally : level.getEntitiesOfClass(Player.class, new AABB(center, center).inflate(6), x -> x.position().distanceTo(center) <= 6)) {
+                for (Player ally : level.getEntitiesOfClass(Player.class, new AABB(center, center).inflate(6), x -> x.position().distanceTo(center) <= 6 && !PlayerDuels.rivals(p, x))) {
                     ally.heal(HealerPath.healing(p, bloomHeal(l)));
                 }
                 for (LivingEntity e : around(p, center, 6, x -> isFoe(p, x))) {
@@ -1074,7 +1075,8 @@ public final class SubclassActions {
     }
 
     private static List<Player> allies(ServerPlayer p, double radius) {
-        List<Player> list = new ArrayList<>(p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(radius), Player::isAlive));
+        List<Player> list = new ArrayList<>(p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(radius),
+                x -> x.isAlive() && !PlayerDuels.rivals(p, x)));
         if (!list.contains(p)) list.add(p);
         return list;
     }

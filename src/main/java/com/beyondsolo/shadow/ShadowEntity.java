@@ -1,5 +1,6 @@
 package com.beyondsolo.shadow;
 
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.network.SkillFxPayload;
 import com.beyondsolo.quest.situation.Foes;
 import com.beyondsolo.skill.SkillCombat;
@@ -439,9 +440,13 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
 
     // ------------------------------------------------------------------ fighting
 
-    /** Whether this shadow may fight a creature: never its master, players, or its master's allies. */
+    /**
+     * Whether this shadow may fight a creature: never its master, players, or its master's allies; but in a duel its
+     * master's rival and the rival's shadows and beasts ({@code duel.PlayerDuels}).
+     */
     public boolean canFight(@Nullable LivingEntity e) {
         if (e == null || !e.isAlive() || e == this) return false;
+        if (PlayerDuels.foes(this, e)) return !e.isSpectator() && !e.isInvulnerable();
         if (e instanceof Player) return false;
         UUID owner = getOwnerUUID();
         if (e instanceof ShadowEntity) return false;
@@ -889,7 +894,7 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
      */
     public boolean isFoe(@Nullable LivingEntity e) {
         if (!canFight(e)) return false;
-        if (e instanceof Enemy || e == getTarget()) return true;
+        if (e instanceof Enemy || e == getTarget() || PlayerDuels.foes(this, e)) return true;
         if (e instanceof Mob m && m.getTarget() != null) {
             LivingEntity t = m.getTarget();
             UUID owner = getOwnerUUID();
@@ -1111,6 +1116,9 @@ public class ShadowEntity extends PathfinderMob implements PlayerRideableJumping
             if (canFight(hit) && m.tickCount - m.getLastHurtMobTimestamp() < 200) return hit;
             LivingEntity ownBy = getLastHurtByMob();
             if (canFight(ownBy)) return ownBy;
+            // in a duel: its master's rival
+            LivingEntity rival = PlayerDuels.rivalOf(m);
+            if (canFight(rival) && rival.distanceToSqr(ShadowEntity.this) < 32 * 32) return rival;
             // monsters near its master, or near itself
             TargetingConditions cond = TargetingConditions.forCombat().range(18).ignoreLineOfSight().selector(e -> e instanceof Enemy && canFight(e));
             LivingEntity near = level().getNearestEntity(Mob.class, cond, ShadowEntity.this, m.getX(), m.getY(), m.getZ(), m.getBoundingBox().inflate(16, 6, 16));

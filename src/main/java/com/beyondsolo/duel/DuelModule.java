@@ -7,6 +7,7 @@ import com.beyondsolo.chronicle.title.TitleDef;
 import com.beyondsolo.chronicle.title.TitlePerk;
 import com.beyondsolo.chronicle.title.TitleTier;
 import com.beyondsolo.chronicle.title.Titles;
+import com.beyondsolo.network.DuelActionPayload;
 import com.beyondsolo.network.DuelPayload;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
@@ -26,9 +27,9 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Registers the duels with the national-level hunters ({@link Duels}): the challenger, a hunter's duel record
- * ({@code beyondsolo:duels}, kept through death), the duel's message, the titles and the settings
- * ({@code beyondsolo-duels.toml}). The challenge's window rides on the association's messages. Lang lives in
+ * Registers the duels with the national-level hunters ({@link Duels}) and between hunters ({@link PlayerDuels}): the
+ * challenger, a hunter's duel records ({@code beyondsolo:duels} and {@code beyondsolo:pvp_duels}, kept through death),
+ * the duel's messages (the DUELS page's buttons too), the titles and the settings ({@code beyondsolo-duels.toml}). The challenge's window rides on the association's messages. Lang lives in
  * {@code assets/beyondsolo_duels/lang}; the four's skins come from {@code tools/gen_duel_assets.py}. Called once from
  * the mod constructor.
  */
@@ -39,6 +40,10 @@ public final class DuelModule {
     /** A hunter's duels with the national-level hunters and the challenge standing. Survives death. */
     public static final Supplier<AttachmentType<DuelRecord>> RECORD = ATTACHMENTS.register("duels",
             () -> AttachmentType.serializable(DuelRecord::new).copyOnDeath().build());
+
+    /** A hunter's duels with other hunters ({@link PlayerDuels}): wins, losses, draws, streaks. Survives death. */
+    public static final Supplier<AttachmentType<PvpRecord>> PVP_RECORD = ATTACHMENTS.register("pvp_duels",
+            () -> AttachmentType.serializable(PvpRecord::new).copyOnDeath().build());
 
     /** A national-level hunter come for a duel: shaped like a person, their own gear and weapon. */
     public static final DeferredHolder<EntityType<?>, EntityType<DuelistEntity>> DUELIST = ENTITY_TYPES.register("national_hunter",
@@ -70,6 +75,10 @@ public final class DuelModule {
         PayloadRegistrar r = event.registrar("1");
         r.playToClient(DuelPayload.TYPE, DuelPayload.STREAM_CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> com.beyondsolo.client.duel.DuelClient.onSync(p)));
+        r.playToServer(DuelActionPayload.TYPE, DuelActionPayload.STREAM_CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof net.minecraft.server.level.ServerPlayer sp) PlayerDuels.handle(sp, p);
+                }));
     }
 
     private DuelModule() {}

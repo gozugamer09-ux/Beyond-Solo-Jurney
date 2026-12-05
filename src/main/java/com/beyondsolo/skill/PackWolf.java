@@ -1,6 +1,7 @@
 package com.beyondsolo.skill;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.registry.ModEntities;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -127,21 +128,31 @@ public class PackWolf extends TamableAnimal implements GeoEntity {
 
     // ------------------------------------------------------------------ whom it hunts
 
-    /** What its master struck last, or was struck by, in the last few seconds and near enough; null for nothing. */
+    /**
+     * What its master struck last, or was struck by, in the last few seconds and near enough; in a duel, else the rival;
+     * null for nothing.
+     */
     public @Nullable LivingEntity prey() {
         UUID owner = getOwnerUUID();
         Mark mark = owner == null ? null : MARKS.get(owner);
-        if (mark == null || level().getGameTime() - mark.at() > MARK_TICKS || !(level() instanceof ServerLevel level)) return null;
+        if (mark == null || level().getGameTime() - mark.at() > MARK_TICKS || !(level() instanceof ServerLevel level)) {
+            LivingEntity rival = getOwner() instanceof ServerPlayer master ? PlayerDuels.rivalOf(master) : null;
+            return rival != null && distanceToSqr(rival) < PREY_REACH * PREY_REACH ? rival : null;
+        }
         Entity e = level.getEntity(mark.target());
         if (!(e instanceof LivingEntity prey) || prey == this || !prey.isAlive() || friendOf(prey)) return null;
         return distanceToSqr(prey) < PREY_REACH * PREY_REACH ? prey : null;
     }
 
-    /** Its master, the master's other beasts and shadows: never bitten. */
+    /**
+     * Its master, the master's other beasts and shadows: never bitten. Nor any other hunter (like a shadow, it hunts
+     * creatures), but its master's rival in a duel ({@code duel.PlayerDuels}).
+     */
     public boolean friendOf(LivingEntity e) {
         UUID owner = getOwnerUUID();
         if (owner == null) return false;
-        return owner.equals(e.getUUID()) || e instanceof OwnableEntity o && owner.equals(o.getOwnerUUID());
+        if (owner.equals(e.getUUID()) || e instanceof OwnableEntity o && owner.equals(o.getOwnerUUID())) return true;
+        return e instanceof Player && !PlayerDuels.foes(this, e);
     }
 
     @Override

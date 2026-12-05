@@ -404,12 +404,41 @@ public final class Balance {
      */
     public static final float ALLY_GREAT_SHARE = 0.25f;
 
-    /** What share of a max-health burn or burst a creature takes: 1 for most, far less for a great threat or a duelist. */
+    /**
+     * What share of a max-health burn or burst a creature takes: 1 for most, far less for a great threat or a duelist
+     * (a national-level hunter, or a hunter in a duel with another while they fight: their burns are not made smaller
+     * by the duel's depth, {@link #duelDepth}, so they take the national-level hunters' share).
+     */
     public static float dotShare(LivingEntity e) {
         if (e instanceof com.beyondsolo.worldboss.ColossalBoss) return GREAT_DOT_SHARE;
         if (e instanceof com.beyondsolo.duel.DuelistEntity) return DUEL_DOT_SHARE;
+        if (e instanceof Player && com.beyondsolo.duel.PlayerDuels.fighting(e)) return DUEL_DOT_SHARE;
         return 1f;
     }
+
+    // ------------------------------------------------------------------ duels between hunters
+
+    /**
+     * Two hunters in a duel ({@code duel.PlayerDuels}) take each other's blows this many times smaller. A hunter's blows
+     * are made for creatures with {@link #tougherAt} times the health of a hunter of their level, and more than that
+     * (skills, sweeps, gear): between two hunters a duel would be over in a blow or two. Fitted on the fight bench
+     * (2026-12-05): two hunters of a level built to deal damage, every skill at hand, standing and trading blows, fight
+     * 26 to 50 s, half of them under 36 s (warrior, assassin, mage and ranger pairs at levels 10 to 90; no blow over 8%
+     * of a bar); moving, missing and dodging, a real duel runs about a minute. A healer outlasts a mage (about 2 minutes
+     * at levels 50 and 70, else to the clock); a guardian and a healer, or a guardian wall and a warrior, mostly fight to
+     * the clock: a draw.
+     */
+    public static double duelDepth(double level) {
+        return DUEL_DEPTH * tougherAt(level);
+    }
+
+    /** The duel depth for each step of {@link #tougherAt}. */
+    private static final double DUEL_DEPTH = 20;
+    /**
+     * A duelist's heals shrink with the duel's depth too (the same fight drawn out), but this many times less: heals
+     * are made for monsters' blows, so drawn out in full they'd come to nothing, and a healer's craft should still count.
+     */
+    public static final double DUEL_HEALING = 4;
 
     private static final Map<LivingEntity, long[]> REGEN = new WeakHashMap<>();
 

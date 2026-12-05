@@ -3,6 +3,7 @@ package com.beyondsolo.skill;
 import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.job.Subclass;
 import com.beyondsolo.network.SkillFxPayload.Kind;
 import com.beyondsolo.system.PlayerRank;
@@ -659,7 +660,7 @@ public final class MagePath {
         fxAt(level, Kind.RAIN, s.color(), center, 5, 120);
         fxAt(level, Kind.ZONE, s.color(), center, 5, 120);
         repeat(p, 120, 20, () -> {
-            for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(center, center).inflate(5), Player::isAlive)) {
+            for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(center, center).inflate(5), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) {
                 ally.heal(rainHeal(l) + wis(p, 0.03f));
                 ally.clearFire();
                 fx(ally, Kind.HEAL, s.color(), ally.position(), 0.8f, 0);
@@ -780,7 +781,7 @@ public final class MagePath {
                 magic(p, s, e, 50 * m(l, tier(p)) + wis(p, 0.8f));
                 launch(e, 1.3);
             }
-            for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(center, center).inflate(10), Player::isAlive)) {
+            for (Player ally : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(center, center).inflate(10), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) {
                 ally.heal(8 + 2 * l);
                 fx(ally, Kind.HEAL, s.color(), ally.position(), 1, 0);
             }

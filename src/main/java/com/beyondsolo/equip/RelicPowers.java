@@ -8,6 +8,7 @@ import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.ElementalHits;
 import com.beyondsolo.combat.ModEffects;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.network.CombatFxPayload;
 import com.beyondsolo.party.Parties;
 import com.beyondsolo.quest.situation.Foes;
@@ -476,7 +477,9 @@ public final class RelicPowers {
     static void standTogether(ServerPlayer p) {
         List<LivingEntity> allies = new ArrayList<>();
         allies.add(p);
-        for (ServerPlayer mate : Parties.mates(p)) if (mate.level() == p.level() && mate.distanceTo(p) <= RALLY_RADIUS) allies.add(mate);
+        for (ServerPlayer mate : Parties.mates(p)) {
+            if (mate.level() == p.level() && mate.distanceTo(p) <= RALLY_RADIUS && !PlayerDuels.rivals(p, mate)) allies.add(mate);
+        }
         List<LivingEntity> masters = new ArrayList<>(allies);
         allies.addAll(p.level().getEntitiesOfClass(ShadowEntity.class, p.getBoundingBox().inflate(RALLY_RADIUS),
                 s -> s.isAlive() && masters.contains(s.master())));

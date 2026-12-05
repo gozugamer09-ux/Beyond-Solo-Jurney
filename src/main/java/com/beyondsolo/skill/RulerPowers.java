@@ -2,6 +2,7 @@ package com.beyondsolo.skill;
 
 import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.light.LightAPI;
 import com.beyondsolo.light.LightConfig;
 import com.beyondsolo.light.LightConstruct;
@@ -529,7 +530,7 @@ public final class RulerPowers {
     static List<Player> allies(ServerPlayer p, Vec3 at, double radius) {
         double r2 = radius * radius;
         return new ArrayList<>(p.level().getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(at, at).inflate(radius),
-                o -> o.isAlive() && !o.isSpectator() && o.position().distanceToSqr(at) <= r2));
+                o -> o.isAlive() && !o.isSpectator() && o.position().distanceToSqr(at) <= r2 && !PlayerDuels.rivals(p, o)));
     }
 
     /** A ruler power's hit: the hunter's power, the combo chain, then the light. */

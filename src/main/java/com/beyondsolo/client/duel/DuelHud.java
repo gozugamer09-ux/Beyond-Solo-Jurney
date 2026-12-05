@@ -37,6 +37,9 @@ import java.util.UUID;
  *
  * <p>In the middle, for the hunter: the count of three and FIGHT, the moment the challenger shows what they really
  * are, the warning to get back in the ring with the seconds left, and how it ended, with what it paid.</p>
+ *
+ * <p>A duel between two hunters ({@link DuelClient.View#pvp}) shows the same: the player on the left, their rival on
+ * the right in red, each with their level; watching, the two of them by name.</p>
  */
 public final class DuelHud {
     private static final int WHITE = 0xFFFFFFFF;
@@ -145,8 +148,7 @@ public final class DuelHud {
     // ================================================================ the bar at the top
 
     private static void bar(GuiGraphics g, Minecraft mc, DuelClient.View d, @Nullable DuelistEntity e, int w, float y) {
-        NationalHunter who = d.who();
-        int hc = 0xFF000000 | who.color;
+        int hc = d.color();
         float in = Anim.outCubic(barIn);
         float bw = Math.min(320, w * 0.62f), x = (w - bw) / 2f;
         y -= 24 * (1 - in);
@@ -170,16 +172,17 @@ public final class DuelHud {
 
         // the names
         float half = bw / 2f - 18;
-        String left = d.mine() ? mc.player.getGameProfile().getName() : d.tag.getString("hunterName");
-        String right = who.displayName().getString();
+        String left = d.leftName();
+        String right = d.rightName().getString();
         SysFont.draw(g, SysFont.fit(left, 6.5f, true, half - 4), x, y + 1, 6.5f, Gfx.mix(HUNTER, WHITE, 0.6f), true, 0f);
         SysFont.draw(g, SysFont.fit(right, 6.5f, true, half - 4), x + bw, y + 1, 6.5f, Gfx.mix(hc, WHITE, 0.55f), true, 1f);
 
         // the health of each, running out toward the outside
-        LivingEntity hunter = hunter(mc, d);
+        LivingEntity hunter = player(mc, d.leftId());
+        LivingEntity other = d.pvp() ? player(mc, d.rightId()) : e;
         float mine = hunter == null ? mineHp : Mth.clamp(hunter.getHealth() / Math.max(1f, hunter.getMaxHealth()), 0, 1);
-        float theirs = e == null ? theirHp : Mth.clamp(e.getHealth() / Math.max(1f, e.getMaxHealth()), 0, 1);
-        if (d.phase() == Duel.Phase.COUNTDOWN) theirs = 1;
+        float theirs = other == null ? theirHp : Mth.clamp(other.getHealth() / Math.max(1f, other.getMaxHealth()), 0, 1);
+        if (d.phase() == Duel.Phase.COUNTDOWN && !d.pvp()) theirs = 1;
         mineHp = Anim.approach(mineHp, mine, 3f);
         theirHp = Anim.approach(theirHp, theirs, 3f);
         if (mine > mineTrail) mineTrail = mine;
@@ -192,6 +195,17 @@ public final class DuelHud {
 
         // under the bars: who the hunter is to them, and the challenger's title, form and move
         float ly = by + bh + 4;
+        if (d.pvp()) {
+            // between two hunters: their levels (none before the System chose them)
+            String lv = level(d.levelOf(d.leftId()));
+            String you = d.mine() ? Component.translatable("ui.beyondsolo.duel.hud.you").getString() : "";
+            String mineTag = you.isEmpty() || lv.isEmpty() ? you + lv : you + " · " + lv;
+            SysFont.spaced(g, mineTag, x, ly, 4.6f, SystemTheme.TEXT_SOFT, true, 1.2f, 0f);
+            SysFont.draw(g, level(d.levelOf(d.rightId())), x + bw, ly, 4.8f, Gfx.mix(hc, SystemTheme.TEXT_SOFT, 0.5f), true, 1f);
+            Gfx.setAlpha(old);
+            return;
+        }
+        NationalHunter who = d.who();
         String tag = d.mine() ? Component.translatable("ui.beyondsolo.duel.hud.you").getString()
                 : Component.translatable("ui.beyondsolo.duel.hud.hunter").getString();
         SysFont.spaced(g, tag, x, ly, 4.6f, SystemTheme.TEXT_SOFT, true, 1.2f, 0f);
@@ -230,11 +244,12 @@ public final class DuelHud {
         }
     }
 
+    /** A hunter of the duel, if this client has them in view (the player always). */
     @Nullable
-    private static LivingEntity hunter(Minecraft mc, DuelClient.View d) {
-        if (d.mine()) return mc.player;
-        if (mc.level == null || !d.tag.hasUUID("hunter")) return null;
-        Player p = mc.level.getPlayerByUUID(d.tag.getUUID("hunter"));
+    private static LivingEntity player(Minecraft mc, @Nullable UUID id) {
+        if (id == null || mc.level == null) return null;
+        if (mc.player != null && id.equals(mc.player.getUUID())) return mc.player;
+        Player p = mc.level.getPlayerByUUID(id);
         return p;
     }
 
@@ -242,8 +257,7 @@ public final class DuelHud {
 
     /** The count of three, then FIGHT. */
     private static void countdown(GuiGraphics g, DuelClient.View d, int w, int h) {
-        NationalHunter who = d.who();
-        int hc = 0xFF000000 | who.color;
+        int hc = d.color();
         float cx = w / 2f, cy = h * 0.34f;
         if (d.phase() == Duel.Phase.COUNTDOWN && count > 0) {
             float t = Anim.since(countAt);
@@ -261,7 +275,7 @@ public final class DuelHud {
             Gfx.setAlpha(old);
             float sub = Anim.outCubic(Anim.clamp01(Anim.since(d.seenAt) / 0.4f));
             float o2 = Gfx.fade(sub);
-            String vs = Component.translatable("ui.beyondsolo.duel.hud.versus", who.displayName()).getString().toUpperCase(Locale.ROOT);
+            String vs = Component.translatable("ui.beyondsolo.duel.hud.versus", d.rightName()).getString().toUpperCase(Locale.ROOT);
             SysFont.spaced(g, vs, cx, cy + 20, 6f, SystemTheme.TEXT, true, 2f, 0.5f);
             Gfx.setAlpha(o2);
             return;
@@ -289,7 +303,7 @@ public final class DuelHud {
 
     /** Outside the ring: back in, with the seconds left before it is a forfeit. */
     private static void outside(GuiGraphics g, DuelClient.View d, int w, int h) {
-        int out = d.tag.getInt("outside"), max = Math.max(1, d.tag.getInt("outsideMax"));
+        int out = d.outside(), max = Math.max(1, d.tag.getInt("outsideMax"));
         if (out <= 0 || d.phase() != Duel.Phase.FIGHT) return;
         float danger = Mth.clamp(out / (float) max, 0, 1);
         float pulse = 0.5f + 0.5f * Mth.sin((float) Anim.now() * (6 + 10 * danger));
@@ -340,10 +354,10 @@ public final class DuelHud {
         if (r == null || d.overAt < 0) return;
         float t = Anim.since(d.overAt);
         if (t > RESULT_SECONDS) return;
-        NationalHunter who = d.who();
-        int hc = 0xFF000000 | who.color;
+        int hc = d.color();
         boolean mine = d.mine();
-        String hunter = d.tag.getString("hunterName");
+        String hunter = d.leftName();
+        Component rival = d.rightName();
         int c = switch (r) {
             case WON -> mine ? SystemTheme.GOLD : HUNTER;
             case LOST -> mine ? SystemTheme.DANGER : hc;
@@ -354,10 +368,11 @@ public final class DuelHud {
         String key = r.name().toLowerCase(Locale.ROOT);
         String word = mine ? Component.translatable("ui.beyondsolo.duel.hud.result." + key).getString()
                 : r == Duel.Result.WON ? Component.translatable("ui.beyondsolo.duel.hud.wins", hunter).getString()
-                : r == Duel.Result.LOST ? Component.translatable("ui.beyondsolo.duel.hud.wins", who.displayName()).getString()
+                : r == Duel.Result.LOST ? Component.translatable("ui.beyondsolo.duel.hud.wins", rival).getString()
                 : Component.translatable("ui.beyondsolo.duel.hud.result." + key).getString();
-        Component line = mine ? Component.translatable("ui.beyondsolo.duel.hud.line." + key, who.displayName())
-                : Component.translatable("ui.beyondsolo.duel.hud.watch." + key, hunter, who.displayName());
+        Component line = d.pvp() ? pvpLine(d, r, hunter, rival)
+                : mine ? Component.translatable("ui.beyondsolo.duel.hud.line." + key, rival)
+                : Component.translatable("ui.beyondsolo.duel.hud.watch." + key, hunter, rival);
         float live = 1 - Anim.window(t, RESULT_SECONDS - 0.6f, RESULT_SECONDS);
         float flash = 1 - Anim.outCubic(Anim.clamp01(t / 0.8f));
         if (mine && r == Duel.Result.WON) Shapes.vignette(0, 0, w, h, 0.1f, 1.3f).fill(Gfx.alpha(c, 0.3f * flash)).draw(g);
@@ -380,7 +395,7 @@ public final class DuelHud {
         float sub = Anim.outCubic(Anim.window(t, 0.3f, 0.7f));
         float o2 = Gfx.fade(sub);
         SysFont.draw(g, line, cx, cy + 14, 6.5f, SystemTheme.TEXT, false, 0.5f);
-        if (mine && r == Duel.Result.WON) {
+        if (mine && r == Duel.Result.WON && !d.pvp()) {
             // what it paid
             String[] parts = {
                     Component.translatable("ui.beyondsolo.duel.hud.reward.gold", gold(d.tag.getLong("purse"))).getString(),
@@ -422,6 +437,22 @@ public final class DuelHud {
         }
         Gfx.setAlpha(o2);
         Gfx.setAlpha(old);
+    }
+
+    /** The line under the result of a duel between two hunters: how it was won ({@code left} beat {@code right}, or not). */
+    private static Component pvpLine(DuelClient.View d, Duel.Result r, String left, Component right) {
+        com.beyondsolo.duel.PlayerDuel.End end = d.end();
+        if (r == Duel.Result.CALLED_OFF || end == null) return Component.translatable("ui.beyondsolo.duel.hud.line.called_off");
+        if (r == Duel.Result.DRAWN) return d.mine() ? Component.translatable("ui.beyondsolo.duel.hud.line.drawn")
+                : Component.translatable("ui.beyondsolo.duel.hud.watch.drawn", left, right);
+        String how = end.name().toLowerCase(Locale.ROOT);
+        if (d.mine()) return Component.translatable("ui.beyondsolo.duel.pvp.line." + (r == Duel.Result.WON ? "won." : "lost.") + how, right);
+        Component winner = r == Duel.Result.WON ? Component.literal(left) : right, loser = r == Duel.Result.WON ? right : Component.literal(left);
+        return Component.translatable("ui.beyondsolo.duel.pvp.watch." + how, winner, loser);
+    }
+
+    private static String level(int level) {
+        return level <= 0 ? "" : Component.translatable("ui.beyondsolo.duel.pvp.hud.level", level).getString();
     }
 
     private static String clock(long ticks) {

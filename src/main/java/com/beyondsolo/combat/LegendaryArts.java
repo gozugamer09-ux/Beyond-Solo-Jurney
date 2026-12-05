@@ -1,5 +1,6 @@
 package com.beyondsolo.combat;
 
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.item.arsenal.Signature;
 import com.beyondsolo.network.SignatureFxPayload;
 import com.beyondsolo.system.Balance;
@@ -173,7 +174,7 @@ final class LegendaryArts {
      */
     static List<Vec3> saintsDawn(ServerLevel level, Player p) {
         List<Vec3> allies = new ArrayList<>();
-        for (Player ally : level.getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(8), Player::isAlive)) {
+        for (Player ally : level.getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(8), x -> x.isAlive() && !PlayerDuels.rivals(p, x))) {
             Balance.healRaw(ally, ally.getMaxHealth() * 0.25f);
             ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 120, 0, false, true, true));
             if (ally != p && allies.size() < 12) allies.add(ally.position());

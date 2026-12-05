@@ -818,8 +818,8 @@ public final class WorldBossWorldFx {
             land.around((float) at.y);
             float mark = outCubic(Mth.clamp((float) (com.beyondsolo.client.gfx.Anim.now() - v.seenAt) / 0.7f, 0, 1));
             float r = (float) v.radius() * (0.35f + 0.65f * mark);
-            int c = v.who().color & 0xFFFFFF;
-            boolean outside = v.mine() && v.tag.getInt("outside") > 0;
+            int c = v.color() & 0xFFFFFF;
+            boolean outside = v.mine() && v.outside() > 0;
             float near = 0;
             if (v.mine() && mc.player != null) {
                 double dx = mc.player.getX() - at.x, dz = mc.player.getZ() - at.z;

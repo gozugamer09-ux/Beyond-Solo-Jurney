@@ -2,6 +2,7 @@ package com.beyondsolo.skill;
 
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.network.SkillFxPayload.Kind;
 import com.beyondsolo.system.Balance;
 import com.beyondsolo.system.BalanceHooks;
@@ -181,7 +182,7 @@ public final class GuardianSkills {
 
     /** An iron chain binds the guardian to the hunter in their sights: a share of every blow on them falls on the guardian. */
     static boolean ironVow(ServerPlayer p, Skill s, int l) {
-        LivingEntity aimed = SkillActions.aim(p, VOW_RANGE, x -> x instanceof Player && x != p && !x.isSpectator());
+        LivingEntity aimed = SkillActions.aim(p, VOW_RANGE, x -> x instanceof Player && x != p && !x.isSpectator() && !PlayerDuels.rivals(p, x));
         if (!(aimed instanceof Player ally)) return false;
         vow(p, ally, l);
         return true;
@@ -535,7 +536,7 @@ public final class GuardianSkills {
     private static List<Player> byStandard(ServerPlayer guardian, Standard st) {
         List<Player> out = new ArrayList<>(st.level.getEntitiesOfClass(Player.class, new AABB(st.at, st.at).inflate(STANDARD_RADIUS + 1, 4, STANDARD_RADIUS + 1)));
         if (!out.contains(guardian) && guardian.level() == st.level) out.add(guardian);
-        out.removeIf(x -> !x.isAlive() || x.isSpectator() || !near(x, st.at, STANDARD_RADIUS));
+        out.removeIf(x -> !x.isAlive() || x.isSpectator() || !near(x, st.at, STANDARD_RADIUS) || PlayerDuels.rivals(guardian, x));
         return out;
     }
 

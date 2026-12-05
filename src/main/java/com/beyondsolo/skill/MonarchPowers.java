@@ -2,6 +2,7 @@ package com.beyondsolo.skill;
 
 import com.beyondsolo.combat.DamageElement;
 import com.beyondsolo.combat.Statuses;
+import com.beyondsolo.duel.PlayerDuels;
 import com.beyondsolo.monarch.Dominion;
 import com.beyondsolo.monarch.MonarchAPI;
 import com.beyondsolo.monarch.MonarchConfig;
@@ -437,10 +438,10 @@ public final class MonarchPowers {
 
     // ================================================================ helpers
 
-    /** The foes round a point a monarch's power reaches: never a shadow, the monarch's own or a friend's. */
+    /** The foes round a point a monarch's power reaches: never a shadow, the monarch's own or a friend's (only a duel rival's). */
     static List<LivingEntity> foes(ServerPlayer p, Vec3 at, double radius) {
         List<LivingEntity> out = new ArrayList<>(SubclassKit.foes(p, at, radius));
-        out.removeIf(e -> e instanceof com.beyondsolo.shadow.ShadowEntity);
+        out.removeIf(e -> e instanceof com.beyondsolo.shadow.ShadowEntity && !PlayerDuels.foes(p, e));
         return out;
     }
 

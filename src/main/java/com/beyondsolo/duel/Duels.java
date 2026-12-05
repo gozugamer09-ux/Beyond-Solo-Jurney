@@ -295,9 +295,9 @@ public final class Duels {
         if (!c.visited && now - c.openAt > 20 * 5 && canVisit(p) && send(p, c) != null) c.visited = true;
     }
 
-    /** True while a challenger can walk up to the hunter: out in the overworld, on their feet, not in a fight. */
+    /** True while a challenger can walk up to the hunter: out in the overworld, on their feet, not in a fight (or a duel with a hunter). */
     static boolean canVisit(ServerPlayer p) {
-        return !RUNNING.containsKey(p.getUUID()) && Scouting.canVisit(p);
+        return !RUNNING.containsKey(p.getUUID()) && PlayerDuels.running(p.getUUID()) == null && Scouting.canVisit(p);
     }
 
     /** The challenge ran out unanswered. */
@@ -603,13 +603,24 @@ public final class Duels {
 
     /** Monsters that wander into the ring are put out of it: nobody comes between them. */
     static void clearRing(ServerLevel level, Duel d) {
-        AABB box = new AABB(d.center.x - d.radius - 1, d.center.y - 6, d.center.z - d.radius - 1,
-                d.center.x + d.radius + 1, d.center.y + 10, d.center.z + d.radius + 1);
+        clearRing(level, d.center, d.radius);
+    }
+
+    /** Monsters (not anyone's own) inside a ring are put out of it. */
+    static void clearRing(ServerLevel level, Vec3 center, double radius) {
+        clearRing(level, center, radius, m -> true);
+    }
+
+    /** ...those of them {@code which} picks out. */
+    static void clearRing(ServerLevel level, Vec3 center, double radius, java.util.function.Predicate<Mob> which) {
+        AABB box = new AABB(center.x - radius - 1, center.y - 6, center.z - radius - 1,
+                center.x + radius + 1, center.y + 10, center.z + radius + 1);
+        double r2 = (radius + 0.5) * (radius + 0.5);
         for (Mob m : level.getEntitiesOfClass(Mob.class, box, m -> m instanceof Enemy && m.isAlive() && !(m instanceof DuelistEntity)
-                && Parties.culprit(m) == null && d.inside(m.position(), 0.5))) {
-            Vec3 out = m.position().subtract(d.center).multiply(1, 0, 1);
+                && Parties.culprit(m) == null && m.position().subtract(center).horizontalDistanceSqr() <= r2 && which.test(m))) {
+            Vec3 out = m.position().subtract(center).multiply(1, 0, 1);
             out = out.lengthSqr() < 1e-3 ? new Vec3(1, 0, 0) : out.normalize();
-            Vec3 to = footing(level, d.center.add(out.scale(d.radius + 3)));
+            Vec3 to = footing(level, center.add(out.scale(radius + 3)));
             level.sendParticles(ParticleTypes.POOF, m.getX(), m.getY() + 0.6, m.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
             m.teleportTo(to.x, to.y, to.z);
             m.getNavigation().stop();
@@ -626,7 +637,7 @@ public final class Duels {
         return at;
     }
 
-    private static boolean stand(ServerLevel level, BlockPos pos) {
+    static boolean stand(ServerLevel level, BlockPos pos) {
         BlockPos below = pos.below();
         return !level.getBlockState(below).getCollisionShape(level, below).isEmpty()
                 && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
