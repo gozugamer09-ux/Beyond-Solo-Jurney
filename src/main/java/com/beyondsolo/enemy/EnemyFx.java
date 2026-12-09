@@ -41,5 +41,11 @@ public final class EnemyFx {
         send(level, at, EnemyFxPayload.Kind.PILLAR, Vec3.ZERO, size, height, 14, color);
     }
 
+    /** A row of stone spikes bursting out of the floor from {@code start} along {@code dir}, standing {@code stand} ticks. */
+    public static void spikes(ServerLevel level, Vec3 start, Vec3 dir, float length, int stand) {
+        Vec3 d = dir.multiply(1, 0, 1).normalize();
+        send(level, start, EnemyFxPayload.Kind.SPIKES, d, 0, length, stand, 0);
+    }
+
     private EnemyFx() {}
 }

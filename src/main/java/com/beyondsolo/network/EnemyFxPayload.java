@@ -8,7 +8,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * Server -> client: a warning on the ground before a big attack lands (a circle, a line or a cone that fills up
- * until the hit), or a burst of light where something struck. Drawn by {@code client.enemy.EnemyWorldFx}.
+ * until the hit), or a burst of light where something struck. Drawn by {@code client.enemy.EnemyWorldFx}; {@link Kind#SPIKES}
+ * (a row of stone spikes out of the floor, {@code length} long, standing {@code ticks}) by {@code client.skill.SkillMatter}.
  *
  * @param kind   see {@link Kind}
  * @param x      where (the centre of a circle, the start of a line or cone)
@@ -20,7 +21,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record EnemyFxPayload(int kind, float x, float y, float z, float dx, float dz, float size, float length, int ticks, int color)
         implements CustomPacketPayload {
-    public enum Kind { CIRCLE, LINE, CONE, BURST, PILLAR }
+    public enum Kind { CIRCLE, LINE, CONE, BURST, PILLAR, SPIKES }
 
     public static final Type<EnemyFxPayload> TYPE = new Type<>(BeyondSolo.id("enemy_fx"));
     public static final StreamCodec<ByteBuf, EnemyFxPayload> STREAM_CODEC = StreamCodec.of((buf, p) -> {

@@ -22,6 +22,14 @@ public final class EnemyClient {
     }
 
     public static void onFx(EnemyFxPayload p) {
+        if (p.kindEnum() == EnemyFxPayload.Kind.SPIKES) {
+            net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+            if (level != null) {
+                com.beyondsolo.client.skill.SkillMatter.trapSpikes(level, new net.minecraft.world.phys.Vec3(p.x(), p.y(), p.z()),
+                        new net.minecraft.world.phys.Vec3(p.dx(), 0, p.dz()), p.length(), p.ticks(), (long) (p.x() * 31) ^ (long) (p.z() * 17));
+            }
+            return;
+        }
         EnemyWorldFx.add(p);
     }
 

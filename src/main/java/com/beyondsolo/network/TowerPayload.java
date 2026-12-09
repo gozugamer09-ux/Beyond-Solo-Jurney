@@ -32,15 +32,21 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param best     the record to beat: the spire's best floor, or the rush tier's best time (ticks, -1 none)
  * @param hold     ticks the player has stood on the exit sigil
  * @param flags    the {@code F_} bits
+ * @param twist    the floor's twist ({@code TowerFloors.Twist} ordinal)
+ * @param blessings the climb's blessings, two bits of rank each ({@code Blessing.pack})
+ * @param next     the floor the stair leads to while climbing (0 otherwise)
+ * @param marked   the creature to hunt down (a commander, a mimic), its entity id, or -1
  * @param door     the stair door (the middle of its foot)
  * @param exit     the exit sigil (on the floor)
  * @param stair    the top of the stair (where the climb starts)
+ * @param goal     a gauntlet's seal or a sanctuary's fountain ({@link BlockPos#ZERO} for none)
  * @param title    the big line (the floor's wing, the gatekeeper's name, the rush's tier)
  * @param subtitle the small line
  */
 public record TowerPayload(int phase, int mode, int floor, int kind, int wing, int tick, int length, int wave, int waves,
                            int foes, int event, int tier, int bout, int bouts, int clock, int best, int hold, int flags,
-                           BlockPos door, BlockPos exit, BlockPos stair, Component title, Component subtitle) implements CustomPacketPayload {
+                           int twist, int blessings, int next, int marked,
+                           BlockPos door, BlockPos exit, BlockPos stair, BlockPos goal, Component title, Component subtitle) implements CustomPacketPayload {
     public static final int NONE = 0;
     /** The System pulls the player in. */
     public static final int PULL = 1;
@@ -83,6 +89,16 @@ public record TowerPayload(int phase, int mode, int floor, int kind, int wing, i
     public static final int EV_CHAMPION = 7;
     /** They reached the stair with the floor's reward cache still sealed. */
     public static final int EV_CACHE = 8;
+    /** A floor with its own goal has begun (hunt the commander, break the obelisks, reach the seal, pick a cache, rest). */
+    public static final int EV_GOAL = 9;
+    /** The commander, badly hurt, calls its guard. */
+    public static final int EV_RALLY = 10;
+    /** A blood obelisk broke. */
+    public static final int EV_OBELISK = 11;
+    /** The cache was a mimic. */
+    public static final int EV_MIMIC = 12;
+    /** Second Wind kept them standing. */
+    public static final int EV_SECOND_WIND = 13;
 
     /** The stair door is open. */
     public static final int F_DOOR_OPEN = 1;
@@ -96,6 +112,12 @@ public record TowerPayload(int phase, int mode, int floor, int kind, int wing, i
     public static final int F_STAIR = 16;
     /** The lord's floor has been won before (the throne challenged again). */
     public static final int F_CONQUERED = 32;
+    /** The floor is won and the way on is still to be chosen (at the stair). */
+    public static final int F_CHOOSE = 64;
+    /** A pick of blessings is waiting. */
+    public static final int F_OFFER = 128;
+    /** Second Wind is ready. */
+    public static final int F_WIND = 256;
 
     public static final Type<TowerPayload> TYPE = new Type<>(BeyondSolo.id("tower"));
 
@@ -103,31 +125,33 @@ public record TowerPayload(int phase, int mode, int floor, int kind, int wing, i
 
     private static void write(RegistryFriendlyByteBuf buf, TowerPayload p) {
         for (int v : new int[]{p.phase, p.mode, p.floor, p.kind, p.wing, p.tick, p.length, p.wave, p.waves, p.foes, p.event, p.tier,
-                p.bout, p.bouts, p.clock, p.best, p.hold, p.flags}) {
+                p.bout, p.bouts, p.clock, p.best, p.hold, p.flags, p.twist, p.blessings, p.next, p.marked}) {
             ByteBufCodecs.VAR_INT.encode(buf, v);
         }
         BlockPos.STREAM_CODEC.encode(buf, p.door);
         BlockPos.STREAM_CODEC.encode(buf, p.exit);
         BlockPos.STREAM_CODEC.encode(buf, p.stair);
+        BlockPos.STREAM_CODEC.encode(buf, p.goal);
         ComponentSerialization.TRUSTED_STREAM_CODEC.encode(buf, p.title);
         ComponentSerialization.TRUSTED_STREAM_CODEC.encode(buf, p.subtitle);
     }
 
     private static TowerPayload read(RegistryFriendlyByteBuf buf) {
-        int[] a = new int[18];
+        int[] a = new int[22];
         for (int i = 0; i < a.length; i++) a[i] = ByteBufCodecs.VAR_INT.decode(buf);
         BlockPos door = BlockPos.STREAM_CODEC.decode(buf);
         BlockPos exit = BlockPos.STREAM_CODEC.decode(buf);
         BlockPos stair = BlockPos.STREAM_CODEC.decode(buf);
+        BlockPos goal = BlockPos.STREAM_CODEC.decode(buf);
         Component title = ComponentSerialization.TRUSTED_STREAM_CODEC.decode(buf);
         Component subtitle = ComponentSerialization.TRUSTED_STREAM_CODEC.decode(buf);
         return new TowerPayload(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15],
-                a[16], a[17], door, exit, stair, title, subtitle);
+                a[16], a[17], a[18], a[19], a[20], a[21], door, exit, stair, goal, title, subtitle);
     }
 
     public static TowerPayload none() {
-        return new TowerPayload(NONE, CASTLE, 0, 0, 0, 0, 0, 0, 0, 0, EV_NONE, -1, 0, 0, 0, -1, 0, 0,
-                BlockPos.ZERO, BlockPos.ZERO, BlockPos.ZERO, Component.empty(), Component.empty());
+        return new TowerPayload(NONE, CASTLE, 0, 0, 0, 0, 0, 0, 0, 0, EV_NONE, -1, 0, 0, 0, -1, 0, 0, 0, 0, 0, -1,
+                BlockPos.ZERO, BlockPos.ZERO, BlockPos.ZERO, BlockPos.ZERO, Component.empty(), Component.empty());
     }
 
     public boolean has(int flag) {

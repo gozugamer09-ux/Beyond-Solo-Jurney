@@ -32,9 +32,11 @@ import java.util.List;
  * anywhere: in the Citadel's own dimension, or the overworld in game tests.
  *
  * <ul>
- *   <li>{@link Shape#NAVE}: a long vaulted hall, two rows of pillars with banners, hanging lanterns. Ordinary,
- *       elite and siege floors.</li>
+ *   <li>{@link Shape#NAVE}: a long vaulted hall, two rows of pillars with banners, hanging lanterns. Every floor that
+ *       is fought (or crossed) and not a gatekeeper's.</li>
  *   <li>{@link Shape#ROTUNDA}: a round domed hall with a ring of pillars, where a gatekeeper waits.</li>
+ *   <li>{@link Shape#VAULT}: the rotunda as a treasury, three caches on pedestals; {@link Shape#SANCTUM}: the rotunda as
+ *       a sanctuary, a fountain of light in its middle.</li>
  *   <li>{@link Shape#THRONE}: the lord's hall, long and high, a dais with his throne at the far end.</li>
  *   <li>{@link Shape#COLOSSEUM}: the boss rush's arena, open to the sky, tiers of stone around it.</li>
  * </ul>
@@ -44,7 +46,7 @@ import java.util.List;
  * the start, lights up then too.</p>
  */
 public final class CitadelHalls {
-    public enum Shape { NAVE, ROTUNDA, THRONE, COLOSSEUM }
+    public enum Shape { NAVE, ROTUNDA, THRONE, COLOSSEUM, VAULT, SANCTUM }
 
     /** Halls stand on this height, each run in its own slot along x, two pads per slot for the halls and one for the colosseum. */
     public static final int FLOOR_Y = 100;
@@ -88,12 +90,29 @@ public final class CitadelHalls {
         return new BlockPos(slot * SLOT_SPACING, FLOOR_Y, LANE_Z + pad * PAD_SPACING);
     }
 
-    public static Shape shapeFor(int floor) {
-        return switch (TowerFloors.kind(floor)) {
+    public static Shape shapeFor(TowerFloors.Kind kind) {
+        return switch (kind) {
             case KEEPER -> Shape.ROTUNDA;
             case LORD -> Shape.THRONE;
+            case TREASURY -> Shape.VAULT;
+            case SANCTUM -> Shape.SANCTUM;
             default -> Shape.NAVE;
         };
+    }
+
+    /** A hall built on the rotunda's plan. */
+    static boolean round(Shape shape) {
+        return shape == Shape.ROTUNDA || shape == Shape.VAULT || shape == Shape.SANCTUM;
+    }
+
+    /** The treasury's three pedestals (x, z from the origin): a cache stands on each. */
+    private static final int[][] PEDESTALS = {{-7, -6}, {0, -10}, {7, -6}};
+
+    /** Where the treasury's caches stand, on top of its pedestals (world coordinates). */
+    public static List<BlockPos> pedestals(Layout l) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int[] p : PEDESTALS) out.add(l.origin().offset(p[0], 1, p[1]));
+        return out;
     }
 
     // ---------------------------------------------------------------- each shape's measures
@@ -112,7 +131,7 @@ public final class CitadelHalls {
     public static Layout layout(Shape shape, BlockPos o) {
         return switch (shape) {
             case NAVE -> hallLayout(shape, o, NAVE_S, NAVE_N, 0, new BlockPos(-9, 0, 15), new Vec3(0, 0, -8), naveSpawns());
-            case ROTUNDA -> hallLayout(shape, o, ROT_R - 3, -ROT_R, 0, new BlockPos(-10, 0, 10), new Vec3(0, 0, -6), ringSpawns(new int[]{8, 11}, 30));
+            case ROTUNDA, VAULT, SANCTUM -> hallLayout(shape, o, ROT_R - 3, -ROT_R, 0, new BlockPos(-10, 0, 10), new Vec3(0, 0, -6), ringSpawns(new int[]{8, 11}, 30));
             case THRONE -> hallLayout(shape, o, THR_S - 3, THR_N, THR_DAIS, new BlockPos(-11, 0, 17), new Vec3(0, THR_DAIS, -17), throneSpawns());
             case COLOSSEUM -> {
                 Vec3 start = Vec3.atBottomCenterOf(o.offset(0, 0, 15));
@@ -135,9 +154,9 @@ public final class CitadelHalls {
         BlockPos top = o.offset(0, base + STEPS, landing);
         List<Vec3> spawns = new ArrayList<>();
         for (Vec3 s : spawnOffsets) spawns.add(s.add(o.getX() + 0.5, o.getY(), o.getZ() + 0.5));
-        int halfW = shape == Shape.THRONE ? THR_W : shape == Shape.ROTUNDA ? ROT_R : NAVE_W;
-        int south = shape == Shape.THRONE ? THR_S : shape == Shape.ROTUNDA ? ROT_R : NAVE_S;
-        int height = shape == Shape.THRONE ? THR_H : shape == Shape.ROTUNDA ? ROT_H : NAVE_H;
+        int halfW = shape == Shape.THRONE ? THR_W : round(shape) ? ROT_R : NAVE_W;
+        int south = shape == Shape.THRONE ? THR_S : round(shape) ? ROT_R : NAVE_S;
+        int height = shape == Shape.THRONE ? THR_H : round(shape) ? ROT_H : NAVE_H;
         AABB bounds = new AABB(o.getX() - halfW, o.getY() - 1, o.getZ() + north, o.getX() + halfW + 1, o.getY() + height, o.getZ() + south + 1);
         AABB box = new AABB(o.getX() - BOX_X, o.getY() + BOX_Y_MIN, o.getZ() + BOX_Z_MIN, o.getX() + BOX_X + 1, o.getY() + BOX_Y_MAX + 1, o.getZ() + BOX_Z_MAX + 1);
         return new Layout(shape, o, start, 180f, door, stair, top, o.offset(exit), Vec3.atBottomCenterOf(o).add(boss), spawns, bounds, box);
@@ -360,6 +379,8 @@ public final class CitadelHalls {
             case ROTUNDA -> rotunda(pal, spire, dx, dy, dz);
             case THRONE -> throne(pal, spire, dx, dy, dz);
             case COLOSSEUM -> colosseum(dx, dy, dz);
+            case VAULT -> vault(pal, spire, dx, dy, dz);
+            case SANCTUM -> sanctum(pal, spire, dx, dy, dz);
         };
     }
 
@@ -495,6 +516,32 @@ public final class CitadelHalls {
             return shellBlock(pal, dx, dy, dz);
         }
         return AIR;
+    }
+
+    // ---------------------------------------------------------------- the treasury and the sanctuary
+
+    /** The rotunda with three pedestals, each in a ring of inlay, a cache to stand on each. */
+    private static BlockState vault(Palette pal, boolean spire, int dx, int dy, int dz) {
+        for (int[] p : PEDESTALS) {
+            int ax = Math.abs(dx - p[0]), az = Math.abs(dz - p[1]);
+            if (ax > 1 || az > 1) continue;
+            if (dy == -1) return ax == 0 && az == 0 ? pal.glow() : pal.inlay();
+            if (dy == 0 && ax == 0 && az == 0) return pal.cap();
+            if (dy == 0 && ax == 1 && az == 1) return Blocks.GOLD_BLOCK.defaultBlockState();
+        }
+        return rotunda(pal, spire, dx, dy, dz);
+    }
+
+    /** The rotunda with a fountain in its middle: a basin of the wing's stone, still water over the glowing floor. */
+    private static BlockState sanctum(Palette pal, boolean spire, int dx, int dy, int dz) {
+        double d = Math.sqrt(dx * dx + dz * dz);
+        if (dy == 0 && d < 3.6) {
+            if (d >= 2.6) return pal.trim();
+            if (dx == 0 && dz == 0) return pal.cap();
+            return Blocks.WATER.defaultBlockState();
+        }
+        if (dx == 0 && dz == 0 && dy == 1) return pal.glow();
+        return rotunda(pal, spire, dx, dy, dz);
     }
 
     // ---------------------------------------------------------------- the throne hall

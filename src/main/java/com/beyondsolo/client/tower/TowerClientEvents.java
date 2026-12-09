@@ -25,7 +25,8 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Matrix4f;
 
 /**
- * Client wiring for the Crimson Citadel: the CITADEL page, the lord's renderer, the HUD, the light in the world, and
+ * Client wiring for the Crimson Citadel: the CITADEL page, the lord's and the obelisks' renderers, the HUD (and the
+ * System's choice between floors, {@link CitadelChoiceScreen}, opened from {@link TowerClient#tick}), the light in the world, and
  * the citadel's own sky and haze (red-black, turning crimson under the blood moon).
  */
 @EventBusSubscriber(modid = BeyondSolo.MOD_ID, value = Dist.CLIENT)
@@ -40,6 +41,7 @@ public final class TowerClientEvents {
     @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(TowerModule.CITADEL_LORD.get(), CitadelLordRenderer::new);
+        event.registerEntityRenderer(TowerModule.BLOOD_OBELISK.get(), BloodObeliskRenderer::new);
     }
 
     @SubscribeEvent

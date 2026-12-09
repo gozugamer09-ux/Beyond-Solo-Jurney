@@ -2109,20 +2109,45 @@ the `citadel_sky` biome); the game-test server has no datapack dimensions, so th
 - **The key** (`CitadelKeyItem`): sold in the System shop's special shelf from D rank (`TowerAPI.KEY_RANK`, 12000
   gold, `ShopCatalog` entry `citadel_key`). Used, it binds to an awakened hunter for good (`TowerAPI.bind`) and is
   used up; the CITADEL page opens. The System tells a hunter once where it is sold when they reach D rank.
-- **The castle** (`TowerFloors`, worked out from the floor number alone): floors 1 to 100 in ten wings of ten
-  (Outer Gate, Barracks, Ossuary, Forge, Archive, Cloister, Garden, Court, Ramparts, Throne), each wing its own
-  stone and light. Ordinary floors are two to four waves; elite floors (the fives) a champion and its elites; siege
-  floors (the sevens) a hall to hold for 40 s while it keeps sending more; every tenth floor a gatekeeper (a named gate
-  boss, ascended from the 60th, in a round hall); the 100th is the lord's throne hall. Creatures come from the
-  creature roster at the floor's rank (`EnemyRoster`, `Enemies.spawn`), never vanilla mobs. A beaten gatekeeper is a
-  checkpoint: the next climb starts above it (`TowerData.startFloor`).
+- **The castle** (`TowerFloors`): floors 1 to 100 in ten wings of ten (Outer Gate, Barracks, Ossuary, Forge,
+  Archive, Cloister, Garden, Court, Ramparts, Throne), each wing its own stone and light. Every tenth floor is a
+  gatekeeper (a named gate boss, ascended from the 60th, in a round hall); the 100th is the lord's throne hall; a climb
+  starts with waves. Creatures come from the creature roster at the floor's rank (`EnemyRoster`, `Enemies.spawn`),
+  never vanilla mobs. A beaten gatekeeper is a checkpoint: the next climb starts above it (`TowerData.startFloor`).
+- **Doors** (`TowerFloors.doors`): between gatekeepers the hunter picks the way, so a climb is about 40 halls, not
+  100. After every floor won the System offers three doors, each with the floor behind it (its kind and twist), how
+  far its stair climbs (an easy floor 1, a hard one 2, a twist one more, never past the next gatekeeper: when one is
+  in reach, one of the doors leads straight to it, and the floor just before it offers only that door) and what
+  clearing it gives (`Reward`: a pick of blessings, a reward cache, triple gold). Different kinds, one rest at
+  most and none right after one, and at least one door pays in blessings. A floor pays its XP and gold for every floor
+  its stair climbs, times its twist's pay (`TowerFloors.xp`/`gold`).
+- **Floor kinds** (`TowerFloors.Kind`, the hall shape by `CitadelHalls.shapeFor`): waves (BATTLE); a champion and its
+  elites (ELITE); a hall held for 30 s (SIEGE); **the hunt**, a glowing commander (a champion, marked by a beam over
+  its head) whose crowd keeps coming while it stands (`HUNT_EVERY`), that calls two elites to its side under half
+  health and whose army crumbles when it falls; **blood obelisks** (`BloodObeliskEntity`, three, four
+  from floor 50) that raise creatures and pulse at whoever is near until they take enough hunter blows (`obeliskBlows`;
+  other damage does nothing); **the trap gauntlet**, no creatures: rows of spikes rolling north with a gap somewhere
+  and strikes that follow the hunter, to a gold seal before the stair; **the treasury** (VAULT hall), three caches on
+  pedestals: open one and the others close; about one treasury in three hides a mimic (`MIMIC_CHANCE`: the cache
+  becomes a champion when touched, and slain it leaves an ascended cache); **the sanctuary** (SANCTUM hall), health, mana and breath back
+  at once, a blessing to pick.
+- **Twists** (`TowerFloors.Twist`, on fight floors: a fifth of them low down, about half near the top and in the
+  spire): horde,
+  frenzy, ironhide, blood pact, volatile, veterans; each pays 30-40% more XP and gold and climbs one floor more.
+- **Blessings** (`Blessing`): twelve, a pick of three (`Blessing.offer`), most up to three times; they last until the
+  climb ends. Might, Bulwark (a guard: `BalanceHooks.keep`), Bloodlust and Wellspring (on a kill), Fleet, Keen and
+  Vigor (attribute modifiers, taken off when the climb ends: `TowerRun.unbless`), Second Wind (the one death refusal of
+  the climb, back at 40%), Thorns, Executioner, Aegis (Absorption at each floor's start) and Avarice (XP and gold).
 - **A run** (`TowerRun`, one `Session` per hunter, each in its own slot 1024 blocks apart along x): `PULL` (a crimson
   ring and pillar, the screen closes in red) while the first hall is raised a slice at a time (`CitadelHalls.Job`,
   `BUDGET` blocks a tick), `ARRIVING` (the title card; its clock waits until the hunter's screen shows the hall, which
   the client says with `TowerActionPayload.ARRIVED`, at most 10 s, so the card is never lost behind "Loading terrain"
   and the floor never begins there), `FIGHT`, `CLEARED` (the seal comes off the stair door, the exit
-  sigil lights, the floor's rewards; the next hall is already going up on the other pad), `CLIMBING` (the stair leads
-  straight into it). A gatekeeper's floor drops a reward cache; the stair waits until it is opened. Standing on the
+  sigil lights, the floor's rewards; once a door is taken its hall goes up on the other pad), `CLIMBING` (the stair
+  leads straight into it). On `CLEARED` the System puts the floor's blessings to them first (`TowerChoicePayload`, a
+  window 2 s after the stamp), then the doors; the stair waits for both and asks again every 4 s while they stand on
+  it. A pick names its offer (`seq`), so one from an older window does nothing. A gatekeeper's floor drops a reward
+  cache; the stair waits until it is opened. Standing on the
   exit sigil for 2 s lets them out (`LEAVING`). A blow that would kill ends the run instead (`FALLEN`): no death, nothing
   dropped, home weakened for a minute, the floors above the checkpoint lost. Logging out ends it too. No harm comes
   to them while they are pulled, arriving, climbing or leaving.
@@ -2137,7 +2162,8 @@ the `citadel_sky` biome); the game-test server has no datapack dimensions, so th
   held: it opens the Sovereign rush and is what the monarch path will ask for.
 - **The Endless Spire**: past the throne the stair climbs on (or the page's button starts at floor 101). The wings
   come round again, every floor 5% more health and 3% more damage on its creatures than the last, a gatekeeper (always
-  ascended) every ten floors. The best floor cleared is the record (`TowerData.spireBest`).
+  ascended) every ten floors, the same doors, twists and blessings. The best floor cleared is the record
+  (`TowerData.spireBest`).
 - **The boss rush** (`RushTier`): in the colosseum, every gate boss of the roster once in a random order at the tier's
   rank, the last one ascended, with a 12 s breather between bouts (30% health and mana back). Tiers E to S open up to
   one rank above the hunter's own; the Sovereign rush (the Sigil) brings all six ascended at S rank and then the lord
@@ -2145,15 +2171,20 @@ the `citadel_sky` biome); the game-test server has no datapack dimensions, so th
   clears are kept per tier.
 - **Client**: `CitadelTab` (the CITADEL page: the castle's floors lit to the checkpoint, CLIMB, the spire and its record,
   the rush tiers with their times; the sealed gate until the key is bound), `TowerHud` (the pull, title cards, the
-  floor plaque under the boss bar, banners, the climb, the ends, the exit hold), `TowerWorldFx` (the seal curtain on
-  the stair door, the exit sigil, the moon and the red haze in the sky), `CitadelLordRenderer` (his glowing seams,
+  floor plaque under the boss bar with the twist and the climb's blessings, banners, the climb, the ends, the exit
+  hold), `CitadelChoiceScreen` (the blessing and door cards, keys 1-3 or a click; Escape puts it off until the stair),
+  `TowerWorldFx` (the seal curtain on the stair door, the exit sigil, the commander's mark, the gauntlet's seal and the
+  sanctuary's spring, the moon and the red haze in the sky), `BloodObeliskRenderer` (an obelisk of blocks with a
+  beating heart that spins faster as it cracks), `CitadelLordRenderer` (his glowing seams,
   the glare of his eyes, the blood moon's heat, the light that takes him as he dies), `TowerClientEvents`. While the
   Citadel has the screen (`TowerClient.holdsScreen`: pulled in, a title card, the climb, an end card) the System's
   pop-ups and quest windows wait; they ask every frame instead of sharing `NotificationManager`'s held flag. A run's
   creatures saved with the world when it stopped mid-run are turned away as their chunk loads (`TowerRun.onJoin`).
-- **Commands** (`/system tower ...`, level 2): bind, climb, enter <floor>, lord, endless, rush <tier>,
-  jump arrive|clear|climb|wake|kill|enrage|moon|fall|breather|leave|siege, leave, cancel, checkpoint <floor>, sigil,
-  sigil dry <kills> (stages the pity), info, reset. All numbers are first guesses for the balancing pass.
+- **Commands** (`/system tower ...`, level 2): bind, climb, enter <floor> [kind] [twist], lord, endless,
+  rush <tier>, jump arrive|clear|climb|wake|kill|enrage|moon|fall|breather|leave|siege, pick <door>, bless <blessing>,
+  leave, cancel, checkpoint <floor>, sigil, sigil dry <kills> (stages the pity), info, reset. For operators:
+  `/solo tower floor <kind> [player]` (a climb from their checkpoint on a floor of that kind) and
+  `/solo tower bless <blessing> [player]`. All numbers are first guesses for the balancing pass.
 
 ## World bosses and monarchs
 

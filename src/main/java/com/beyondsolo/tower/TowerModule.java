@@ -2,6 +2,7 @@ package com.beyondsolo.tower;
 
 import com.beyondsolo.BeyondSolo;
 import com.beyondsolo.network.TowerActionPayload;
+import com.beyondsolo.network.TowerChoicePayload;
 import com.beyondsolo.network.TowerPayload;
 import com.beyondsolo.network.TowerSyncPayload;
 import net.minecraft.core.registries.Registries;
@@ -57,6 +58,11 @@ public final class TowerModule {
             () -> EntityType.Builder.<CitadelLordEntity>of(CitadelLordEntity::new, MobCategory.MONSTER)
                     .sized(1.4f, 3.4f).eyeHeight(3.0f).fireImmune().clientTrackingRange(12).build("citadel_lord"));
 
+    /** A blood obelisk: raises a floor's creatures until it is broken. */
+    public static final DeferredHolder<EntityType<?>, EntityType<BloodObeliskEntity>> BLOOD_OBELISK = ENTITY_TYPES.register("blood_obelisk",
+            () -> EntityType.Builder.<BloodObeliskEntity>of(BloodObeliskEntity::new, MobCategory.MISC)
+                    .sized(1.2f, 3.4f).eyeHeight(2.9f).fireImmune().clientTrackingRange(10).build("blood_obelisk"));
+
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("citadel", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.beyondsolo.citadel"))
             .icon(() -> new ItemStack(CITADEL_KEY.get()))
@@ -78,12 +84,15 @@ public final class TowerModule {
 
     private static void attributes(EntityAttributeCreationEvent event) {
         event.put(CITADEL_LORD.get(), CitadelLordEntity.attributes().build());
+        event.put(BLOOD_OBELISK.get(), BloodObeliskEntity.attributes().build());
     }
 
     private static void payloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar("1");
         r.playToClient(TowerPayload.TYPE, TowerPayload.STREAM_CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> com.beyondsolo.client.tower.TowerClient.onRun(p)));
+        r.playToClient(TowerChoicePayload.TYPE, TowerChoicePayload.STREAM_CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> com.beyondsolo.client.tower.TowerClient.onChoice(p)));
         r.playToClient(TowerSyncPayload.TYPE, TowerSyncPayload.STREAM_CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> com.beyondsolo.client.tower.TowerClient.onSync(p)));
         r.playToServer(TowerActionPayload.TYPE, TowerActionPayload.STREAM_CODEC,

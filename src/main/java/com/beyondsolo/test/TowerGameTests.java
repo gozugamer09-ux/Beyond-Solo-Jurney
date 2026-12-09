@@ -10,6 +10,8 @@ import com.beyondsolo.quest.QuestTestAccess;
 import com.beyondsolo.system.PlayerClass;
 import com.beyondsolo.system.PlayerRank;
 import com.beyondsolo.system.SystemAPI;
+import com.beyondsolo.tower.Blessing;
+import com.beyondsolo.tower.BloodObeliskEntity;
 import com.beyondsolo.tower.CitadelHalls;
 import com.beyondsolo.tower.CitadelLordEntity;
 import com.beyondsolo.tower.RushTier;
@@ -136,8 +138,8 @@ public final class TowerGameTests {
         PlayerRank last = PlayerRank.E;
         for (int f = 1; f <= TowerFloors.TOP; f++) {
             TowerFloors.Kind k = TowerFloors.kind(f);
-            TowerFloors.Kind want = f == TowerFloors.TOP ? TowerFloors.Kind.LORD : f % 10 == 0 ? TowerFloors.Kind.KEEPER
-                    : f % 10 == 5 ? TowerFloors.Kind.ELITE : f % 10 == 7 ? TowerFloors.Kind.SIEGE : TowerFloors.Kind.BATTLE;
+            // a gatekeeper every tenth floor and the lord on the last; between them, what the door taken leads to
+            TowerFloors.Kind want = f == TowerFloors.TOP ? TowerFloors.Kind.LORD : f % 10 == 0 ? TowerFloors.Kind.KEEPER : TowerFloors.Kind.BATTLE;
             helper.assertTrue(k == want, "floor " + f + " is a " + want + " floor, not " + k);
             if (k == TowerFloors.Kind.KEEPER) keepers++;
             helper.assertTrue(TowerFloors.rank(f).ordinal() >= last.ordinal(), "the ranks only climb (floor " + f + ")");
@@ -150,9 +152,18 @@ public final class TowerGameTests {
         helper.assertTrue(TowerFloors.keeper(10) == BossKind.ALPHA && TowerFloors.keeper(TowerFloors.TOP) == BossKind.KNIGHT, "the castle's keepers are set");
         helper.assertTrue(!TowerFloors.keeperAscended(50) && TowerFloors.keeperAscended(60), "the upper keepers are ascended");
         helper.assertTrue(TowerFloors.checkpointOf(37) == 30 && TowerFloors.checkpointOf(40) == 40, "checkpoints are the keepers' floors");
-        helper.assertTrue(CitadelHalls.shapeFor(1) == CitadelHalls.Shape.NAVE && CitadelHalls.shapeFor(30) == CitadelHalls.Shape.ROTUNDA
-                && CitadelHalls.shapeFor(TowerFloors.TOP) == CitadelHalls.Shape.THRONE, "a nave, a round keeper's hall, the throne hall");
-        helper.assertTrue(TowerFloors.xp(10) > TowerFloors.xp(9) && TowerFloors.xp(TowerFloors.TOP) > TowerFloors.xp(90), "keepers and the lord pay more");
+        helper.assertTrue(CitadelHalls.shapeFor(TowerFloors.Kind.BATTLE) == CitadelHalls.Shape.NAVE && CitadelHalls.shapeFor(TowerFloors.Kind.HUNT) == CitadelHalls.Shape.NAVE
+                && CitadelHalls.shapeFor(TowerFloors.Kind.KEEPER) == CitadelHalls.Shape.ROTUNDA && CitadelHalls.shapeFor(TowerFloors.Kind.LORD) == CitadelHalls.Shape.THRONE
+                && CitadelHalls.shapeFor(TowerFloors.Kind.TREASURY) == CitadelHalls.Shape.VAULT && CitadelHalls.shapeFor(TowerFloors.Kind.SANCTUM) == CitadelHalls.Shape.SANCTUM,
+                "a nave for a fight, a round keeper's hall, the throne hall, a vault, a sanctuary");
+        TowerFloors.Twist none = TowerFloors.Twist.NONE;
+        helper.assertTrue(TowerFloors.xp(10, TowerFloors.Kind.KEEPER, 1, none) > TowerFloors.xp(9, TowerFloors.Kind.BATTLE, 1, none)
+                && TowerFloors.xp(TowerFloors.TOP, TowerFloors.Kind.LORD, 1, none) > TowerFloors.xp(90, TowerFloors.Kind.KEEPER, 1, none), "keepers and the lord pay more");
+        helper.assertTrue(TowerFloors.xp(25, TowerFloors.Kind.BATTLE, 2, none) > TowerFloors.xp(25, TowerFloors.Kind.BATTLE, 1, none)
+                && TowerFloors.gold(25, TowerFloors.Kind.HUNT, 1, TowerFloors.Twist.FRENZY) > TowerFloors.gold(25, TowerFloors.Kind.HUNT, 1, none),
+                "a longer stair and a twist pay more");
+        helper.assertTrue(TowerFloors.xp(25, TowerFloors.Kind.SANCTUM, 1, none) == 0 && TowerFloors.gold(25, TowerFloors.Kind.TREASURY, 1, none) == 0,
+                "a rest pays with its blessing or its cache");
 
         // the spire: endless, every floor a little stronger, the wings round again, a keeper every ten
         helper.assertTrue(TowerFloors.SPIRE == TowerFloors.TOP + 1 && TowerFloors.endless(TowerFloors.SPIRE), "the spire starts above the throne");
@@ -178,7 +189,35 @@ public final class TowerGameTests {
         List<String> keys = new ArrayList<>();
         for (int f = 10; f < TowerFloors.TOP; f += 10) keys.add("tower.beyondsolo.keeper." + f);
         for (TowerFloors.Wing w : TowerFloors.Wing.values()) keys.add("tower.beyondsolo.wing." + w.id());
-        for (TowerFloors.Kind k : TowerFloors.Kind.values()) keys.add("tower.beyondsolo.kind." + k.id());
+        for (TowerFloors.Kind k : TowerFloors.Kind.values()) {
+            keys.add("tower.beyondsolo.kind." + k.id());
+            keys.add("tower.beyondsolo.kind." + k.id() + ".name");
+            if (!k.boss() && k != TowerFloors.Kind.BATTLE && k != TowerFloors.Kind.ELITE && k != TowerFloors.Kind.SIEGE) {
+                keys.add("tower.beyondsolo.goal." + k.id());
+                keys.add("tower.beyondsolo.goal." + k.id() + ".sub");
+            }
+        }
+        for (TowerFloors.Twist t : TowerFloors.Twist.values()) {
+            if (t == TowerFloors.Twist.NONE) continue;
+            keys.add("tower.beyondsolo.twist." + t.id());
+            keys.add("tower.beyondsolo.twist." + t.id() + ".desc");
+        }
+        for (TowerFloors.Reward w : TowerFloors.Reward.values()) keys.add("tower.beyondsolo.reward." + w.id());
+        for (Blessing b : Blessing.values()) {
+            keys.add("tower.beyondsolo.blessing." + b.id());
+            keys.add("tower.beyondsolo.blessing." + b.id() + ".desc");
+        }
+        for (String ev : List.of("rally", "mimic", "second_wind")) {
+            keys.add("tower.beyondsolo.ev." + ev);
+            keys.add("tower.beyondsolo.ev." + ev + ".sub");
+        }
+        keys.addAll(List.of("tower.beyondsolo.ev.obelisk", "tower.beyondsolo.commander", "tower.beyondsolo.mimic", "entity.beyondsolo.blood_obelisk",
+                "tower.beyondsolo.reward.keeper", "tower.beyondsolo.reward.keeper_spire", "tower.beyondsolo.reward.lord",
+                "tower.beyondsolo.choice.blessings", "tower.beyondsolo.choice.blessings.sub", "tower.beyondsolo.choice.doors", "tower.beyondsolo.choice.doors.sub",
+                "tower.beyondsolo.choice.take", "tower.beyondsolo.choice.go", "tower.beyondsolo.choice.later", "tower.beyondsolo.choice.new",
+                "tower.beyondsolo.choice.rank", "tower.beyondsolo.choice.climb", "tower.beyondsolo.choice.climb.one", "tower.beyondsolo.choice.twist_pay",
+                "tower.beyondsolo.hud.obelisks", "tower.beyondsolo.hud.reach", "tower.beyondsolo.hud.open_one", "tower.beyondsolo.hud.restored",
+                "tower.beyondsolo.hud.claimed", "tower.beyondsolo.hud.cleared.choose", "tower.beyondsolo.hud.cleared.blessing"));
         keys.addAll(List.of("tower.beyondsolo.lord.name", "tower.beyondsolo.lord.title", "tower.beyondsolo.keeper.title", "tower.beyondsolo.spire",
                 "tower.beyondsolo.rush.sovereign", "tower.beyondsolo.rush.tier", TowerRun.CONQUEROR_TITLE, TowerRun.SOVEREIGN_TITLE));
         for (String r : List.of("asleep", "no_key", "inside", "busy", "not_conquered", "sigil", "rank", "closed")) keys.add(REFUSE + r);
@@ -303,7 +342,10 @@ public final class TowerGameTests {
 
     // ================================================================ runs
 
-    /** The pull, the first hall and its creatures (the System's own), the seal off the stair, up to the next hall, and out by the exit sigil. */
+    /**
+     * The pull, the first hall and its creatures (the System's own), the seal off the stair, a pick of blessings and the
+     * doors on, up the door taken to the floor it leads to, and out by the exit sigil.
+     */
     @GameTest(template = ARENA, timeoutTicks = 700)
     public static void climbAndLeave(GameTestHelper helper) {
         ServerPlayer p = player(helper, PlayerRank.D, "climber");
@@ -317,6 +359,9 @@ public final class TowerGameTests {
         ServerLevel level = TowerRun.citadel(p.server);
         int[] stage = {0};
         int[] waited = {0};
+        int[] landing = {0};
+        TowerFloors.Kind[] behind = {null};
+        Blessing[] taken = {null};
         each(helper, p, held, () -> {
             TowerRun.Phase phase = TowerRun.phase(p);
             CitadelHalls.Layout hall = TowerRun.hall(p);
@@ -343,6 +388,18 @@ public final class TowerGameTests {
                         helper.assertTrue(TowerRun.foes(p).isEmpty(), "what was left of them is gone");
                         helper.assertTrue(!CitadelHalls.doorSealed(level, hall), "the seal is off the stair");
                         helper.assertTrue(d.highest == 1 && d.floorsCleared == 1 && d.checkpoint == 0, "floor 1 counted, no checkpoint");
+                        // the System's choice: a blessing first, then the way on
+                        List<Blessing> offer = TowerRun.offer(p);
+                        helper.assertTrue(offer.size() == 3 && Set.copyOf(offer).size() == 3, "the first floor won brings a pick of three blessings");
+                        List<TowerFloors.Door> doors = TowerRun.doors(p);
+                        helper.assertTrue(doors.size() == TowerFloors.MAX_DOORS, "three doors on: " + doors.size());
+                        taken[0] = offer.get(1);
+                        helper.assertTrue(TowerRun.pick(p, 1) && TowerRun.blessing(p, taken[0]) == 1 && TowerRun.offer(p).isEmpty(), "a blessing taken");
+                        TowerFloors.Door door = doors.get(doors.size() - 1);
+                        helper.assertTrue(TowerRun.pick(p, doors.size() - 1), "a door taken");
+                        helper.assertTrue(!TowerRun.pick(p, 0), "the way on is chosen once");
+                        landing[0] = door.landing(1);
+                        behind[0] = door.kind();
                         helper.assertTrue(TowerRun.jump(p, "climb"), "up the stair");
                         stage[0] = 2;
                     } else if (++waited[0] > 300) {
@@ -350,12 +407,14 @@ public final class TowerGameTests {
                     }
                 }
                 case 2 -> {
-                    if (phase == TowerRun.Phase.ARRIVING && TowerRun.floor(p) == 2) {
+                    if (phase == TowerRun.Phase.ARRIVING && TowerRun.floor(p) == landing[0]) {
                         helper.assertTrue(hall != null && hall.origin().getZ() == CitadelHalls.origin(0, 1).getZ(), "the next hall stood on the other pad");
+                        helper.assertTrue(hall.shape() == CitadelHalls.shapeFor(behind[0]) && TowerRun.kind(p) == behind[0], "the floor behind the door: " + behind[0]);
                         helper.assertTrue(p.position().distanceTo(hall.start()) < 1.5, "the stair led straight into it");
                         helper.assertTrue(CitadelHalls.doorSealed(level, hall), "its stair sealed again");
-                        helper.assertTrue(TowerRun.jump(p, "clear"), "floor 2 won");
-                        helper.assertTrue(d.highest == 2 && d.floorsCleared == 2, "floor 2 counted");
+                        helper.assertTrue(TowerRun.blessing(p, taken[0]) == 1, "the blessing climbs with them");
+                        helper.assertTrue(TowerRun.jump(p, "clear"), "floor " + landing[0] + " won");
+                        helper.assertTrue(d.highest == landing[0] && d.floorsCleared == 2, "floor " + landing[0] + " counted");
                         Vec3 sigil = Vec3.atBottomCenterOf(hall.exit());
                         p.moveTo(sigil.x, sigil.y, sigil.z);
                         stage[0] = 3;
@@ -513,24 +572,25 @@ public final class TowerGameTests {
         helper.assertTrue(TowerRun.floor(p) == TowerFloors.SPIRE && TowerRun.mode(p) == TowerRun.Mode.ENDLESS && d.spireRuns == 1, "the spire's first floor");
         List<ChunkPos> held = hold(p);
         int[] stage = {0};
+        int[] floors = {0, 0};
         each(helper, p, held, () -> {
             TowerRun.Phase phase = TowerRun.phase(p);
             switch (stage[0]) {
                 case 0 -> {
                     helper.assertTrue(TowerRun.jump(p, "clear"), "floor 101 won");
                     helper.assertTrue(d.spireBest == 101 && d.highest == TowerFloors.TOP, "a spire record (the castle's own stays)");
-                    helper.assertTrue(TowerRun.jump(p, "climb"), "up");
+                    floors[0] = onwards(helper, p, 101);
                     stage[0] = 1;
                 }
                 case 1 -> {
-                    if (phase == TowerRun.Phase.ARRIVING && TowerRun.floor(p) == 102) {
-                        helper.assertTrue(TowerRun.jump(p, "clear") && d.spireBest == 102, "102");
-                        helper.assertTrue(TowerRun.jump(p, "climb"), "up again");
+                    if (phase == TowerRun.Phase.ARRIVING && TowerRun.floor(p) == floors[0]) {
+                        helper.assertTrue(TowerRun.jump(p, "clear") && d.spireBest == floors[0], "floor " + floors[0]);
+                        floors[1] = onwards(helper, p, floors[0]);
                         stage[0] = 2;
                     }
                 }
                 case 2 -> {
-                    if (phase == TowerRun.Phase.ARRIVING && TowerRun.floor(p) == 103) {
+                    if (phase == TowerRun.Phase.ARRIVING && TowerRun.floor(p) == floors[1]) {
                         TowerRun.jump(p, "arrive");
                         stage[0] = 3;
                     }
@@ -549,7 +609,7 @@ public final class TowerGameTests {
                         helper.assertTrue(p.position().distanceTo(home) < 2, "thrown home");
                         helper.assertTrue(p.hasEffect(MobEffects.WEAKNESS), "weakened");
                         helper.assertTrue(d.falls == 1 && !d.inside(), "a fall counted");
-                        helper.assertTrue(d.spireBest == 102 && TowerAPI.spireBest(p) == 102, "the record kept");
+                        helper.assertTrue(d.spireBest == floors[0] && TowerAPI.spireBest(p) == floors[0], "the record kept");
                         end(p, held);
                         helper.succeed();
                     }
@@ -557,6 +617,24 @@ public final class TowerGameTests {
                 default -> {}
             }
         });
+    }
+
+    /**
+     * Up from a floor just won: any blessing on offer but Second Wind (a fall in the test must stay a fall), and the first
+     * door to a floor that is fought (not a rest: it would be won as it begins). Returns the floor it leads to.
+     */
+    private static int onwards(GameTestHelper helper, ServerPlayer p, int from) {
+        List<Blessing> offer = TowerRun.offer(p);
+        if (!offer.isEmpty()) {
+            int i = offer.get(0) == Blessing.SECOND_WIND ? 1 : 0;
+            helper.assertTrue(TowerRun.pick(p, i) && TowerRun.offer(p).isEmpty(), "a blessing taken on floor " + from);
+        }
+        List<TowerFloors.Door> doors = TowerRun.doors(p);
+        int pick = -1;
+        for (int i = 0; i < doors.size() && pick < 0; i++) if (!doors.get(i).kind().rest()) pick = i;
+        helper.assertTrue(pick >= 0 && TowerRun.pick(p, pick), "a door to a fight from floor " + from + ": " + doors);
+        helper.assertTrue(TowerRun.jump(p, "climb"), "up from floor " + from);
+        return doors.get(pick).landing(from);
     }
 
     /** The boss rush: the whole roster one after another in the colosseum at the tier's rank, a breather between, the clock kept. */
@@ -616,6 +694,347 @@ public final class TowerGameTests {
                     }
                 }
                 default -> {}
+            }
+        });
+    }
+
+    // ================================================================ the way on: doors, blessings, the new floors
+
+    /**
+     * The doors the System offers: up to three, each a different floor (one rest at most, none after a rest, the floor
+     * just won not again unless it was waves), never past the next gatekeeper (one door straight to it when it is in
+     * reach, the only one when it is next), twists only on fights, a blessing behind one of them. And a pick of
+     * blessings never holds one already taken as often as it goes.
+     */
+    @GameTest(template = ARENA)
+    public static void doorsFollowTheRules(GameTestHelper helper) {
+        RandomSource r = RandomSource.create(7);
+        for (int f : new int[]{9, 19, 59, 99, 109}) {
+            List<TowerFloors.Door> one = TowerFloors.doors(f, TowerFloors.Kind.BATTLE, r);
+            helper.assertTrue(one.size() == 1 && one.get(0).kind().boss() && one.get(0).landing(f) == TowerFloors.nextKeeper(f),
+                    "floor " + f + ": one door, straight to the gatekeeper: " + one);
+        }
+        helper.assertTrue(TowerFloors.doors(99, TowerFloors.Kind.BATTLE, r).get(0).kind() == TowerFloors.Kind.LORD, "the last door before the throne is the lord's");
+        for (int run = 0; run < 600; run++) {
+            int f = 1 + r.nextInt(140);
+            TowerFloors.Kind last = TowerFloors.Kind.byIndex(r.nextInt(TowerFloors.Kind.values().length));
+            List<TowerFloors.Door> doors = TowerFloors.doors(f, last, r);
+            int keeper = TowerFloors.nextKeeper(f);
+            String at = "floor " + f + " after " + last + ": " + doors;
+            helper.assertTrue(!doors.isEmpty() && doors.size() <= TowerFloors.MAX_DOORS, "one to three doors, " + at);
+            if (keeper - f > TowerFloors.MAX_CLIMB) helper.assertTrue(doors.size() == TowerFloors.MAX_DOORS, "three doors far from a keeper, " + at);
+            Set<TowerFloors.Kind> kinds = EnumSet.noneOf(TowerFloors.Kind.class);
+            int rests = 0;
+            boolean fight = false, blessing = false;
+            for (int i = 0; i < doors.size(); i++) {
+                TowerFloors.Door d = doors.get(i);
+                helper.assertTrue(kinds.add(d.kind()), "every door a different floor, " + at);
+                helper.assertTrue(d.climb() >= 1 && d.climb() <= TowerFloors.MAX_CLIMB && d.landing(f) <= keeper, "never past the keeper, " + at);
+                helper.assertTrue(d.kind().boss() == (d.landing(f) == keeper), "only the keeper's door lands on its floor, " + at);
+                helper.assertTrue(!d.kind().boss() || i == doors.size() - 1, "the keeper's door last, " + at);
+                helper.assertTrue(d.twist() == TowerFloors.Twist.NONE || d.kind().fight(), "twists only on fights, " + at);
+                helper.assertTrue(d.kind() != last || last == TowerFloors.Kind.BATTLE || d.kind().boss(), "not the same floor again, " + at);
+                if (d.kind() == TowerFloors.Kind.TREASURY) helper.assertTrue(d.reward() == TowerFloors.Reward.CACHE, "the treasury is a cache, " + at);
+                if (d.kind() == TowerFloors.Kind.SANCTUM) helper.assertTrue(d.reward() == TowerFloors.Reward.BLESSING, "the sanctuary a blessing, " + at);
+                if (i > 0 && !d.kind().boss()) helper.assertTrue(doors.get(i - 1).climb() <= d.climb(), "the short stairs first, " + at);
+                if (d.kind().rest()) rests++;
+                fight |= d.kind().fight() || d.kind() == TowerFloors.Kind.GAUNTLET;
+                blessing |= d.reward() == TowerFloors.Reward.BLESSING;
+            }
+            helper.assertTrue(rests <= (last.rest() ? 0 : 1), "one rest at most, none after a rest, " + at);
+            helper.assertTrue(!fight || blessing, "a blessing behind one door, " + at);
+        }
+
+        // the pick of blessings
+        int[] ranks = new int[Blessing.values().length];
+        List<Blessing> offer = Blessing.offer(ranks, r);
+        helper.assertTrue(offer.size() == 3 && Set.copyOf(offer).size() == 3, "three different blessings");
+        for (Blessing b : Blessing.values()) if (b != Blessing.MIGHT && b != Blessing.KEEN) ranks[b.ordinal()] = b.max;
+        offer = Blessing.offer(ranks, r);
+        helper.assertTrue(offer.size() == 2 && offer.contains(Blessing.MIGHT) && offer.contains(Blessing.KEEN), "only the ones not taken to the full: " + offer);
+        ranks[Blessing.MIGHT.ordinal()] = 2;
+        int packed = Blessing.pack(ranks);
+        for (Blessing b : Blessing.values()) helper.assertTrue(Blessing.rank(packed, b) == ranks[b.ordinal()], b + " packs for the HUD");
+        helper.succeed();
+    }
+
+    /**
+     * A floor of one kind, begun by hand (its halls held loaded) and played through stages; the run ends with the test.
+     * {@code stages} gets the stage it is at (from 0, the hall up and the floor begun) and returns the next stage, or -1
+     * once it has succeeded.
+     */
+    private static void floorOf(GameTestHelper helper, ServerPlayer p, int floor, TowerFloors.Kind kind, TowerFloors.Twist twist,
+                                java.util.function.IntUnaryOperator stages) {
+        keyed(p);
+        helper.assertTrue(TowerRun.begin(p, TowerRun.Mode.CASTLE, floor, null, kind, twist), "goes in to a " + kind + " floor");
+        List<ChunkPos> held = hold(p);
+        TowerRun.jump(p, "arrive");
+        int[] stage = {0};
+        int[] waited = {0};
+        each(helper, p, held, () -> {
+            if (stage[0] < 0) return;
+            if (stage[0] == 0 && TowerRun.phase(p) != TowerRun.Phase.FIGHT && TowerRun.phase(p) != TowerRun.Phase.CLEARED) {
+                if (++waited[0] > 200) helper.fail("the " + kind + " floor never began (phase " + TowerRun.phase(p) + ")");
+                return;
+            }
+            stage[0] = stages.applyAsInt(stage[0]);
+            if (stage[0] < 0) {
+                end(p, held);
+                helper.succeed();
+            }
+        });
+    }
+
+    /** The commander: marked, twice a champion's health (and the twist's), its army breaks when it falls. */
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void huntTheCommander(GameTestHelper helper) {
+        ServerPlayer p = player(helper, PlayerRank.C, "commander_hunter");
+        int[] waited = {0};
+        floorOf(helper, p, 25, TowerFloors.Kind.HUNT, TowerFloors.Twist.IRONHIDE, stage -> {
+            switch (stage) {
+                case 0 -> {
+                    LivingEntity c = TowerRun.marked(p);
+                    if (c == null) {
+                        if (++waited[0] > 160) helper.fail("no commander rose");
+                        return 0;
+                    }
+                    helper.assertTrue(TowerRun.kind(p) == TowerFloors.Kind.HUNT && TowerRun.twist(p) == TowerFloors.Twist.IRONHIDE, "a hunt, ironhide");
+                    helper.assertTrue(c.getTags().contains(TowerRun.FOE_TAG) && c.hasGlowingTag(), "the run's, and marked");
+                    var health = c.getAttribute(Attributes.MAX_HEALTH);
+                    helper.assertTrue(health.getModifier(BeyondSolo.id("tower_leader_health")) != null
+                            && health.getModifier(BeyondSolo.id("tower_twist_health")) != null, "a commander's health, and the twist's");
+                    c.kill();
+                    return 1;
+                }
+                case 1 -> {
+                    if (TowerRun.phase(p) != TowerRun.Phase.CLEARED) {
+                        LivingEntity c = TowerRun.marked(p);
+                        if (c != null && c.isAlive()) c.kill();
+                        if (++waited[0] > 300) helper.fail("the commander's fall didn't win the floor");
+                        return 1;
+                    }
+                    helper.assertTrue(TowerRun.foes(p).isEmpty(), "its army broke with it");
+                    helper.assertTrue(!TowerRun.doors(p).isEmpty(), "the doors on");
+                    return -1;
+                }
+                default -> {
+                    return -1;
+                }
+            }
+        });
+    }
+
+    /** Blood obelisks: three below floor 50; only the hunter's side harms one, a blow at a time; all broken, the floor is won. */
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void obelisksMustBreak(GameTestHelper helper) {
+        ServerPlayer p = player(helper, PlayerRank.C, "obelisk_breaker");
+        int[] waited = {0};
+        floorOf(helper, p, 25, TowerFloors.Kind.OBELISKS, TowerFloors.Twist.NONE, stage -> {
+            ServerLevel level = TowerRun.citadel(p.server);
+            switch (stage) {
+                case 0 -> {
+                    List<BloodObeliskEntity> obs = TowerRun.obelisks(p);
+                    helper.assertTrue(obs.size() == TowerFloors.obelisks(25) && obs.size() == 3, "three obelisks: " + obs.size());
+                    BloodObeliskEntity ob = obs.get(0);
+                    helper.assertTrue(ob.needed() == TowerFloors.obeliskBlows(25) && ob.blows() == 0, "whole, " + ob.needed() + " blows to break");
+                    helper.assertTrue(!ob.hurt(level.damageSources().generic(), 500f) && ob.blows() == 0, "nothing but the hunter's side harms it");
+                    helper.assertTrue(ob.hurt(p.damageSources().playerAttack(p), 1f) && ob.blows() == 1, "a hunter's blow counts");
+                    helper.assertTrue(!ob.hurt(p.damageSources().playerAttack(p), 1f) && ob.blows() == 1, "a sweep in the same moment is the same blow");
+                    // a command's kill breaks them
+                    for (BloodObeliskEntity o : obs) o.hurt(level.damageSources().genericKill(), 1f);
+                    return 1;
+                }
+                case 1 -> {
+                    if (TowerRun.phase(p) != TowerRun.Phase.CLEARED) {
+                        if (++waited[0] > 100) helper.fail("the obelisks broke but the floor wasn't won");
+                        return 1;
+                    }
+                    helper.assertTrue(TowerRun.obelisks(p).isEmpty() && TowerRun.foes(p).isEmpty(), "what they raised fell with them");
+                    return -1;
+                }
+                default -> {
+                    return -1;
+                }
+            }
+        });
+    }
+
+    /** The trap gauntlet: no creatures, a seal before the stair door; reaching it wins the floor. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void gauntletToTheSeal(GameTestHelper helper) {
+        ServerPlayer p = player(helper, PlayerRank.C, "gauntlet_runner");
+        int[] waited = {0};
+        floorOf(helper, p, 25, TowerFloors.Kind.GAUNTLET, TowerFloors.Twist.NONE, stage -> {
+            switch (stage) {
+                case 0 -> {
+                    Vec3 seal = TowerRun.goal(p);
+                    CitadelHalls.Layout hall = TowerRun.hall(p);
+                    helper.assertTrue(seal != null && hall.bounds().contains(seal.add(0, 0.5, 0)), "a seal in the hall");
+                    helper.assertTrue(seal.distanceTo(hall.start()) > 20, "at the far end of it, by the stair door");
+                    // the traps start rolling a moment in; the seal is reached
+                    if (++waited[0] < 30) return 0;
+                    helper.assertTrue(TowerRun.phase(p) == TowerRun.Phase.FIGHT && TowerRun.foes(p).isEmpty(), "no creatures, still to be crossed");
+                    p.moveTo(seal.x, seal.y, seal.z);
+                    return 1;
+                }
+                case 1 -> {
+                    if (TowerRun.phase(p) != TowerRun.Phase.CLEARED) {
+                        if (++waited[0] > 100) helper.fail("standing on the seal didn't win the floor");
+                        return 1;
+                    }
+                    return -1;
+                }
+                default -> {
+                    return -1;
+                }
+            }
+        });
+    }
+
+    /** The treasury: three sealed caches in a vault; one opened, the others close, and the floor is won. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void treasuryKeepsOneCache(GameTestHelper helper) {
+        ServerPlayer p = player(helper, PlayerRank.C, "treasure_picker");
+        int[] waited = {0};
+        BlockPos[] kept = {null};
+        floorOf(helper, p, 25, TowerFloors.Kind.TREASURY, TowerFloors.Twist.NONE, stage -> {
+            ServerLevel level = TowerRun.citadel(p.server);
+            switch (stage) {
+                case 0 -> {
+                    List<BlockPos> chests = TowerRun.chests(p);
+                    helper.assertTrue(TowerRun.hall(p).shape() == CitadelHalls.Shape.VAULT, "a vault");
+                    helper.assertTrue(chests.size() == 3 && chests.stream().allMatch(c -> level.getBlockEntity(c) instanceof RewardCacheBlockEntity),
+                            "three caches on their pedestals");
+                    TowerTestAccess.forceMimic(p, -1);
+                    kept[0] = chests.get(1);
+                    ((RewardCacheBlockEntity) level.getBlockEntity(kept[0])).open(p);
+                    return 1;
+                }
+                case 1 -> {
+                    if (TowerRun.phase(p) != TowerRun.Phase.CLEARED) {
+                        if (++waited[0] > 60) helper.fail("an open cache didn't win the floor");
+                        return 1;
+                    }
+                    helper.assertTrue(TowerRun.chests(p).equals(List.of(kept[0])), "the one opened is kept");
+                    helper.assertTrue(level.getBlockEntity(kept[0]) instanceof RewardCacheBlockEntity c && c.isOpen(), "and stays open to empty");
+                    for (BlockPos at : CitadelHalls.pedestals(TowerRun.hall(p))) {
+                        if (!at.equals(kept[0])) helper.assertTrue(!(level.getBlockEntity(at) instanceof RewardCacheBlockEntity), "the others closed");
+                    }
+                    return -1;
+                }
+                default -> {
+                    return -1;
+                }
+            }
+        });
+    }
+
+    /** A treasury's mimic: the cache bares its teeth as it is opened, the others close; slain, it leaves a richer cache. */
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void treasuryMimicBites(GameTestHelper helper) {
+        ServerPlayer p = player(helper, PlayerRank.C, "mimic_finder");
+        int[] waited = {0};
+        floorOf(helper, p, 25, TowerFloors.Kind.TREASURY, TowerFloors.Twist.NONE, stage -> {
+            ServerLevel level = TowerRun.citadel(p.server);
+            switch (stage) {
+                case 0 -> {
+                    TowerTestAccess.forceMimic(p, 0);
+                    BlockPos at = TowerRun.chests(p).get(0);
+                    var click = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(p, InteractionHand.MAIN_HAND, at,
+                            new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(at), net.minecraft.core.Direction.UP, at, false));
+                    helper.assertTrue(NeoForge.EVENT_BUS.post(click).isCanceled(), "the mimic's cache never opens");
+                    helper.assertTrue(TowerRun.chests(p).isEmpty(), "the caches are gone");
+                    for (BlockPos c : CitadelHalls.pedestals(TowerRun.hall(p))) {
+                        helper.assertTrue(!(level.getBlockEntity(c) instanceof RewardCacheBlockEntity), "every one of them");
+                    }
+                    LivingEntity mimic = TowerRun.marked(p);
+                    helper.assertTrue(mimic != null && mimic.isAlive() && mimic.getTags().contains(TowerRun.FOE_TAG), "the mimic stands in its place");
+                    mimic.kill();
+                    return 1;
+                }
+                case 1 -> {
+                    if (TowerRun.phase(p) != TowerRun.Phase.CLEARED) {
+                        LivingEntity m = TowerRun.marked(p);
+                        if (m != null && m.isAlive()) m.kill();
+                        if (++waited[0] > 300) helper.fail("the mimic's fall didn't win the floor");
+                        return 1;
+                    }
+                    BlockPos spot = BlockPos.containing(TowerRun.hall(p).bossSpot()).offset(0, 0, 2);
+                    boolean cache = false;
+                    for (int i = 0; i < 4; i++) cache |= level.getBlockEntity(spot.above(i)) instanceof RewardCacheBlockEntity;
+                    helper.assertTrue(cache, "what it hoarded, in a cache of its own");
+                    return -1;
+                }
+                default -> {
+                    return -1;
+                }
+            }
+        });
+    }
+
+    /** The sanctuary: health back in full the moment it begins, the floor theirs, and a pick of blessings. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void sanctuaryRestores(GameTestHelper helper) {
+        ServerPlayer p = player(helper, PlayerRank.C, "weary_hunter");
+        p.setHealth(p.getMaxHealth() * 0.3f);
+        floorOf(helper, p, 25, TowerFloors.Kind.SANCTUM, TowerFloors.Twist.NONE, stage -> {
+            if (TowerRun.phase(p) != TowerRun.Phase.CLEARED) return 0;
+            helper.assertTrue(TowerRun.hall(p).shape() == CitadelHalls.Shape.SANCTUM, "a sanctuary's hall");
+            helper.assertTrue(p.getHealth() >= p.getMaxHealth() - 0.01f, "health back in full: " + p.getHealth() + "/" + p.getMaxHealth());
+            helper.assertTrue(TowerRun.offer(p).size() == 3, "a pick of blessings");
+            return -1;
+        });
+    }
+
+    /**
+     * Blessings change the hunter while the climb lasts (speed, critical chance, max health as their own modifiers) and
+     * go with it; Second Wind refuses one fall, never two.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void blessingsLastTheClimb(GameTestHelper helper) {
+        ServerPlayer p = player(helper, PlayerRank.C, "blessed_hunter");
+        var speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
+        var crit = p.getAttribute(dev.shadowsoffire.apothic_attributes.api.ALObjects.Attributes.CRIT_CHANCE);
+        var health = p.getAttribute(Attributes.MAX_HEALTH);
+        net.minecraft.resources.ResourceLocation fleet = BeyondSolo.id("tower_blessing_speed");
+        net.minecraft.resources.ResourceLocation keen = BeyondSolo.id("tower_blessing_crit");
+        net.minecraft.resources.ResourceLocation vigor = BeyondSolo.id("tower_blessing_health");
+        int[] waited = {0};
+        floorOf(helper, p, 25, TowerFloors.Kind.BATTLE, TowerFloors.Twist.NONE, stage -> {
+            switch (stage) {
+                case 0 -> {
+                    helper.assertTrue(TowerRun.bless(p, Blessing.FLEET) && TowerRun.bless(p, Blessing.FLEET) && TowerRun.bless(p, Blessing.KEEN)
+                            && TowerRun.bless(p, Blessing.VIGOR), "blessed");
+                    helper.assertTrue(Math.abs(speed.getModifier(fleet).amount() - 2 * Blessing.FLEET.step / 100.0) < 1e-6, "Fleet twice: faster twice over");
+                    helper.assertTrue(Math.abs(crit.getModifier(keen).amount() - Blessing.KEEN.step / 100.0) < 1e-6, "Keen: a better critical chance");
+                    helper.assertTrue(Math.abs(health.getModifier(vigor).amount() - Blessing.VIGOR.step / 100.0) < 1e-6, "Vigor: more max health");
+                    helper.assertTrue(TowerRun.bless(p, Blessing.SECOND_WIND) && !TowerRun.bless(p, Blessing.SECOND_WIND), "Second Wind is taken once");
+                    LivingDeathEvent death = NeoForge.EVENT_BUS.post(new LivingDeathEvent(p, p.damageSources().genericKill()));
+                    helper.assertTrue(death.isCanceled() && TowerRun.phase(p) == TowerRun.Phase.FIGHT, "Second Wind keeps them in the climb");
+                    return 1;
+                }
+                case 1 -> {
+                    if (p.getHealth() < p.getMaxHealth() * TowerRun.SECOND_WIND_HEAL - 0.01f) {
+                        if (++waited[0] > 20) helper.fail("Second Wind didn't stand them up: " + p.getHealth());
+                        return 1;
+                    }
+                    LivingDeathEvent again = NeoForge.EVENT_BUS.post(new LivingDeathEvent(p, p.damageSources().genericKill()));
+                    helper.assertTrue(again.isCanceled() && TowerRun.phase(p) == TowerRun.Phase.FALLEN, "but only once: the next is a fall");
+                    return 2;
+                }
+                case 2 -> {
+                    if (TowerRun.phase(p) != null) {
+                        if (++waited[0] > 300) helper.fail("the fall never sent them home");
+                        return 2;
+                    }
+                    helper.assertTrue(speed.getModifier(fleet) == null && crit.getModifier(keen) == null && health.getModifier(vigor) == null,
+                            "the blessings end with the climb");
+                    helper.assertTrue(p.getHealth() <= p.getMaxHealth(), "no health left over the top");
+                    return -1;
+                }
+                default -> {
+                    return -1;
+                }
             }
         });
     }
