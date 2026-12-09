@@ -189,6 +189,9 @@ public final class EnemyGameTests {
             BlockPos at = helper.absolutePos(new BlockPos(spots[i][0], 2, spots[i][1]));
             boss.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
             boss.configure(kind.minRank, kind, false);
+            // at its own size: a giant's roll could outlast the killing blow below
+            Enemies.applySize(boss, 1f);
+            boss.setHealth(boss.getMaxHealth());
             level.addFreshEntity(boss);
             boss.wake();
             bosses.add(boss);

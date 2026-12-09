@@ -955,7 +955,10 @@ public final class TowerRun {
         s.mimic = r.nextFloat() < MIMIC_CHANCE ? r.nextInt(3) : -1;
         for (BlockPos at : CitadelHalls.pedestals(s.hall)) {
             s.level.setBlock(at, ModBlocks.REWARD_CACHE.get().defaultBlockState().setValue(RewardCacheBlock.FACING, Direction.SOUTH), 3);
-            if (s.level.getBlockEntity(at) instanceof RewardCacheBlockEntity cache) cache.setup(rank, null, false, -1);
+            if (s.level.getBlockEntity(at) instanceof RewardCacheBlockEntity cache) {
+                cache.setup(rank, null, false, -1);
+                cache.entitle(List.of(s.player));
+            }
             s.chests.add(at.immutable());
             s.level.sendParticles(ParticleTypes.END_ROD, at.getX() + 0.5, at.getY() + 0.6, at.getZ() + 0.5, 12, 0.4, 0.3, 0.4, 0.02);
         }
