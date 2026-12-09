@@ -96,8 +96,8 @@ import java.util.UUID;
  * until they have all fallen. The boss is grown for the number of raiders and fights in phases: at 70% a barrier only
  * its pylons' breaking can bring down (it reels when it falls), at 50% it rages (as any boss does, with more help),
  * and from 25% it calls down cataclysms that only the light it leaves on the floor shelters from. It minds whoever
- * hurts it most, and a vanguard's blows count three times. The clear pays two and a half times a gate's, a reward cache
- * for each raider, guild XP, levels for the hunters who came, and titles; a raid in which every raider fell or left is
+ * hurts it most, and a vanguard's blows count three times. The clear pays two and a half times a gate's, a share of the
+ * boss's cache for each raider, guild XP, levels for the hunters who came, and titles; a raid in which every raider fell or left is
  * failed, its gate shuts and its hunters limp home.</p>
  */
 @EventBusSubscriber(modid = BeyondSolo.MOD_ID)
@@ -1266,7 +1266,7 @@ public final class Raids {
 
     // ------------------------------------------------------------------ the end
 
-    /** The raid boss fell: the raid is cleared. More caches, guild XP, hunters' levels, titles and the results. */
+    /** The raid boss fell: the raid is cleared. Guild XP, hunters' levels, titles and the results (the cache is GateService's). */
     public static void bossDefeated(ServerLevel level, GateInstance g, GateBossEntity boss, List<ServerPlayer> players) {
         RaidState s = state(g);
         if (s == null || s.phase == RaidState.Phase.CLEARED) return;
@@ -1286,20 +1286,7 @@ public final class Raids {
         for (ServerPlayer p : raiders) QuestEngine.progress(p, LIEUTENANT_KEY, Short.MAX_VALUE);
         for (ServerPlayer p : raiders) com.beyondsolo.quest.mission.Missions.did(p, com.beyondsolo.quest.mission.Missions.Deed.RAID);
 
-        // a cache for each raider (the boss's own is the first), around the middle of its room, as the gate's own
-        BlockPos center = g.bossRoomCenter();
-        Vec3 toDoor = GateService.doorward(g, Vec3.atBottomCenterOf(center));
-        Direction facing = Direction.getNearest(toDoor.x, 0, toDoor.z);
-        int caches = Math.min(RaidConfig.CACHES.get(), Math.max(1, raiders.size())) - 1;
-        ServerScheduler.schedule(GateBossEntity.DEATH_TICKS - 4, () -> {
-            for (int i = 0; i < caches; i++) {
-                int side = i % 2 == 0 ? 1 : -1;
-                int step = 3 + 2 * (i / 2);
-                BlockPos p = floor(level, center.relative(facing, 3).relative(side > 0 ? facing.getClockWise() : facing.getCounterClockWise(), step));
-                level.setBlock(p, ModBlocks.REWARD_CACHE.get().defaultBlockState().setValue(RewardCacheBlock.FACING, facing), 3);
-                if (level.getBlockEntity(p) instanceof RewardCacheBlockEntity cache) cache.setup(g.rank(), g.bossKind(), g.bossAscended(), level.getGameTime());
-            }
-        });
+        // the boss's cache (GateService) holds a share for each raider inside when it fell: no cache of their own now
 
         // the guilds who were there grow; their hunters learn from it
         Map<UUID, List<UUID>> byGuild = new LinkedHashMap<>();
@@ -1350,7 +1337,7 @@ public final class Raids {
         results.putString("mvp", mvp == null ? "" : mvp.getGameProfile().getName());
         results.putFloat("scale", rewardBonus(g));
         results.putLong("guildXp", com.beyondsolo.guild.GuildPerks.raidXp(g.rank()));
-        results.putInt("caches", caches + 1);
+        results.putInt("caches", Math.max(1, raiders.size()));
         ListTag list = new ListTag();
         list.addAll(lines);
         results.put("lines", list);
@@ -1762,13 +1749,16 @@ public final class Raids {
                 banner(p, Component.translatable(KEY + "banner.lieutenant"), Component.translatable(KEY + "banner.lieutenant.sub", s.lieutenants.size()), GOLD, "skull");
             }
         }
-        // its cache comes down once it has gone
+        // its cache comes down once it has gone, with a share for each hunter inside when it fell
         BlockPos at = lt.blockPosition();
         BossKind kind = lt.kind();
         ServerScheduler.schedule(GateBossEntity.DEATH_TICKS - 4, () -> {
             BlockPos p = floor(level, at);
             level.setBlock(p, ModBlocks.REWARD_CACHE.get().defaultBlockState().setValue(RewardCacheBlock.FACING, Direction.NORTH), 3);
-            if (level.getBlockEntity(p) instanceof RewardCacheBlockEntity cache) cache.setup(g.rank(), kind, false, level.getGameTime());
+            if (level.getBlockEntity(p) instanceof RewardCacheBlockEntity cache) {
+                cache.setup(g.rank(), kind, false, level.getGameTime());
+                cache.entitle(inside);
+            }
         });
         if (s.lieutenants.isEmpty()) {
             level.playSound(null, g.bossRoomCenter(), SoundEvents.IRON_DOOR_OPEN, SoundSource.HOSTILE, 3f, 0.5f);

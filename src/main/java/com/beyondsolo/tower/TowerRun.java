@@ -876,6 +876,7 @@ public final class TowerRun {
         s.level.setBlock(at, ModBlocks.REWARD_CACHE.get().defaultBlockState().setValue(RewardCacheBlock.FACING, Direction.SOUTH), 3);
         if (s.level.getBlockEntity(at) instanceof RewardCacheBlockEntity cache) {
             cache.setup(rank, kind, ascended, s.level.getGameTime());
+            cache.entitle(java.util.List.of(s.player));
             s.cache = at.immutable();
         }
     }

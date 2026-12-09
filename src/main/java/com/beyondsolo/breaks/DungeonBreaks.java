@@ -546,13 +546,13 @@ public final class DungeonBreaks {
         Direction facing = Direction.getNearest(g.gatePos().getX() - at.x, 0, g.gatePos().getZ() - at.z);
         if (facing.getAxis().isVertical()) facing = Direction.NORTH;
         Direction toGate = facing;
-        ServerScheduler.schedule(boss != null ? GateBossEntity.DEATH_TICKS - 6 : 10, () -> dropCache(level, g, fell, toGate));
+        Set<ServerPlayer> paid = new LinkedHashSet<>(near(level, fell, SHARE));
+        paid.addAll(near(level, g.gatePos(), SHARE));
+        ServerScheduler.schedule(boss != null ? GateBossEntity.DEATH_TICKS - 6 : 10, () -> dropCache(level, g, fell, toGate, paid));
 
         long xp = Math.round(g.theme().clearXp() * (double) REWARD);
         Component title = Component.translatable("break.beyondsolo.banner.suppressed");
         Component sub = Component.translatable("break.beyondsolo.banner.suppressed_sub", g.rank().displayName());
-        Set<ServerPlayer> paid = new LinkedHashSet<>(near(level, fell, SHARE));
-        paid.addAll(near(level, g.gatePos(), SHARE));
         for (ServerPlayer p : paid) reward(p, g, xp, title, sub);
         // merit with the association, and its contracts on the break done
         com.beyondsolo.association.Association.breakSuppressed(level, g, paid);
@@ -584,8 +584,11 @@ public final class DungeonBreaks {
         m.discard();
     }
 
-    /** The boss's reward cache, on the ground where it fell (never in place of a block that is there). */
-    private static void dropCache(ServerLevel level, GateInstance g, BlockPos fell, Direction facing) {
+    /**
+     * The boss's reward cache, on the ground where it fell (never in place of a block that is there), with a share for
+     * each hunter who was there when it fell ({@code paid}).
+     */
+    private static void dropCache(ServerLevel level, GateInstance g, BlockPos fell, Direction facing, Set<ServerPlayer> paid) {
         BlockPos p = null;
         for (int dy = 0; dy < 8 && p == null; dy++) {
             BlockPos up = fell.above(dy);
@@ -595,7 +598,10 @@ public final class DungeonBreaks {
         if (p == null) p = standable(level, fell.above(4), 12);
         if (p == null) return;
         level.setBlock(p, ModBlocks.REWARD_CACHE.get().defaultBlockState().setValue(RewardCacheBlock.FACING, facing), 3);
-        if (level.getBlockEntity(p) instanceof RewardCacheBlockEntity cache) cache.setup(g.rank(), g.bossKind(), g.bossAscended(), level.getGameTime());
+        if (level.getBlockEntity(p) instanceof RewardCacheBlockEntity cache) {
+            cache.setup(g.rank(), g.bossKind(), g.bossAscended(), level.getGameTime());
+            cache.entitle(paid);
+        }
     }
 
     // ================================================================ the quest

@@ -35,7 +35,7 @@ import java.util.List;
  * middle (locked ones show the rank they need), the chosen one on the right turning on a lit pedestal with its
  * price, how many to buy and today's stock. A purchase sends coins from the wallet into the item, which lands
  * with a ring of light and an ACQUIRED stamp. SELL: what the System will pay for the things in your inventory;
- * selling sends the coins the other way.
+ * selling sends the coins the other way. AUTO-SELL opens the auto-sell box ({@link AutoSellScreen}).
  */
 public class ShopTab implements SystemTab {
     private static final float RAIL_W = 66;
@@ -113,28 +113,30 @@ public class ShopTab implements SystemTab {
     }
 
     private void topBar(GuiGraphics g, float x, float y, float w, int mouseX, int mouseY) {
+        String gold = EconomyClient.format(EconomyClient.gold());
+        float gw = SysFont.width(gold, 8f, true) + 30;
+        float gx = x + w - gw;
         float px = x;
-        for (int i = 0; i < 2; i++) {
-            boolean on = (i == 1) == selling;
-            String label = Component.translatable(i == 0 ? "shop.beyondsolo.buy" : "shop.beyondsolo.sell").getString();
+        // BUY, SELL, and the door to the auto-sell box (its own window)
+        for (int i = 0; i < 3; i++) {
+            boolean on = i < 2 && (i == 1) == selling;
+            String label = i == 2 ? Component.translatable("shop.beyondsolo.autosell").getString().toUpperCase(java.util.Locale.ROOT)
+                    : Component.translatable(i == 0 ? "shop.beyondsolo.buy" : "shop.beyondsolo.sell").getString();
             float pw = SysFont.spacedWidth(label, 6.8f, true, 1f) + 26;
             boolean hover = !on && Ui.inside(mouseX, mouseY, px, y, pw, 14);
             int c = i == 0 ? SystemTheme.ACCENT : GoldHud.GOLD;
             Shapes.pill(px, y, pw, 14).fill(Gfx.alpha(c, on ? 0.28f : hover ? 0.12f : 0.05f))
                     .border(0.75f, Gfx.alpha(c, on ? 0.95f : 0.35f)).glow(on ? 4 : 0, Gfx.alpha(c, 0.3f)).draw(g);
-            Shapes.icon(i == 0 ? Icons.CART : Icons.TAG, px + 9, y + 7, 8).fill(on ? Gfx.mix(c, 0xFFFFFFFF, 0.4f) : SystemTheme.TEXT_SOFT).draw(g);
+            Shapes.icon(i == 0 ? Icons.CART : i == 1 ? Icons.TAG : Icons.COINS, px + 9, y + 7, 8).fill(on ? Gfx.mix(c, 0xFFFFFFFF, 0.4f) : SystemTheme.TEXT_SOFT).draw(g);
             SysFont.spaced(g, label, px + 16, SysFont.centerY(y, 14, 6.8f), 6.8f, on ? SystemTheme.TEXT : SystemTheme.TEXT_SOFT, true, 1f, 0f);
-            hits.add(new Object[]{"mode", px, y, pw, 14f, i == 1});
+            hits.add(i == 2 ? new Object[]{"autosell", px, y, pw, 14f, null} : new Object[]{"mode", px, y, pw, 14f, i == 1});
             px += pw + 4;
         }
-        // today's day, small, between
+        // today's day, small, between (if there is room before the wallet)
         String day = Component.translatable("shop.beyondsolo.day", EconomyClient.day() + 1).getString();
-        SysFont.text(g, day, px + 6, y + 4, 6f, SystemTheme.TEXT_DIM);
+        if (px + 6 + SysFont.width(day, 6f, false) < gx - 6) SysFont.text(g, day, px + 6, y + 4, 6f, SystemTheme.TEXT_DIM);
 
         // the wallet
-        String gold = EconomyClient.format(EconomyClient.gold());
-        float gw = SysFont.width(gold, 8f, true) + 30;
-        float gx = x + w - gw;
         float flash = 1 - Anim.clamp01(Anim.since(EconomyClient.lastChangeAt()) / 0.7f);
         Shapes.pill(gx, y - 1, gw, 16).fillV(Gfx.alpha(GoldHud.GOLD, 0.16f + 0.2f * flash), Gfx.alpha(GoldHud.GOLD_DEEP, 0.08f))
                 .border(0.75f, Gfx.alpha(GoldHud.GOLD, 0.6f + 0.4f * flash)).glow(3 + 6 * flash, Gfx.alpha(GoldHud.GOLD, 0.2f + 0.4f * flash)).draw(g);
@@ -589,6 +591,10 @@ public class ShopTab implements SystemTab {
                         scroll = 0;
                         SystemScreen.playClick();
                     }
+                }
+                case "autosell" -> {
+                    EconomyClient.send(EconomyActionPayload.OPEN_AUTO_SELL, "", 0);
+                    SystemScreen.playClick();
                 }
                 case "cat" -> {
                     ShopCatalog.Category c = (ShopCatalog.Category) hit[5];

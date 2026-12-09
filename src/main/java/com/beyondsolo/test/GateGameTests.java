@@ -83,44 +83,67 @@ public final class GateGameTests {
 
     /**
      * A cache keeps its loot for its window (Yordan, 2026-12-03: thrown out in a ring, it fell in lava): nothing lands
-     * on the ground; a pick is taken or sold, a pick made on an older list is refused, what does not fit stays inside,
-     * and once it is all taken the cache goes.
+     * on the ground; a pick is taken or sold, a pick made on an older list is refused, what does not fit stays inside.
+     * Each hunter it is for has a share of their own and nobody else can open it (Yordan, 2026-12-09: no stealing
+     * everyone's loot); there is no taking it all at once; it goes once every share is empty.
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void cacheKeepsItsLootForItsWindow(GameTestHelper helper) {
         ServerPlayer p = player(helper, PlayerRank.C);
+        ServerPlayer q = player(helper, PlayerRank.C);
+        ServerPlayer stranger = player(helper, PlayerRank.C);
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
         level.setBlock(at, ModBlocks.REWARD_CACHE.get().defaultBlockState(), 3);
         RewardCacheBlockEntity cache = (RewardCacheBlockEntity) level.getBlockEntity(at);
         cache.setup(PlayerRank.C, -1);
+        cache.entitle(List.of(p, q));
+        cache.open(stranger);
+        helper.assertTrue(!cache.isOpen() && !cache.isFor(stranger) && cache.version(stranger) < 0, "a hunter who was not inside can't open it");
         cache.open(p);
         helper.runAfterDelay(RewardCacheBlockEntity.BURST_DELAY + 4, () -> {
-            List<ItemStack> loot = cache.loot();
+            List<ItemStack> loot = cache.loot(p);
             helper.assertTrue(loot.size() >= 4, "the cache holds its loot: " + loot.size());
+            helper.assertTrue(cache.version(q) < 0 && cache.loot(q).isEmpty(), "the other hunter's share waits for them");
             helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(4)).isEmpty(), "nothing is thrown out");
-            int v = cache.version();
-            helper.assertTrue(!cache.act(p, v - 1, CacheActionPayload.TAKE, List.of(0)) && cache.loot().size() == loot.size(), "a stale pick is refused");
+            int v = cache.version(p);
+            helper.assertTrue(!cache.act(p, v - 1, CacheActionPayload.TAKE, List.of(0)) && cache.loot(p).size() == loot.size(), "a stale pick is refused");
+            helper.assertTrue(!cache.act(q, v, CacheActionPayload.TAKE, List.of(0)) && cache.loot(p).size() == loot.size(),
+                    "nobody takes from another's share");
             ItemStack first = loot.get(0);
             int had = p.getInventory().countItem(first.getItem());
             helper.assertTrue(cache.act(p, v, CacheActionPayload.TAKE, List.of(0, 0)), "taken");
-            helper.assertTrue(p.getInventory().countItem(first.getItem()) == had + first.getCount() && cache.loot().size() == loot.size() - 1,
+            helper.assertTrue(p.getInventory().countItem(first.getItem()) == had + first.getCount() && cache.loot(p).size() == loot.size() - 1,
                     "into the inventory, once");
-            List<ItemStack> left = cache.loot();
+            List<ItemStack> left = cache.loot(p);
             int sell = -1;
             for (int i = 0; i < left.size() && sell < 0; i++) if (SellPrices.of(left.get(i)) > 0) sell = i;
             helper.assertTrue(sell >= 0, "something in it sells");
             long gold = Economy.gold(p), worth = SellPrices.of(left.get(sell));
-            helper.assertTrue(cache.act(p, cache.version(), CacheActionPayload.SELL, List.of(sell)) && Economy.gold(p) == gold + worth,
+            helper.assertTrue(cache.act(p, cache.version(p), CacheActionPayload.SELL, List.of(sell)) && Economy.gold(p) == gold + worth,
                     "sold for " + worth + ": " + (Economy.gold(p) - gold));
             for (int i = 0; i < p.getInventory().items.size(); i++) p.getInventory().items.set(i, new ItemStack(Items.BEDROCK, 64));
-            int stays = cache.loot().size();
-            helper.assertTrue(!cache.act(p, cache.version(), CacheActionPayload.TAKE_ALL, List.of()) && cache.loot().size() == stays,
+            int stays = cache.loot(p).size();
+            helper.assertTrue(!cache.act(p, cache.version(p), CacheActionPayload.TAKE, every(stays)) && cache.loot(p).size() == stays,
                     "nothing fits, so it all stays");
             p.getInventory().clearContent();
-            helper.assertTrue(cache.act(p, cache.version(), CacheActionPayload.TAKE_ALL, List.of()) && cache.loot().isEmpty(), "taken all");
+            helper.assertTrue(cache.act(p, cache.version(p), CacheActionPayload.TAKE, every(stays)) && cache.loot(p).isEmpty(), "every pick taken");
+            // the other hunter's share is still in it: it stays, and their first opening rolls it
+            cache.open(q);
+            helper.assertTrue(cache.loot(q).size() >= 4 && cache.version(q) == 0, "their own share: " + cache.loot(q).size());
+        });
+        helper.runAfterDelay(RewardCacheBlockEntity.BURST_DELAY + 8, () -> {
+            helper.assertTrue(level.getBlockEntity(at) instanceof RewardCacheBlockEntity, "it waits while a share is left");
+            int n = cache.loot(q).size();
+            helper.assertTrue(cache.act(q, cache.version(q), CacheActionPayload.TAKE, every(n)) && cache.loot(q).isEmpty(), "theirs taken");
         });
         helper.succeedWhen(() -> helper.assertTrue(!(level.getBlockEntity(at) instanceof RewardCacheBlockEntity), "an empty cache goes"));
+    }
+
+    private static List<Integer> every(int n) {
+        List<Integer> out = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) out.add(i);
+        return out;
     }
 
     /** The original caves (every realm and shape is checked in {@link DungeonGameTests}). */
