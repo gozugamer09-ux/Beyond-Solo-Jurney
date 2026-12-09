@@ -972,7 +972,8 @@ public final class RedGates {
             }
         }
         run.raiders.clear();
-        for (ServerPlayer p : insidePlayers(server, level, run)) {
+        List<ServerPlayer> there = insidePlayers(server, level, run);
+        for (ServerPlayer p : there) {
             PacketDistributor.sendToPlayer(p, new GatePayload(GatePayload.BOSS_DEFEATED, GatePayload.RED + run.inside.ordinal(), boss.getId(), 0,
                     bossName(run), Component.translatable("redgate.beyondsolo.master_fell")));
             // the master is the clear: whatever camps were left no longer count against it
@@ -988,6 +989,8 @@ public final class RedGates {
             if (level.getBlockEntity(cachePos) instanceof RewardCacheBlockEntity cache) {
                 cache.setup(run.inside, run.bossKind, true, level.getGameTime());
                 cache.setRed(true);
+                // a share for each hunter inside when the master fell
+                cache.entitle(there);
             }
             double mult = RedGateConfig.rewardMultiplier();
             long xp = clearXp(run);

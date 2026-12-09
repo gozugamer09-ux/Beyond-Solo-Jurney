@@ -81,7 +81,10 @@ public final class ClientQuests {
         return data;
     }
 
-    /** Active quests, most urgent first: emergencies, then the System line, daily, the rest. */
+    /**
+     * Active quests: the daily always first while it can still be done (Yordan, 2026-12-09: it must never drop out of
+     * sight), then the most urgent: emergencies, gates, the System line, the rest.
+     */
     public static List<Quest> active() {
         List<Quest> list = new ArrayList<>(data.active());
         list.sort(Comparator.comparingInt(ClientQuests::priority));
@@ -94,12 +97,12 @@ public final class ClientQuests {
 
     static int priority(Quest q) {
         return switch (q.category()) {
-            case EMERGENCY -> 0;
-            case GATE -> 1;
-            case SET, STORY -> 2;
-            case SURPRISE, SERVICE -> 3;
-            case NPC, ASSOCIATION, MISSION -> 4;
-            case DAILY -> 5;
+            case DAILY -> 0;
+            case EMERGENCY -> 1;
+            case GATE -> 2;
+            case SET, STORY -> 3;
+            case SURPRISE, SERVICE -> 4;
+            case NPC, ASSOCIATION, MISSION -> 5;
             case SECRET -> 6;
         };
     }

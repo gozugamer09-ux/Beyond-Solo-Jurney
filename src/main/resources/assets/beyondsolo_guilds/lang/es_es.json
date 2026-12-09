@@ -374,7 +374,7 @@
   "ui.beyondsolo.raid.results.time": "TIEMPO",
   "ui.beyondsolo.raid.results.fallen": "caído",
   "ui.beyondsolo.raid.results.levels": "+%s Nv.",
-  "ui.beyondsolo.raid.results.paid": "Pago: %s× un portal completado · %s cofres de recompensa · %s XP de gremio",
+  "ui.beyondsolo.raid.results.paid": "Pago: %s× un portal completado · %s partes del cofre · %s XP de gremio",
 
   "command.beyondsolo.solo.help.topic.guilds": "Gremios y asaltos",
   "command.beyondsolo.solo.help.guild.create": "Funda un gremio para un jugador (el Sistema paga el coste).",

@@ -374,7 +374,7 @@
   "ui.beyondsolo.raid.results.time": "TIME",
   "ui.beyondsolo.raid.results.fallen": "fallen",
   "ui.beyondsolo.raid.results.levels": "+%s Lv.",
-  "ui.beyondsolo.raid.results.paid": "Paid %s× a gate's clear · %s reward caches · %s guild XP",
+  "ui.beyondsolo.raid.results.paid": "Paid %s× a gate's clear · %s cache shares · %s guild XP",
 
   "command.beyondsolo.solo.help.topic.guilds": "Guilds & raids",
   "command.beyondsolo.solo.help.guild.create": "Founds a guild for a player (the System pays the cost).",

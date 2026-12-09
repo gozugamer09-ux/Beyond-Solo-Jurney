@@ -422,23 +422,24 @@ public final class Balance {
      * Two hunters in a duel ({@code duel.PlayerDuels}) take each other's blows this many times smaller. A hunter's blows
      * are made for creatures with {@link #tougherAt} times the health of a hunter of their level, and more than that
      * (skills, sweeps, gear): between two hunters a duel would be over in a blow or two. Fitted on the fight bench
-     * (2026-12-05): two hunters of a level built to deal damage, every skill at hand, standing and trading blows, fight
-     * 26 to 50 s, half of them under 36 s (warrior, assassin, mage and ranger pairs at levels 10 to 90; no blow over 8%
-     * of a bar); moving, missing and dodging, a real duel runs about a minute. A healer outlasts a mage (about 2 minutes
-     * at levels 50 and 70, else to the clock); a guardian and a healer, or a guardian wall and a warrior, mostly fight to
-     * the clock: a draw.
+     * (2026-12-05) at twice this depth: two hunters of a level built to deal damage, every skill at hand and maxed,
+     * standing and trading blows, fought 26 to 50 s (no blow over 8% of a bar). Real hunters, with fewer skills and
+     * lower ranks in them, landed blows of half a point to three (Yordan's playtest, 2026-12-09), so the depth was
+     * halved: blows land twice as hard and those bench fights take 13 to 25 s.
      */
     public static double duelDepth(double level) {
         return DUEL_DEPTH * tougherAt(level);
     }
 
-    /** The duel depth for each step of {@link #tougherAt}. */
-    private static final double DUEL_DEPTH = 20;
+    /** The duel depth for each step of {@link #tougherAt} (20 until the 2026-12-09 playtest, halved since). */
+    private static final double DUEL_DEPTH = 10;
     /**
      * A duelist's heals shrink with the duel's depth too (the same fight drawn out), but this many times less: heals
      * are made for monsters' blows, so drawn out in full they'd come to nothing, and a healer's craft should still count.
+     * 4 until the 2026-12-09 playtest ("let the healers actually heal"): with the depth halved as well, a heal in a duel
+     * now lands three times what it did.
      */
-    public static final double DUEL_HEALING = 4;
+    public static final double DUEL_HEALING = 6;
 
     private static final Map<LivingEntity, long[]> REGEN = new WeakHashMap<>();
 

@@ -291,7 +291,7 @@ public final class PvpDuelGameTests {
 
     /**
      * The rival's blows land {@link PlayerDuel#depth} times smaller, past a shield (which takes the blow whole first),
-     * and heals shrink with it by a quarter as much; before the bell and once it is over, as ever.
+     * and heals shrink with it {@link Balance#DUEL_HEALING} times less; before the bell and once it is over, as ever.
      */
     @GameTest(template = ARENA, batch = BATCH)
     public static void blowsBetweenThemLandDeepAndHealsShrink(GameTestHelper helper) {
@@ -320,7 +320,7 @@ public final class PvpDuelGameTests {
         shieldCap.setBaseValue(0);
         float healing = healed(a, 10f);
         double share = Math.min(1, Balance.DUEL_HEALING / depth);
-        helper.assertTrue(Math.abs(healing - heal * share) < 1e-4, "heals shrink by a quarter as much: " + healing + " of " + heal);
+        helper.assertTrue(Math.abs(healing - heal * share) < 1e-4, "heals shrink less than blows: " + healing + " of " + heal);
 
         PlayerDuels.giveUp(a);
         helper.assertTrue(blow(a, bite, 4f) == plain && healed(a, 10f) == heal, "over: as ever");
