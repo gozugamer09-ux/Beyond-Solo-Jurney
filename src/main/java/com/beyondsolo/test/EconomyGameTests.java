@@ -1,6 +1,8 @@
 package com.beyondsolo.test;
 
 import com.beyondsolo.BeyondSolo;
+import com.beyondsolo.economy.AutoSell;
+import com.beyondsolo.economy.AutoSellMenu;
 import com.beyondsolo.economy.Economy;
 import com.beyondsolo.economy.EconomyHooks;
 import com.beyondsolo.economy.EconomyModule;
@@ -25,6 +27,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -232,6 +235,65 @@ public final class EconomyGameTests {
                 "the dirt stays");
         helper.assertTrue(ShopService.sellSlots(p, "4") == ShopService.Result.NOTHING && ShopService.sellSlots(p, "4,x") == ShopService.Result.UNKNOWN,
                 "nothing to sell, or nonsense");
+        helper.succeed();
+    }
+
+    /**
+     * The shop's auto-sell box (Yordan, 2026-12-09): a stack dropped in sells and its kind stays; what the System pays
+     * nothing for is refused; a shift-click sells and adds; a kind picked up later sells off the ground, of its grade
+     * only; other things are picked up as ever; a click takes a kind out; the box is saved.
+     */
+    @GameTest(template = ARENA)
+    public static void autoSellBoxSellsWhatIsPickedUp(GameTestHelper helper) {
+        ServerPlayer p = hunter(helper, PlayerRank.E);
+        HunterData data = Economy.data(p);
+        AutoSellMenu menu = new AutoSellMenu(1, p.getInventory(), data);
+        // dropped on the box: sold, and the kind kept
+        menu.setCarried(new ItemStack(Items.BONE, 10));
+        menu.clicked(0, 0, ClickType.PICKUP, p);
+        long bone = SellPrices.each(new ItemStack(Items.BONE));
+        helper.assertTrue(menu.getCarried().isEmpty() && Economy.gold(p) == 10 * bone, "ten bones sold: " + Economy.gold(p));
+        helper.assertTrue(AutoSell.kinds(p).get(0).is(Items.BONE) && AutoSell.kinds(p).get(0).getCount() == 1, "the bone's kind stays in the box");
+        // the System pays nothing for cobblestone: refused, nothing changes
+        menu.setCarried(new ItemStack(Items.COBBLESTONE, 5));
+        menu.clicked(1, 0, ClickType.PICKUP, p);
+        helper.assertTrue(menu.getCarried().getCount() == 5 && AutoSell.kinds(p).get(1).isEmpty() && Economy.gold(p) == 10 * bone, "worthless is refused");
+        menu.setCarried(ItemStack.EMPTY);
+        // shift-click from the inventory: sold, and its kind in the first free place
+        p.getInventory().setItem(12, new ItemStack(Items.ROTTEN_FLESH, 5));
+        menu.quickMoveStack(p, AutoSell.SLOTS + 3);
+        long flesh = SellPrices.each(new ItemStack(Items.ROTTEN_FLESH));
+        helper.assertTrue(p.getInventory().getItem(12).isEmpty() && AutoSell.kinds(p).get(1).is(Items.ROTTEN_FLESH)
+                && Economy.gold(p) == 10 * bone + 5 * flesh, "shift-click sells and adds: " + Economy.gold(p));
+        // a rare weapon's kind: picked up rare, it sells; an epic one of the same weapon is picked up as ever
+        ItemStack rare = new ItemStack(Arsenal.KNIGHTSBANE.get());
+        menu.setCarried(rare.copy());
+        menu.clicked(2, 0, ClickType.PICKUP, p);
+        long before = Economy.gold(p);
+        BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        net.minecraft.world.entity.item.ItemEntity bones = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, new ItemStack(Items.BONE, 7));
+        helper.getLevel().addFreshEntity(bones);
+        bones.playerTouch(p);
+        helper.assertTrue(bones.isRemoved() && count(p, Items.BONE) == 0 && Economy.gold(p) == before + 7 * bone, "seven bones picked up and sold: " + (Economy.gold(p) - before));
+        ItemStack epic = new ItemStack(Arsenal.KNIGHTSBANE.get());
+        epic.set(com.beyondsolo.registry.ModComponents.GRADE.get(), com.beyondsolo.item.ItemGrade.EPIC);
+        net.minecraft.world.entity.item.ItemEntity sword = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, epic);
+        helper.getLevel().addFreshEntity(sword);
+        long beforeEpic = Economy.gold(p);
+        sword.playerTouch(p);
+        helper.assertTrue(count(p, Arsenal.KNIGHTSBANE.get()) == 1 && Economy.gold(p) == beforeEpic, "another grade is kept");
+        // something not in the box is picked up as ever
+        net.minecraft.world.entity.item.ItemEntity string = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, new ItemStack(Items.STRING, 3));
+        helper.getLevel().addFreshEntity(string);
+        string.playerTouch(p);
+        helper.assertTrue(count(p, Items.STRING) == 3, "string kept");
+        // a click takes a kind out: bones are picked up again
+        menu.clicked(0, 0, ClickType.PICKUP, p);
+        helper.assertTrue(AutoSell.kinds(p).get(0).isEmpty() && !AutoSell.wanted(p, new ItemStack(Items.BONE)), "the bone's kind is out");
+        // saved with the hunter
+        HunterData copy = new HunterData();
+        copy.deserializeNBT(helper.getLevel().registryAccess(), data.serializeNBT(helper.getLevel().registryAccess()));
+        helper.assertTrue(copy.serializeNBT(helper.getLevel().registryAccess()).getList("autoSell", 10).size() == 2, "two kinds saved");
         helper.succeed();
     }
 
