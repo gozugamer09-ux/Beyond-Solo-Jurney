@@ -36,10 +36,10 @@ import java.util.Locale;
 import java.util.TreeSet;
 
 /**
- * A reward cache's loot window ({@link RewardCacheBlockEntity}): what it holds, laid out in a grid. Click a stack to pick
- * it (again to let it go), then take the picks or sell them to the System; or take it all. What does not fit in the
- * inventory stays in the cache. Everyone with the window open sees what the others take. Esc, the inventory key or
- * walking away closes it; opening the cache again brings it back.
+ * A reward cache's loot window ({@link RewardCacheBlockEntity}): the hunter's own share of it, laid out in a grid. Click a
+ * stack to pick it (again to let it go), then take the picks or sell them to the System; there is no taking it all at
+ * once, each stack is picked by hand (Yordan, 2026-12-09). What does not fit in the inventory stays in the cache. Esc,
+ * the inventory key or walking away closes it; opening the cache again brings it back.
  */
 public class CacheScreen extends Screen {
     private static final int COLS = 9;
@@ -159,7 +159,7 @@ public class CacheScreen extends Screen {
             float old = Gfx.fade(in);
             float flash = 1 - Anim.clamp01(Anim.since(changedAt) / 0.4f);
             Ui.panel(g, x, y, w, h, 10, accent, 0.35f + 0.45f * flash);
-            header(g, x, y, w, accent, mouseX, mouseY);
+            header(g, x, y, w, accent);
             tooltip = grid(g, x + PAD, y + HEAD, accent, mouseX, mouseY, t);
             footer(g, x, y + h - FOOT, w, accent, mouseX, mouseY);
             Gfx.setAlpha(old);
@@ -167,19 +167,11 @@ public class CacheScreen extends Screen {
         if (!tooltip.isEmpty()) g.renderTooltip(font, tooltip, mouseX, mouseY);
     }
 
-    private void header(GuiGraphics g, float x, float y, float w, int accent, int mouseX, int mouseY) {
-        // pick everything (to sell it all), or let it all go
-        boolean all = !loot.isEmpty() && picks.size() == loot.size();
-        String label = Component.translatable(all ? "gate.beyondsolo.cache.clear" : "gate.beyondsolo.cache.pick_all").getString().toUpperCase(Locale.ROOT);
-        float lw = SysFont.width(label, 5.6f, true) + 9;
-        float lx = x + w - PAD - lw;
-        boolean over = Ui.inside(mouseX, mouseY, lx, y + 9.5f, lw, 10);
-        Ui.chip(g, lx, y + 9.5f, 10, label, 5.6f, over ? 0xFFFFFFFF : accent, false);
-        hits.add(new Object[]{"all", lx, y + 9.5f, lw, 10f, -1});
-        // the cache's name and rank, in what room is left
+    private void header(GuiGraphics g, float x, float y, float w, int accent) {
+        // the cache's name and rank
         String rk = Component.translatable("box.beyondsolo.rank", rank.displayName()).getString().toUpperCase(Locale.ROOT);
         float rw = SysFont.width(rk, 5.6f, true) + 9;
-        float room = lx - 8 - rw - 6 - (x + PAD);
+        float room = w - PAD * 2 - rw - 6;
         String title = getTitle().getString().toUpperCase(Locale.ROOT);
         int tc = Gfx.mix(accent, 0xFFFFFFFF, 0.45f);
         float tw = SysFont.spacedWidth(title, 8f, true, 2.2f);
@@ -255,13 +247,12 @@ public class CacheScreen extends Screen {
                 : !system ? Component.translatable("shop.beyondsolo.refused.no_system").getString()
                 : Component.translatable("gate.beyondsolo.cache.picked", picks.size(), EconomyClient.format(worth)).getString();
         SysFont.text(g, SysFont.fit(info, 6f, false, w - PAD * 2), x + PAD, y + 10, 6f, any ? SystemTheme.TEXT_SOFT : SystemTheme.TEXT_DIM);
-        float bw = (w - PAD * 2 - 12) / 3f, by = y + 24;
+        float bw = (w - PAD * 2 - 6) / 2f, by = y + 24;
         button(g, x + PAD, by, bw, Component.translatable("gate.beyondsolo.cache.take").getString(), accent, any, mouseX, mouseY, "take");
         boolean sells = any && system && worth > 0;
         String sell = sells ? Component.translatable("gate.beyondsolo.cache.sell_for", EconomyClient.format(worth)).getString()
                 : Component.translatable("gate.beyondsolo.cache.sell").getString();
         button(g, x + PAD + bw + 6, by, bw, sell, GoldHud.GOLD, sells, mouseX, mouseY, "sell");
-        button(g, x + PAD + (bw + 6) * 2, by, bw, Component.translatable("gate.beyondsolo.cache.take_all").getString(), accent, true, mouseX, mouseY, "take_all");
     }
 
     private void button(GuiGraphics g, float x, float y, float w, String label, int color, boolean enabled, int mouseX, int mouseY, String action) {
@@ -289,14 +280,8 @@ public class CacheScreen extends Screen {
                         if (!picks.remove(i)) picks.add(i);
                         SystemScreen.playTick(picks.contains(i) ? 1.7f : 1.3f);
                     }
-                    case "all" -> {
-                        if (picks.size() == loot.size()) picks.clear();
-                        else for (int i = 0; i < loot.size(); i++) picks.add(i);
-                        SystemScreen.playTick(1.5f);
-                    }
                     case "take" -> send(CacheActionPayload.TAKE);
                     case "sell" -> send(CacheActionPayload.SELL);
-                    case "take_all" -> send(CacheActionPayload.TAKE_ALL);
                     default -> {
                         continue;
                     }

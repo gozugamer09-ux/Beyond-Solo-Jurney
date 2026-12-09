@@ -71,9 +71,6 @@ public final class RaidConfig {
     public static final ModConfigSpec.DoubleValue REWARD_SCALE = B
             .comment("A raid pays this many times a gate's clear (System XP and gold).")
             .defineInRange("rewards.scale", 2.5, 1.0, 50.0);
-    public static final ModConfigSpec.IntValue CACHES = B
-            .comment("Most reward caches a cleared raid drops (one for each raider, up to this).")
-            .defineInRange("rewards.caches", 4, 1, 12);
 
     public static final ModConfigSpec SPEC = B.build();
 

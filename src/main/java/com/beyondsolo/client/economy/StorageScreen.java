@@ -207,31 +207,7 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     private void inventorySide(GuiGraphics g, float x, float y, int mouseX, int mouseY) {
         float ix = x + StorageMenu.INV_X;
         float iw = 9 * 18;
-        float top = y + SystemHeader.CONTENT_TOP;
-        Shapes.icon(Icons.PACKAGE, ix + 4, top + 7, 9).fill(SystemTheme.TEXT_SOFT).draw(g);
-        SysFont.spaced(g, Component.translatable("storage.beyondsolo.inventory").getString(), ix + 12, top + 4, 6.5f, SystemTheme.TEXT_SOFT, true, 1.4f, 0f);
-        Shapes.box(ix - 4, y + StorageMenu.INV_Y - 4, iw + 8, StorageMenu.HOTBAR_Y - StorageMenu.INV_Y + 18 + 8).radius(7)
-                .fillV(0x50050B18, 0x80050B18).border(0.75f, 0x30A8DCFF, 0x10A8DCFF).draw(g);
-        for (int i = StorageMenu.PAGE; i < menu.slots.size(); i++) {
-            Slot s = menu.slots.get(i);
-            float sx = x + s.x - 1;
-            float sy = y + s.y - 1;
-            boolean hotbar = i >= StorageMenu.PAGE + 27;
-            Shapes.box(sx, sy, 18, 18).radius(3.5f).fillV(hotbar ? 0x80203A60 : 0x70183052, 0x700D1C36)
-                    .border(0.6f, hotbar ? 0x50A8DCFF : 0x30A8DCFF, 0x10A8DCFF).draw(g);
-        }
-
-        // wallet
-        float wy = y + StorageMenu.HOTBAR_Y + 26;
-        float flash = 1 - Anim.clamp01(Anim.since(EconomyClient.lastChangeAt()) / 0.6f);
-        Ui.card(g, ix - 4, wy, iw + 8, 24, 7, GoldHud.GOLD, 0.25f + 0.4f * flash);
-        Shapes.circle(ix + 8, wy + 12, 7).fillV(GoldHud.GOLD, GoldHud.GOLD_DEEP).border(0.75f, 0xFFFFF0C0, 0xFFB86A10).glow(3 + 3 * flash, Gfx.alpha(GoldHud.GOLD, 0.5f)).draw(g);
-        Shapes.icon(Icons.COINS, ix + 8, wy + 12, 9).fill(0xFF5A3200).draw(g);
-        String gold = EconomyClient.format(EconomyClient.gold());
-        SysFont.title(g, gold, ix + 19, SysFont.centerY(wy, 24, 9f), 9f, 0xFFFFF4D6);
-        SysFont.title(g, "G", ix + 21 + SysFont.width(gold, 9f, true), SysFont.centerY(wy, 24, 6.5f) + 0.5f, 6.5f, GoldHud.GOLD);
-        SysFont.draw(g, Component.translatable("storage.beyondsolo.wallet").getString(), ix + iw, wy + 6, 5.8f, SystemTheme.TEXT_DIM, false, 1f);
-        SysFont.draw(g, Component.translatable("storage.beyondsolo.earned", EconomyClient.format(EconomyClient.earned())).getString(), ix + iw, wy + 13.5f, 5.8f, SystemTheme.TEXT_SOFT, false, 1f);
+        float wy = inventoryAndWallet(g, menu, StorageMenu.PAGE, x, y);
 
         // buttons
         float by = wy + 30;
@@ -255,6 +231,41 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
             kx += Ui.keycap(g, kx, hy, 9, "\u2195", SystemTheme.ACCENT) + 3;
             SysFont.text(g, Component.translatable("storage.beyondsolo.hint.scroll").getString(), kx, hy + 1.5f, 6f, SystemTheme.TEXT_SOFT);
         }
+    }
+
+    /**
+     * The inventory's title, well and cells (the menu's slots from {@code first} on) and the wallet under them, where
+     * the storage window has them (the auto-sell box's window shares them). Returns the wallet's top.
+     */
+    static float inventoryAndWallet(GuiGraphics g, net.minecraft.world.inventory.AbstractContainerMenu menu, int first, float x, float y) {
+        float ix = x + StorageMenu.INV_X;
+        float iw = 9 * 18;
+        float top = y + SystemHeader.CONTENT_TOP;
+        Shapes.icon(Icons.PACKAGE, ix + 4, top + 7, 9).fill(SystemTheme.TEXT_SOFT).draw(g);
+        SysFont.spaced(g, Component.translatable("storage.beyondsolo.inventory").getString(), ix + 12, top + 4, 6.5f, SystemTheme.TEXT_SOFT, true, 1.4f, 0f);
+        Shapes.box(ix - 4, y + StorageMenu.INV_Y - 4, iw + 8, StorageMenu.HOTBAR_Y - StorageMenu.INV_Y + 18 + 8).radius(7)
+                .fillV(0x50050B18, 0x80050B18).border(0.75f, 0x30A8DCFF, 0x10A8DCFF).draw(g);
+        for (int i = first; i < menu.slots.size(); i++) {
+            Slot s = menu.slots.get(i);
+            float sx = x + s.x - 1;
+            float sy = y + s.y - 1;
+            boolean hotbar = i >= first + 27;
+            Shapes.box(sx, sy, 18, 18).radius(3.5f).fillV(hotbar ? 0x80203A60 : 0x70183052, 0x700D1C36)
+                    .border(0.6f, hotbar ? 0x50A8DCFF : 0x30A8DCFF, 0x10A8DCFF).draw(g);
+        }
+
+        // wallet
+        float wy = y + StorageMenu.HOTBAR_Y + 26;
+        float flash = 1 - Anim.clamp01(Anim.since(EconomyClient.lastChangeAt()) / 0.6f);
+        Ui.card(g, ix - 4, wy, iw + 8, 24, 7, GoldHud.GOLD, 0.25f + 0.4f * flash);
+        Shapes.circle(ix + 8, wy + 12, 7).fillV(GoldHud.GOLD, GoldHud.GOLD_DEEP).border(0.75f, 0xFFFFF0C0, 0xFFB86A10).glow(3 + 3 * flash, Gfx.alpha(GoldHud.GOLD, 0.5f)).draw(g);
+        Shapes.icon(Icons.COINS, ix + 8, wy + 12, 9).fill(0xFF5A3200).draw(g);
+        String gold = EconomyClient.format(EconomyClient.gold());
+        SysFont.title(g, gold, ix + 19, SysFont.centerY(wy, 24, 9f), 9f, 0xFFFFF4D6);
+        SysFont.title(g, "G", ix + 21 + SysFont.width(gold, 9f, true), SysFont.centerY(wy, 24, 6.5f) + 0.5f, 6.5f, GoldHud.GOLD);
+        SysFont.draw(g, Component.translatable("storage.beyondsolo.wallet").getString(), ix + iw, wy + 6, 5.8f, SystemTheme.TEXT_DIM, false, 1f);
+        SysFont.draw(g, Component.translatable("storage.beyondsolo.earned", EconomyClient.format(EconomyClient.earned())).getString(), ix + iw, wy + 13.5f, 5.8f, SystemTheme.TEXT_SOFT, false, 1f);
+        return wy;
     }
 
     private static String keyName(net.minecraft.client.KeyMapping k) {

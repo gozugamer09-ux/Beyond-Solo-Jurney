@@ -751,7 +751,7 @@ public final class GateService {
         // a rival party racing for the boss: whoever dealt it most takes its cache; hired hands' job is done
         boolean rivalsTookIt = com.beyondsolo.rival.RivalParties.bossFell(level, g, source);
         com.beyondsolo.rival.Hires.gateCleared(level, g, players);
-        // a raid's own spoils: a cache for each raider, guild renown, its hunters' growth, the results board
+        // a raid's own spoils: guild renown, its hunters' growth, the results board
         if (g.isRaid()) com.beyondsolo.raid.Raids.bossDefeated(level, g, boss, players);
         com.beyondsolo.awakening.AwakeningService.gateCleared(level, g, players);
         // merit for everyone inside, and their association contracts and exam done
@@ -775,7 +775,11 @@ public final class GateService {
             if (!rivalsTookIt) {
                 BlockPos cachePos = ground(level, center.relative(facing, 3));
                 level.setBlock(cachePos, ModBlocks.REWARD_CACHE.get().defaultBlockState().setValue(RewardCacheBlock.FACING, facing), 3);
-                if (level.getBlockEntity(cachePos) instanceof RewardCacheBlockEntity cache) cache.setup(g.rank(), g.bossKind(), g.bossAscended(), level.getGameTime());
+                if (level.getBlockEntity(cachePos) instanceof RewardCacheBlockEntity cache) {
+                    cache.setup(g.rank(), g.bossKind(), g.bossAscended(), level.getGameTime());
+                    // a share for each hunter who was inside when it fell, and for nobody else (a raid's too)
+                    cache.entitle(players);
+                }
             }
             // a chain of keyed runs pays a little more for each run in it, and so does a cave with weather
             float bonus = com.beyondsolo.key.KeyedRuns.bonus(g) * com.beyondsolo.depths.WeatherService.rewardBonus(g)

@@ -59,7 +59,7 @@ import java.util.stream.Stream;
  */
 final class SoloProgress {
     /** What /solo reset can reset, in the order the help lists them. */
-    static final List<String> PARTS = List.of("quests", "skills", "cooldowns", "stats", "job", "shadows", "gold", "economy", "keys",
+    static final List<String> PARTS = List.of("quests", "skills", "cooldowns", "stats", "job", "shadows", "gold", "economy", "autosell", "keys",
             "runes", "tower", "penalty", "reeval", "weaknesses");
 
     static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
@@ -351,6 +351,7 @@ final class SoloProgress {
                 Economy.sync(p);
             }
             case "economy" -> Economy.reset(p);
+            case "autosell" -> com.beyondsolo.economy.AutoSell.clear(p);
             case "keys" -> {
                 DungeonKeys.data(p).reset();
                 DungeonKeys.sync(p);

@@ -24,8 +24,8 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import java.util.function.Supplier;
 
 /**
- * Registers the hunter's economy: gold and the System storage (player data), the storage window, the hunter
- * license item and its card data, and the network messages. Called once from the mod constructor.
+ * Registers the hunter's economy: gold and the System storage (player data), the storage and auto-sell windows, the
+ * hunter license item and its card data, and the network messages. Called once from the mod constructor.
  */
 public final class EconomyModule {
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, BeyondSolo.MOD_ID);
@@ -46,6 +46,10 @@ public final class EconomyModule {
 
     public static final DeferredHolder<MenuType<?>, MenuType<StorageMenu>> STORAGE_MENU = MENUS.register("system_storage",
             () -> new MenuType<>(StorageMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
+    /** The shop's auto-sell box ({@link AutoSell}). */
+    public static final DeferredHolder<MenuType<?>, MenuType<AutoSellMenu>> AUTO_SELL_MENU = MENUS.register("auto_sell",
+            () -> new MenuType<>(AutoSellMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
     public static void init(IEventBus modBus) {
         ATTACHMENTS.register(modBus);
@@ -72,6 +76,7 @@ public final class EconomyModule {
                         case EconomyActionPayload.SELL -> ShopService.sell(player, p.amount(), false);
                         case EconomyActionPayload.SELL_ALL -> ShopService.sell(player, p.amount(), true);
                         case EconomyActionPayload.SELL_SLOTS -> ShopService.sellSlots(player, p.entry());
+                        case EconomyActionPayload.OPEN_AUTO_SELL -> AutoSell.open(player);
                         default -> {}
                     }
                 }));

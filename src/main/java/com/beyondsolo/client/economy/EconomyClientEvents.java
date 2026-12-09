@@ -24,7 +24,7 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
-/** Client wiring for the economy: the Storage and Shop tabs, the storage key and window, the gold HUD, the license. */
+/** Client wiring for the economy: the Storage and Shop tabs, the storage key and window, the auto-sell window, the gold HUD, the license. */
 public final class EconomyClientEvents {
     public static final ResourceLocation STORAGE_TAB = BeyondSolo.id("storage");
     public static final ResourceLocation SHOP_TAB = BeyondSolo.id("shop");
@@ -55,6 +55,7 @@ public final class EconomyClientEvents {
         @SubscribeEvent
         static void screens(RegisterMenuScreensEvent event) {
             event.register(EconomyModule.STORAGE_MENU.get(), StorageScreen::new);
+            event.register(EconomyModule.AUTO_SELL_MENU.get(), AutoSellScreen::new);
         }
 
         @SubscribeEvent

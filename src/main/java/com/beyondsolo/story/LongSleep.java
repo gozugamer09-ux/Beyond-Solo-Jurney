@@ -22,7 +22,6 @@ import com.beyondsolo.system.PlayerRank;
 import com.beyondsolo.system.SystemAPI;
 import com.beyondsolo.tower.CitadelLordEntity;
 import com.beyondsolo.tower.TowerRun;
-import com.beyondsolo.util.OnlinePlayers;
 import com.beyondsolo.util.ServerScheduler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -46,7 +45,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -343,17 +341,11 @@ public final class LongSleep {
     }
 
     /**
-     * A hidden chamber's cache opens: Elder Root Dew for every hunter near it who looks for one, when the gate is high
-     * enough ({@code cacheRank} is the cache's: one above the gate's).
+     * A hidden chamber's cache opens for a hunter: in their share, Elder Root Dew if they look for one and the gate is
+     * high enough ({@code cacheRank} is the cache's: one above the gate's).
      */
-    public static List<ItemStack> dew(ServerLevel level, BlockPos at, PlayerRank cacheRank) {
-        List<ItemStack> out = new ArrayList<>();
-        Vec3 c = Vec3.atCenterOf(at);
-        for (ServerPlayer p : OnlinePlayers.all(level.getServer())) {
-            if (p.level() != level || p.distanceToSqr(c) > 32 * 32) continue;
-            if (dewFor(p, cacheRank)) out.add(new ItemStack(StoryModule.ELDER_ROOT_DEW.get()));
-        }
-        return out;
+    public static List<ItemStack> dew(ServerPlayer p, PlayerRank cacheRank) {
+        return dewFor(p, cacheRank) ? List.of(new ItemStack(StoryModule.ELDER_ROOT_DEW.get())) : List.of();
     }
 
     /** Whether a cache of that rank holds the dew for the hunter: high enough, and they look for it and have none. */

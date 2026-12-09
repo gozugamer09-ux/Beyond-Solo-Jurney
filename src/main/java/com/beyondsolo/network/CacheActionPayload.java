@@ -14,11 +14,11 @@ import java.util.List;
  *
  * @param pos     the cache
  * @param version the loot's version the picks were made on ({@link CacheLootPayload#version})
- * @param action  {@link #TAKE} or {@link #SELL} the picked stacks, or {@link #TAKE_ALL}
+ * @param action  {@link #TAKE} or {@link #SELL} the picked stacks (there is no taking it all at once)
  * @param picks   the picked stacks' places in the loot
  */
 public record CacheActionPayload(BlockPos pos, int version, int action, List<Integer> picks) implements CustomPacketPayload {
-    public static final int TAKE = 0, SELL = 1, TAKE_ALL = 2;
+    public static final int TAKE = 0, SELL = 1;
 
     public static final Type<CacheActionPayload> TYPE = new Type<>(BeyondSolo.id("cache_action"));
     public static final StreamCodec<ByteBuf, CacheActionPayload> STREAM_CODEC = StreamCodec.composite(

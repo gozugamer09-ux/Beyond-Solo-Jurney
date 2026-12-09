@@ -267,7 +267,6 @@ public final class LongSleepGameTests {
         ServerLevel level = helper.getLevel();
         ServerPlayer p = hunter(helper, "Brewer");
         Zombie dead = EntityType.ZOMBIE.create(level);
-        BlockPos cache = helper.absolutePos(new BlockPos(4, 2, 4));
         PlayerRank high = PlayerRank.S;
         for (PlayerRank rank : PlayerRank.values()) {
             if (rank.tier() > StoryConfig.dewRank().tier() && rank.tier() < high.tier()) high = rank;
@@ -291,7 +290,7 @@ public final class LongSleepGameTests {
         // the dew: only from a cache above the dew's rank, for a hunter who has none yet
         helper.assertFalse(LongSleep.dewFor(p, StoryConfig.dewRank()), "not from a cache of the dew's own rank");
         helper.assertTrue(LongSleep.dewFor(p, high), "from a higher cache");
-        List<ItemStack> dew = LongSleep.dew(level, cache, high);
+        List<ItemStack> dew = LongSleep.dew(p, high);
         helper.assertTrue(!dew.isEmpty() && dew.get(0).is(StoryModule.ELDER_ROOT_DEW.get()), "the cache holds it: " + dew);
         p.getInventory().add(dew.get(0));
         helper.assertFalse(LongSleep.dewFor(p, high), "not twice");

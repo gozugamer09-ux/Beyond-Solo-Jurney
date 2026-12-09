@@ -11,6 +11,7 @@ import com.beyondsolo.client.screen.QuestsTab;
 import com.beyondsolo.client.screen.SystemScreen;
 import com.beyondsolo.client.screen.SystemTab;
 import com.beyondsolo.quest.Quest;
+import com.beyondsolo.quest.QuestCategory;
 import com.beyondsolo.quest.QuestObjective;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,8 +23,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The QUESTS page of the System window: open offers and active quests on the left, the selected quest on the
- * right with its objectives, rewards, penalty and buttons (accept / decline an offer, abandon a quest).
+ * The QUESTS page of the System window: the daily pinned on top while it can still be done, open offers and active
+ * quests on the left, the selected quest on the right with its objectives, rewards, penalty and buttons (accept /
+ * decline an offer, abandon a quest).
  * Before there are any quests it shows the story objective, like the core placeholder did.
  */
 public class QuestLogTab implements SystemTab {
@@ -62,10 +64,18 @@ public class QuestLogTab implements SystemTab {
         return true;
     }
 
+    /** The daily (while it can still be done) pinned on top, then the offers, then the other active quests. */
     private static List<Quest> entries() {
-        List<Quest> list = new ArrayList<>(ClientQuests.offers());
-        list.addAll(ClientQuests.active());
+        List<Quest> active = ClientQuests.active();
+        List<Quest> list = new ArrayList<>();
+        for (Quest q : active) if (pinned(q)) list.add(q);
+        list.addAll(ClientQuests.offers());
+        for (Quest q : active) if (!pinned(q)) list.add(q);
         return list;
+    }
+
+    private static boolean pinned(Quest q) {
+        return q.category() == QuestCategory.DAILY && q.status() != Quest.Status.OFFERED;
     }
 
     @Override
@@ -92,17 +102,25 @@ public class QuestLogTab implements SystemTab {
         // ---- list
         float ly = y;
         int index = 0;
-        boolean offersHeader = false;
-        boolean activeHeader = false;
+        // a header over each part: the pinned daily, the offers, the other active quests
+        int part = -1;
+        int pinnedCount = 0;
+        for (Quest q : list) if (pinned(q)) pinnedCount++;
         float selY = y;
         for (Quest q : list) {
             boolean offer = q.status() == Quest.Status.OFFERED;
-            if (offer && !offersHeader) {
-                offersHeader = true;
-                ly = header(g, x, ly, Component.translatable("quests.beyondsolo.offers", ClientQuests.offers().size()).getString(), SystemTheme.GOLD);
-            } else if (!offer && !activeHeader) {
-                activeHeader = true;
-                ly = header(g, x, ly, Component.translatable("quests.beyondsolo.active", ClientQuests.active().size()).getString(), SystemTheme.ACCENT);
+            int now = pinned(q) ? 0 : offer ? 1 : 2;
+            if (now != part) {
+                part = now;
+                if (now == 0) {
+                    ly = header(g, x, ly, Component.translatable("quest_category.beyondsolo.daily").getString().toUpperCase(java.util.Locale.ROOT),
+                            QuestCategory.DAILY.color());
+                } else if (now == 1) {
+                    ly = header(g, x, ly, Component.translatable("quests.beyondsolo.offers", ClientQuests.offers().size()).getString(), SystemTheme.GOLD);
+                } else {
+                    ly = header(g, x, ly, Component.translatable("quests.beyondsolo.active", ClientQuests.active().size() - pinnedCount).getString(),
+                            SystemTheme.ACCENT);
+                }
             }
             if (ly + ROW_H > y + h - 12) break;
             if (q.id().equals(selected)) selY = ly;

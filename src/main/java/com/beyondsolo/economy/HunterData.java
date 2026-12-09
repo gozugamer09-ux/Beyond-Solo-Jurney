@@ -15,7 +15,8 @@ import java.util.Map;
 
 /**
  * A hunter's own things outside the System's numbers: their gold, the System storage, storage expansions bought,
- * gates cleared by rank, their license and what they bought from the shop today. Kept through death.
+ * gates cleared by rank, their license, what they bought from the shop today and the kinds in their auto-sell box
+ * ({@link AutoSell}). Kept through death.
  * Change it through {@link Economy} and {@link SystemStorage}.
  */
 public final class HunterData implements INBTSerializable<CompoundTag> {
@@ -32,6 +33,8 @@ public final class HunterData implements INBTSerializable<CompoundTag> {
     final Map<String, Integer> purchases = new HashMap<>();
     long shopDay = -1;
     final NonNullList<ItemStack> storage = NonNullList.withSize(MAX_SLOTS, ItemStack.EMPTY);
+    /** The auto-sell box: one of each kind that sells on its own when picked up ({@link AutoSell}), by its place. */
+    final NonNullList<ItemStack> autoSell = NonNullList.withSize(AutoSell.SLOTS, ItemStack.EMPTY);
 
     public long gold() { return gold; }
     public long earned() { return earned; }
@@ -78,6 +81,7 @@ public final class HunterData implements INBTSerializable<CompoundTag> {
         purchases.clear();
         shopDay = -1;
         storage.replaceAll(s -> ItemStack.EMPTY);
+        autoSell.replaceAll(s -> ItemStack.EMPTY);
     }
 
     @Override
@@ -102,6 +106,7 @@ public final class HunterData implements INBTSerializable<CompoundTag> {
             items.add(t);
         }
         tag.put("storage", items);
+        tag.put("autoSell", slots(autoSell, provider));
         return tag;
     }
 
@@ -124,5 +129,23 @@ public final class HunterData implements INBTSerializable<CompoundTag> {
             int slot = ct.getShort("Slot");
             if (slot >= 0 && slot < storage.size()) storage.set(slot, ItemStack.parseOptional(provider, ct));
         }
+        autoSell.replaceAll(s -> ItemStack.EMPTY);
+        for (Tag t : tag.getList("autoSell", Tag.TAG_COMPOUND)) {
+            CompoundTag ct = (CompoundTag) t;
+            int slot = ct.getShort("Slot");
+            if (slot >= 0 && slot < autoSell.size()) autoSell.set(slot, ItemStack.parseOptional(provider, ct));
+        }
+    }
+
+    private static ListTag slots(NonNullList<ItemStack> stacks, HolderLookup.Provider provider) {
+        ListTag items = new ListTag();
+        for (int i = 0; i < stacks.size(); i++) {
+            ItemStack s = stacks.get(i);
+            if (s.isEmpty()) continue;
+            CompoundTag t = (CompoundTag) s.save(provider);
+            t.putShort("Slot", (short) i);
+            items.add(t);
+        }
+        return items;
     }
 }

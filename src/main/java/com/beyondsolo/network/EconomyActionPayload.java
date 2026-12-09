@@ -24,6 +24,8 @@ public record EconomyActionPayload(int action, String entry, int amount) impleme
     public static final int SELL_ALL = 3;
     /** Sell the stacks in the inventory slots listed in {@code entry} (the shop's picked rows). */
     public static final int SELL_SLOTS = 4;
+    /** Open the shop's auto-sell box. */
+    public static final int OPEN_AUTO_SELL = 5;
 
     public static final Type<EconomyActionPayload> TYPE = new Type<>(BeyondSolo.id("economy_action"));
     public static final StreamCodec<ByteBuf, EconomyActionPayload> STREAM_CODEC = StreamCodec.composite(
