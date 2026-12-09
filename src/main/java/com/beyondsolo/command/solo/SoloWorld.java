@@ -38,6 +38,7 @@ import com.beyondsolo.registry.ModEntities;
 import com.beyondsolo.system.PlayerRank;
 import com.beyondsolo.system.SystemAPI;
 import com.beyondsolo.tower.RushTier;
+import com.beyondsolo.tower.Blessing;
 import com.beyondsolo.tower.TowerAPI;
 import com.beyondsolo.tower.TowerData;
 import com.beyondsolo.tower.TowerFloors;
@@ -564,19 +565,42 @@ final class SoloWorld {
                     if (tier == null) throw Solo.error("unknown_value", id);
                     return climb(p, TowerRun.Mode.RUSH, 0, tier);
                 })))
-                .then(Solo.target(Commands.literal("endless"), (ctx, p) -> climb(p, TowerRun.Mode.ENDLESS, TowerFloors.SPIRE, null)));
+                .then(Solo.target(Commands.literal("endless"), (ctx, p) -> climb(p, TowerRun.Mode.ENDLESS, TowerFloors.SPIRE, null)))
+                .then(Commands.literal("floor").then(Solo.target(Solo.word("kind", () -> Arrays.stream(TowerFloors.Kind.values()).filter(k -> !k.boss())
+                        .map(TowerFloors.Kind::id)), (ctx, p) -> {
+                    String id = str(ctx, "kind");
+                    TowerFloors.Kind kind = Arrays.stream(TowerFloors.Kind.values()).filter(k -> !k.boss() && k.id().equals(id)).findFirst().orElse(null);
+                    if (kind == null) throw Solo.error("unknown_value", id);
+                    Solo.needEvaluated(p);
+                    if (TowerRun.inRun(p)) throw Solo.error("busy", p.getDisplayName());
+                    bind(p);
+                    int start = TowerAPI.data(p).startFloor();
+                    if (!TowerRun.begin(p, TowerRun.Mode.CASTLE, start, null, kind, TowerFloors.Twist.NONE)) throw Solo.error("no_citadel");
+                    return Solo.t("tower.floor", p.getDisplayName(), start, kind.label());
+                })))
+                .then(Commands.literal("bless").then(Solo.target(Solo.word("blessing", () -> Arrays.stream(Blessing.values()).map(Blessing::id)), (ctx, p) -> {
+                    String id = str(ctx, "blessing");
+                    Blessing b = Arrays.stream(Blessing.values()).filter(x -> x.id().equals(id)).findFirst().orElse(null);
+                    if (b == null) throw Solo.error("unknown_value", id);
+                    if (!TowerRun.bless(p, b)) throw Solo.error("not_climbing", p.getDisplayName());
+                    return Solo.t("tower.bless", p.getDisplayName(), b.title());
+                })));
+    }
+
+    private static void bind(ServerPlayer p) {
+        TowerData d = TowerAPI.data(p);
+        if (d.bound) return;
+        d.bound = true;
+        d.told = true;
+        TowerAPI.sync(p);
     }
 
     /** Into the Citadel at once, its key bound first if it isn't (floor -1: where the player would start). */
     private static Component climb(ServerPlayer p, TowerRun.Mode mode, int floor, @Nullable RushTier tier) throws CommandSyntaxException {
         Solo.needEvaluated(p);
         if (TowerRun.inRun(p)) throw Solo.error("busy", p.getDisplayName());
+        bind(p);
         TowerData d = TowerAPI.data(p);
-        if (!d.bound) {
-            d.bound = true;
-            d.told = true;
-            TowerAPI.sync(p);
-        }
         int start = floor < 0 ? d.startFloor() : floor;
         if (!TowerRun.begin(p, mode, start, tier)) throw Solo.error("no_citadel");
         return switch (mode) {

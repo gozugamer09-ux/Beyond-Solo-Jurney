@@ -79,7 +79,9 @@ final class SoloHelp {
                 new Line("trial awakening|job|throne|penalty [player]", "trial"),
                 new Line("tower climb [floor] [player]", "tower.climb"),
                 new Line("tower rush <tier> [player]", "tower.rush"),
-                new Line("tower endless [player]", "tower.endless")));
+                new Line("tower endless [player]", "tower.endless"),
+                new Line("tower floor <kind> [player]", "tower.floor"),
+                new Line("tower bless <blessing> [player]", "tower.bless")));
         TOPICS.put("items", List.of(
                 new Line("give item <item> [count] [grade] [players]", "give.item"),
                 new Line("give armor <set> [grade] [players]", "give.armor"),

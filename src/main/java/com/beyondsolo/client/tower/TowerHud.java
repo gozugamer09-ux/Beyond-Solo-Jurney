@@ -27,10 +27,12 @@ import net.minecraft.util.Mth;
  *   <li><b>The pull</b>: the edges close in red, "THE CITADEL CALLS", and a fall to black as the System takes them.</li>
  *   <li><b>A floor's title card</b>: the wing's name large, the floor and what it holds under it (a gatekeeper's own
  *   name on the tenth floors).</li>
- *   <li><b>The plaque</b> at the top, under the boss bar: the floor in a crimson seal, the wing, the wave and the foes
- *   still standing, a siege's time left; in the spire the best floor to beat; in a rush the bout and the clock.</li>
- *   <li><b>Banners</b> for the moments: a wave, a checkpoint, a record, the Sigil, the blood moon, a champion, the last
- *   ten seconds of a siege, a sealed cache left behind.</li>
+ *   <li><b>The plaque</b> at the top, under the boss bar: the floor in a crimson seal, the wing, the floor's twist, the
+ *   wave and the foes still standing (or the obelisks broken, the seal to reach, the cache to open), a siege's time
+ *   left; in the spire the best floor to beat; in a rush the bout and the clock. Under it, the climb's blessings.</li>
+ *   <li><b>Banners</b> for the moments: a wave, a floor's goal, a checkpoint, a record, the Sigil, the blood moon, a
+ *   champion, the commander's rally, an obelisk broken, a mimic, Second Wind, the last ten seconds of a siege, a sealed
+ *   cache left behind.</li>
  *   <li><b>The climb</b>: the screen goes dark on the stair and the next floor's number rises out of it.</li>
  *   <li><b>The ends</b>: the throne taken, a rush cleared (its time stamped down), fallen, or leaving; and the exit
  *   sigil's hold around the crosshair.</li>
@@ -100,7 +102,12 @@ public final class TowerHud {
     }
 
     private static float plaqueBottom() {
-        return plaqueTop() + 30 * Anim.outCubic(plaqueIn) + 6;
+        return plaqueTop() + (30 + (blessingsShown(TowerClient.run) ? 13 : 0)) * Anim.outCubic(plaqueIn) + 6;
+    }
+
+    /** The climb's blessings show under the plaque (not in a rush). */
+    private static boolean blessingsShown(TowerPayload r) {
+        return r.blessings() != 0 && r.mode() != TowerPayload.RUSH;
     }
 
     private static void plaque(GuiGraphics g, int w, TowerPayload r, float partial) {
@@ -117,10 +124,12 @@ public final class TowerHud {
                 : spire ? Component.translatable("tower.beyondsolo.spire").getString() : r.title().getString();
         String status = status(r, partial);
         String best = bestLine(r);
+        String twist = r.twist() > 0 && !rush ? TowerFloors.Twist.byIndex(r.twist()).title().getString().toUpperCase() : null;
         float headW = SysFont.spacedWidth(head, 6.2f, true, 1.3f);
         float subW = SysFont.width(sub, 5.4f, false);
         float bestW = best == null ? 0 : SysFont.width(best, 5f, true) + 9;
-        float leftW = Math.max(headW, subW + (bestW > 0 ? bestW + 4 : 0));
+        float twistW = twist == null ? 0 : SysFont.width(twist, 5f, true) + 9;
+        float leftW = Math.max(headW, subW + (bestW > 0 ? bestW + 4 : 0) + (twistW > 0 ? twistW + 4 : 0));
         float statusW = status == null ? 0 : SysFont.width(status, rush || TowerClient.siege() ? 9f : 7f, true);
         float bw = 28 + leftW + (status == null ? 10 : 18 + statusW + 10);
         float x = (w - bw) / 2f;
@@ -155,6 +164,7 @@ public final class TowerHud {
             boolean record = r.has(TowerPayload.F_RECORD);
             Ui.chip(g, tx + subW + 4, y + 13.25f, 7.5f, best, 5f, record ? SystemTheme.GOLD : SystemTheme.TEXT_DIM, record);
         }
+        if (twist != null) Ui.chip(g, tx + subW + 4 + (bestW > 0 ? bestW + 4 : 0), y + 13.25f, 7.5f, twist, 5f, EMBER, true);
         if (status != null) {
             float rx = x + bw - 10;
             Shapes.box(rx - statusW - 8, y + 5, 0.75f, bh - 10).fill(Gfx.alpha(edge, 0.35f)).draw(g);
@@ -162,7 +172,29 @@ public final class TowerHud {
             int c = won ? 0xFFFFE6A8 : TowerClient.siege() && TowerClient.clockNow(partial) < 200 && r.phase() == TowerPayload.FIGHT ? CRIMSON_SOFT : SystemTheme.TEXT;
             SysFont.draw(g, status, rx, SysFont.centerY(y, bh, big ? 9f : 7f), big ? 9f : 7f, c, true, 1f);
         }
+        if (blessingsShown(r)) blessings(g, w / 2f, y + bh + 3, r);
         Gfx.setAlpha(old);
+    }
+
+    /** The climb's blessings in a row under the plaque: each one's sign, its rank in dots; Second Wind dark once spent. */
+    private static void blessings(GuiGraphics g, float cx, float y, TowerPayload r) {
+        java.util.List<com.beyondsolo.tower.Blessing> had = new java.util.ArrayList<>();
+        for (com.beyondsolo.tower.Blessing b : com.beyondsolo.tower.Blessing.values()) {
+            if (com.beyondsolo.tower.Blessing.rank(r.blessings(), b) > 0) had.add(b);
+        }
+        float step = 12;
+        float x = cx - step * (had.size() - 1) / 2f;
+        for (com.beyondsolo.tower.Blessing b : had) {
+            int rank = com.beyondsolo.tower.Blessing.rank(r.blessings(), b);
+            boolean spent = b == com.beyondsolo.tower.Blessing.SECOND_WIND && !r.has(TowerPayload.F_WIND);
+            int c = spent ? SystemTheme.TEXT_DIM : SystemTheme.GOLD;
+            Shapes.circle(x, y + 4.5f, 5).fill(0xC0140406).border(0.5f, Gfx.alpha(c, 0.7f)).draw(g);
+            Shapes.icon(CitadelChoiceScreen.icon(b), x, y + 4.5f, 6.5f).fill(spent ? Gfx.alpha(c, 0.6f) : 0xFFFFF1C8).draw(g);
+            for (int n = 0; n < rank && b.max > 1; n++) {
+                Shapes.circle(x - (rank - 1) * 1.5f + n * 3, y + 11, 0.9f).fill(c).draw(g);
+            }
+            x += step;
+        }
     }
 
     /** The right of the plaque: the clock, a siege's time, the wave and the foes, or "cleared". */
@@ -175,6 +207,10 @@ public final class TowerHud {
         if (kind == TowerFloors.Kind.KEEPER.ordinal() || kind == TowerFloors.Kind.LORD.ordinal()) {
             return r.foes() > 1 ? Component.translatable("tower.beyondsolo.hud.foes", r.foes()).getString() : null;
         }
+        if (kind == TowerFloors.Kind.OBELISKS.ordinal()) return Component.translatable("tower.beyondsolo.hud.obelisks", r.wave(), r.waves()).getString();
+        if (kind == TowerFloors.Kind.GAUNTLET.ordinal()) return Component.translatable("tower.beyondsolo.hud.reach").getString();
+        if (kind == TowerFloors.Kind.TREASURY.ordinal() && r.marked() < 0) return Component.translatable("tower.beyondsolo.hud.open_one").getString();
+        if (kind == TowerFloors.Kind.SANCTUM.ordinal()) return null;
         if (r.waves() > 1) return Component.translatable("tower.beyondsolo.hud.wave_foes", r.wave(), r.waves(), r.foes()).getString();
         return Component.translatable("tower.beyondsolo.hud.foes", r.foes()).getString();
     }
@@ -227,7 +263,8 @@ public final class TowerHud {
                 : r.mode() == TowerPayload.ENDLESS ? Component.translatable("tower.beyondsolo.hud.floor", r.floor()).getString()
                 : Component.translatable("tower.beyondsolo.hud.floor", r.floor()).getString();
         titleCard(g, w, h, age - 0.3f, over, r.title().getString(), r.subtitle().getString(), r.mode() == TowerPayload.ENDLESS ? VOID : CRIMSON,
-                r.kind() == TowerFloors.Kind.LORD.ordinal() ? Icons.CROWN : r.kind() == TowerFloors.Kind.KEEPER.ordinal() || rush ? Icons.SKULL : Icons.FLAG);
+                r.kind() == TowerFloors.Kind.LORD.ordinal() ? Icons.CROWN : r.kind() == TowerFloors.Kind.KEEPER.ordinal() || rush ? Icons.SKULL
+                        : r.kind() == TowerFloors.Kind.BATTLE.ordinal() ? Icons.FLAG : CitadelChoiceScreen.icon(TowerFloors.Kind.byIndex(r.kind())));
     }
 
     /** Big centred title between two lines drawing out, the line above it spaced out, the subtitle typed in. */
@@ -258,11 +295,16 @@ public final class TowerHud {
 
     /** The floor is won: a stamp, then a line saying where to go. */
     private static void cleared(GuiGraphics g, int w, int h, float age, TowerPayload r) {
-        if (age < 3.2f) stamp(g, w, h * 0.3f, age, Component.translatable("tower.beyondsolo.hud.cleared").getString(), SystemTheme.GOLD, -4);
+        String word = r.kind() == TowerFloors.Kind.SANCTUM.ordinal() ? "tower.beyondsolo.hud.restored"
+                : r.kind() == TowerFloors.Kind.TREASURY.ordinal() ? "tower.beyondsolo.hud.claimed" : "tower.beyondsolo.hud.cleared";
+        if (age < 3.2f) stamp(g, w, h * 0.3f, age, Component.translatable(word).getString(), SystemTheme.GOLD, -4);
         float a = Anim.window(age, 1.0f, 1.5f);
         if (a <= 0) return;
         float old = Gfx.fade(a * (0.75f + 0.25f * Anim.pulse(2.4f)));
-        String line = Component.translatable(r.has(TowerPayload.F_STAIR) ? "tower.beyondsolo.hud.cleared.sub" : "tower.beyondsolo.hud.cleared.exit").getString();
+        String key = !r.has(TowerPayload.F_STAIR) ? "tower.beyondsolo.hud.cleared.exit"
+                : r.has(TowerPayload.F_OFFER) ? "tower.beyondsolo.hud.cleared.blessing"
+                : r.has(TowerPayload.F_CHOOSE) ? "tower.beyondsolo.hud.cleared.choose" : "tower.beyondsolo.hud.cleared.sub";
+        String line = Component.translatable(key).getString();
         float lw = SysFont.width(line, 6.5f, false) + 24;
         float y = h - 92;
         Shapes.box((w - lw) / 2f, y, lw, 15).radius(7.5f).fill(0xC0140406).border(0.6f, Gfx.alpha(SystemTheme.GOLD, 0.6f)).draw(g);
@@ -305,7 +347,7 @@ public final class TowerHud {
         if (a <= 0.01f) return;
         float old = Gfx.fade(a);
         float rise = Anim.outCubic(Anim.window(age, total * 0.25f, total * 0.6f));
-        int next = r.floor() + 1;
+        int next = r.next() > 0 ? r.next() : r.floor() + 1;
         float cy = h / 2f + 10 * (1 - rise);
         int accent = TowerFloors.endless(next) ? VOID : CRIMSON;
         SysFont.spaced(g, Component.translatable("tower.beyondsolo.hud.ascending").getString(), w / 2f, cy - 26, 6.5f, Gfx.mix(accent, 0xFFFFFFFF, 0.3f), true, 3f, 0.5f);
@@ -434,9 +476,9 @@ public final class TowerHud {
         float age = Anim.since(TowerClient.eventAt);
         int ev = TowerClient.event;
         float life = switch (ev) {
-            case TowerPayload.EV_WAVE, TowerPayload.EV_SIEGE_END, TowerPayload.EV_CHAMPION -> 2.2f;
-            case TowerPayload.EV_CACHE -> 2.6f;
-            case TowerPayload.EV_CHECKPOINT, TowerPayload.EV_RECORD, TowerPayload.EV_MOON -> 3.6f;
+            case TowerPayload.EV_WAVE, TowerPayload.EV_SIEGE_END, TowerPayload.EV_CHAMPION, TowerPayload.EV_OBELISK -> 2.2f;
+            case TowerPayload.EV_CACHE, TowerPayload.EV_RALLY, TowerPayload.EV_MIMIC -> 2.6f;
+            case TowerPayload.EV_CHECKPOINT, TowerPayload.EV_RECORD, TowerPayload.EV_MOON, TowerPayload.EV_GOAL, TowerPayload.EV_SECOND_WIND -> 3.6f;
             case TowerPayload.EV_SIGIL -> 5f;
             default -> 0;
         };
@@ -481,6 +523,32 @@ public final class TowerHud {
                 title = Component.translatable("tower.beyondsolo.ev.moon").getString();
                 sub = Component.translatable("tower.beyondsolo.ev.moon.sub").getString();
                 color = CRIMSON;
+            }
+            case TowerPayload.EV_GOAL -> {
+                TowerFloors.Kind kind = TowerFloors.Kind.byIndex(r.kind());
+                title = Component.translatable("tower.beyondsolo.goal." + kind.id()).getString();
+                sub = Component.translatable("tower.beyondsolo.goal." + kind.id() + ".sub").getString();
+                color = CitadelChoiceScreen.color(kind);
+            }
+            case TowerPayload.EV_RALLY -> {
+                title = Component.translatable("tower.beyondsolo.ev.rally").getString();
+                sub = Component.translatable("tower.beyondsolo.ev.rally.sub").getString();
+                color = EMBER;
+            }
+            case TowerPayload.EV_OBELISK -> {
+                title = Component.translatable("tower.beyondsolo.ev.obelisk").getString();
+                sub = "";
+                color = CRIMSON;
+            }
+            case TowerPayload.EV_MIMIC -> {
+                title = Component.translatable("tower.beyondsolo.ev.mimic").getString();
+                sub = Component.translatable("tower.beyondsolo.ev.mimic.sub").getString();
+                color = EMBER;
+            }
+            case TowerPayload.EV_SECOND_WIND -> {
+                title = Component.translatable("tower.beyondsolo.ev.second_wind").getString();
+                sub = Component.translatable("tower.beyondsolo.ev.second_wind.sub").getString();
+                color = SystemTheme.GOLD;
             }
             default -> {
                 title = Component.translatable("tower.beyondsolo.ev.sigil").getString();

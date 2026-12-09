@@ -56,5 +56,10 @@ public final class TowerTestAccess {
         return lord.pendingStrikes();
     }
 
+    /** Makes cache {@code i} (from 0) of a treasury floor under way the mimic, or none of them (-1). */
+    public static void forceMimic(ServerPlayer p, int i) {
+        TowerRun.forceMimic(p, i);
+    }
+
     private TowerTestAccess() {}
 }

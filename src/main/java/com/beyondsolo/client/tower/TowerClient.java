@@ -3,6 +3,7 @@ package com.beyondsolo.client.tower;
 import com.beyondsolo.client.gate.GateOverlay;
 import com.beyondsolo.client.gfx.Anim;
 import com.beyondsolo.network.TowerActionPayload;
+import com.beyondsolo.network.TowerChoicePayload;
 import com.beyondsolo.network.TowerPayload;
 import com.beyondsolo.network.TowerSyncPayload;
 import com.beyondsolo.tower.TowerData;
@@ -31,6 +32,11 @@ public final class TowerClient {
     private static double gateMomentAt = -100;
     /** The server has been told the hall is on screen (for this arrival). */
     private static boolean arrivalTold;
+    /** The System's choice waiting for the screen to be free (a pick of blessings, the doors on). */
+    @org.jetbrains.annotations.Nullable
+    static TowerChoicePayload choice;
+    /** A floor's blessings come up once its stamp has landed; the doors (asked at the stair) at once. */
+    static final float CHOICE_DELAY = 2.2f;
 
     public static void onRun(TowerPayload p) {
         int was = run.phase();
@@ -68,6 +74,7 @@ public final class TowerClient {
      * starts with the card's (the floor never begins on a loading screen).
      */
     static void tick() {
+        choiceTick();
         if (run.phase() != TowerPayload.ARRIVING || arrivalTold) return;
         if (GateOverlay.loading()) {
             phaseStart = Anim.now();
@@ -75,6 +82,33 @@ public final class TowerClient {
         }
         arrivalTold = true;
         PacketDistributor.sendToServer(new TowerActionPayload(TowerActionPayload.ARRIVED, 0));
+    }
+
+    /** The System asks (again): the window takes it if it is up, else it waits for the screen to be free. */
+    public static void onChoice(TowerChoicePayload p) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean none = p.kind() == TowerChoicePayload.NONE || p.count() == 0;
+        if (mc.screen instanceof CitadelChoiceScreen open) {
+            if (none) open.onClose();
+            else open.offer(p);
+            choice = null;
+            return;
+        }
+        choice = none ? null : p;
+    }
+
+    /** Opens the waiting choice once the screen is free (never over another window), and closes it once the floor is left. */
+    private static void choiceTick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (run.phase() != TowerPayload.CLEARED) {
+            choice = null;
+            if (mc.screen instanceof CitadelChoiceScreen open) open.onClose();
+            return;
+        }
+        if (choice == null || mc.screen != null || mc.player == null) return;
+        if (choice.kind() == TowerChoicePayload.BLESSINGS && phaseAge() < CHOICE_DELAY) return;
+        mc.setScreen(new CitadelChoiceScreen(choice));
+        choice = null;
     }
 
     public static void onSync(TowerSyncPayload p) {
@@ -153,6 +187,7 @@ public final class TowerClient {
         endedAt = -100;
         event = TowerPayload.EV_NONE;
         shownFloor = -1;
+        choice = null;
         DATA.reset();
     }
 

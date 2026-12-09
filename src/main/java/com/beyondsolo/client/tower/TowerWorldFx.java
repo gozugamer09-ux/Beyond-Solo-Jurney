@@ -25,6 +25,10 @@ import org.joml.Matrix4f;
  *   with a lock burning in it; once the floor is won it parts, and warm light spills out of the stair</li>
  *   <li>the <b>exit sigil</b> on the floor by the entrance: dark while the floor is fought, lit gold once it is won
  *   (and in a rush once the last boss falls); standing on it fills it, and a column rises as they are let out</li>
+ *   <li>the <b>mark</b> over the creature a floor hunts (a commander, a mimic): a crimson column and a light over its
+ *   head, seen across the hall</li>
+ *   <li>the <b>goal</b> on the floor: a gauntlet's seal (gold, turning) before the stair door, a sanctuary's spring
+ *   (jade light rising) in the middle of its hall</li>
  *   <li>the <b>sky</b> (see {@link #sky}): a pale moon low over the castle, red haze under it; under the blood moon
  *   it burns crimson and the haze rises</li>
  * </ul>
@@ -38,6 +42,7 @@ public final class TowerWorldFx {
     private static final int CRIMSON = 0xFF2E3F;
     private static final int GOLD = 0xFFD166;
     private static final int WARM = 0xFFB070;
+    private static final int JADE = 0x7FE0C0;
 
     /** How open the door's seal looks (0 sealed .. 1 parted), eased so it parts rather than vanishes. */
     private static float parted;
@@ -59,6 +64,10 @@ public final class TowerWorldFx {
 
         if (!r.door().equals(BlockPos.ZERO)) door(buffers, pose, camera, cam, r, time);
         exit(buffers, pose, camera, cam, r, time);
+        if (r.marked() >= 0 && mc.level.getEntity(r.marked()) instanceof net.minecraft.world.entity.LivingEntity marked && marked.isAlive()) {
+            mark(buffers, pose, camera, cam, marked, partial, time);
+        }
+        if (!r.goal().equals(BlockPos.ZERO)) goal(buffers, pose, camera, cam, r, time);
         buffers.endBatch(ModRenderTypes.lightTexture(GLOW));
         buffers.endBatch(ModRenderTypes.lightTexture(BEAM));
     }
@@ -136,6 +145,36 @@ public final class TowerWorldFx {
             GateFx.column(buffers.getBuffer(ModRenderTypes.lightTexture(BEAM)), pose, camera, e.getX() + 0.5, e.getZ() + 0.5,
                     0.45f + 0.9f * hold, 2.2f + 6f * hold, GOLD, (0.25f + 0.5f * hold) * exitLit);
         }
+        pose.popPose();
+    }
+
+    /** The creature to hunt: a crimson column out of it and a light over its head, beating. */
+    private static void mark(MultiBufferSource.BufferSource buffers, PoseStack pose, Camera camera, Vec3 cam, net.minecraft.world.entity.LivingEntity e,
+                             float partial, float time) {
+        Vec3 at = e.getPosition(partial);
+        float beat = 0.8f + 0.2f * Mth.sin(time * 0.3f);
+        pose.pushPose();
+        pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+        GateFx.column(buffers.getBuffer(ModRenderTypes.lightTexture(BEAM)), pose, camera, at.x, at.z, 0.35f * beat, e.getBbHeight() + 14f, CRIMSON, 0.4f);
+        GateFx.dot(buffers.getBuffer(ModRenderTypes.lightTexture(GLOW)), pose, camera, 0, e.getBbHeight() + 0.9f, 0, 0.5f * beat, CRIMSON, 0.85f);
+        GateFx.dot(buffers.getBuffer(ModRenderTypes.lightTexture(GLOW)), pose, camera, 0, e.getBbHeight() + 0.9f, 0, 0.18f, 0xFFFFFF, 0.9f);
+        pose.popPose();
+    }
+
+    /** A gauntlet's seal before the stair door (while it is still to be reached), or a sanctuary's spring. */
+    private static void goal(MultiBufferSource.BufferSource buffers, PoseStack pose, Camera camera, Vec3 cam, TowerPayload r, float time) {
+        boolean spring = r.kind() == com.beyondsolo.tower.TowerFloors.Kind.SANCTUM.ordinal();
+        if (!spring && r.phase() != TowerPayload.FIGHT) return;
+        BlockPos g = r.goal();
+        int rgb = spring ? JADE : GOLD;
+        float pulse = 0.85f + 0.15f * Mth.sin(time * 0.16f);
+        pose.pushPose();
+        pose.translate(g.getX() + 0.5 - cam.x, g.getY() - cam.y, g.getZ() + 0.5 - cam.z);
+        GateFx.flat(buffers.getBuffer(ModRenderTypes.lightTexture(CIRCLE)), pose, 0.04f, spring ? 2.4f : 1.6f, time * 0.8f, rgb, 0.75f);
+        buffers.endBatch(ModRenderTypes.lightTexture(CIRCLE));
+        GateFx.flat(buffers.getBuffer(ModRenderTypes.lightTexture(GLOW)), pose, 0.05f, (spring ? 3.4f : 2.4f) * pulse, 0, rgb, 0.4f);
+        GateFx.column(buffers.getBuffer(ModRenderTypes.lightTexture(BEAM)), pose, camera, g.getX() + 0.5, g.getZ() + 0.5, (spring ? 1.1f : 0.7f) * pulse,
+                spring ? 7f : 9f, rgb, 0.45f);
         pose.popPose();
     }
 

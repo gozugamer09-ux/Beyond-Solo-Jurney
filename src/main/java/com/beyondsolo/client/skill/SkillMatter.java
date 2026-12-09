@@ -238,6 +238,21 @@ public final class SkillMatter {
     }
 
     /**
+     * A trap's row of stone spikes bursting out of the floor from {@code from} along {@code dir} for {@code length} blocks,
+     * two staggered lines of them, all but at once; they stand {@code stand} ticks and sink back.
+     */
+    public static void trapSpikes(ClientLevel level, Vec3 from, Vec3 dir, float length, int stand, long seed) {
+        Vec3 d = dir.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : dir.normalize();
+        Vec3 side = new Vec3(-d.z, 0, d.x);
+        List<Vec3> feet = new ArrayList<>();
+        for (float t = 0.4f; t < length; t += 1.15f) {
+            feet.add(from.add(d.scale(t)).add(side.scale(-0.5)));
+            if (t + 0.55f < length) feet.add(from.add(d.scale(t + 0.55f)).add(side.scale(0.5)));
+        }
+        spikes(level, feet, 1.35f, 0.5f, 0.08f, stand, Skins.Look.EARTH, seed);
+    }
+
+    /**
      * One spike of the element bursting up out of the ground at {@code at} in {@code delay} ticks: {@code tall} high,
      * {@code wide} at its foot, upright; it stands {@code stand} ticks and sinks back.
      */
